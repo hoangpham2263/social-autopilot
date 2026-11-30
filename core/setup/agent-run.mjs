@@ -184,7 +184,7 @@ export const flowExtensionNote = extensionNote;
 // Own-browser note put in front of the prompt of a run that uses the browser.
 export const ownNote = (headless = true) => `RUN-NOW NOTE: this run uses the tool's OWN browser (a dedicated Chrome profile the person already logged in to${headless ? ", running in the background (headless)" : ""}). There is no Connect step and no extension: ignore any instruction to click Connect, run chrome-connect.mjs or wait for the person; start with browser_tabs or browser_navigate.
 Downloads: in browser_run_code_unsafe you can capture a download with const [d] = await Promise.all([page.waitForEvent('download'), <click that starts it>]); await d.saveAs(<absolute path under the draft folder or the Downloads folder>); (this works here, unlike in extension mode).
-If a site shows a login wall, a checkpoint / security check or a captcha: STOP, do not try to log in, and report it in one line (name the site and say "login wall" or "checkpoint"): the person must re-open the login window (Run tab > Browser > Open browser to log in).
+If a site shows a login wall, a checkpoint / security check or a captcha: STOP, do not try to log in, and report it in one line (name the site and say "login wall" or "checkpoint"): the person must re-open the login window (Settings > Browser > Open browser to log in).
 
 `;
 

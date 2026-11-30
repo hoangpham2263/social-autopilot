@@ -84,7 +84,7 @@ With the Images option of the Run tab on Google Flow (default = settings `image_
 
 ## Own browser mode (default)
 
-Create with Flow runs in the tool's own Chrome profile (log in to Google once: Run tab > Browser > Open browser to log in), headless in the background; no Connect step. Downloads can be captured: in `browser_run_code_unsafe` use `const [d] = await Promise.all([page.waitForEvent('download'), <click>]); await d.saveAs(<absolute path under the draft folder or Downloads>)`, then `register-image --from <that file>`. A Google login wall or checkpoint: stop and report; the person re-opens the login window.
+Create with Flow runs in the tool's own Chrome profile (log in to Google once: Settings > Browser > Open browser to log in), headless in the background; no Connect step. Downloads can be captured: in `browser_run_code_unsafe` use `const [d] = await Promise.all([page.waitForEvent('download'), <click>]); await d.saveAs(<absolute path under the draft folder or Downloads>)`, then `register-image --from <that file>`. A Google login wall or checkpoint: stop and report; the person re-opens the login window.
 
 ## Codex parallelism (image engine codex)
 `draft.mjs image-batch` runs one `draft.mjs image` process per draft, up to `codex.concurrency` (default 3) at once, all sharing the machine-wide Codex slots (`workspace/tmp/codex-slots`). Inside one draft the album extras (`prompt-02..04.txt`) now also run in parallel (they only need `image.png`), each in its own work folder `<draft>/.extra-0k` and each waiting for a shared slot without blocking, so the total never exceeds `codex.concurrency`. Status per image is merged under the status lock.

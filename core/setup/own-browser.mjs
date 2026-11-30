@@ -49,7 +49,7 @@ export function profileLocked(dir, { exists = existsSync, lstat = lstatSync, rea
 // Pure: why a headless run (or a login window) cannot use the profile now, or "".
 export function profileProblem({ dir, locked, exists, windowOpen = false }) {
   if (windowOpen || locked) return "The own browser profile is in use (the login window is open, or another browser holds it). Close that window, then retry.";
-  if (!exists) return "The own browser has no profile yet: Run tab > Browser > Open browser to log in, log in to the sites, close the window, then retry.";
+  if (!exists) return "The own browser has no profile yet: Settings > Browser > Open browser to log in, log in to the sites, close the window, then retry.";
   return "";
 }
 
@@ -81,7 +81,7 @@ export function openLoginBrowser({ platform = "", settings = {}, toolRoot, works
   if (bs.mode === "extension") {
     const prof = String(settings.research?.chrome_profile || "").trim();
     const { profiles } = localChromeProfiles({ settings, plat, env, exists });
-    if (!prof || !profiles.some((p) => p.folder === prof)) throw new Error("Chưa chọn profile Chrome hợp lệ: chọn ở Run > Browser > Chrome profile.");
+    if (!prof || !profiles.some((p) => p.folder === prof)) throw new Error("Chưa chọn profile Chrome hợp lệ: chọn ở Settings > Browser > Chrome profile.");
     const tgt = platform ? PLATFORMS.find((p) => p.id === platform) : null;
     if (platform && !tgt) throw new Error("Unknown platform.");
     const rr = settings.research || {};

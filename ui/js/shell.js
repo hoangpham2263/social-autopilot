@@ -17,7 +17,6 @@
   var MONITOR = '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>';
   var MOON = '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>';
   var svg = function (p) { return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
-  var ALERT = '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>';
 
   // theme: boot.js owns it (window.applyTheme / themeMode: cookie + localStorage, live OS follow in system mode, other tabs follow).
   // The button shows the CHOSEN mode (sun / moon / monitor = follow the system), not the resolved light or dark.
@@ -52,7 +51,7 @@
 
   // Settings: network access (GET /api/network) and the password (POST /api/password)
   var row = function (label, hint, ctl) { return '<div class="srow"><div class="lab"><b>' + esc(label) + "</b>" + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="ctl">' + ctl + "</div></div>"; };
-  var notice = function (text) { return '<div class="notice-wrap"><div class="notice">' + svg(ALERT) + "<span>" + esc(text) + "</span></div></div>"; };
+  var failed = function (text) { return '<div class="srow"><span class="status-text" data-state="error">' + esc(text) + "</span></div>"; };
   // Copy: the async clipboard API needs https or localhost, so over the machine's IP it falls back to a hidden textarea.
   function copyText(t) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
@@ -68,21 +67,19 @@
       var others = (n.urls || []).filter(function (u) { return u !== first; });
       var main = first ? '<div class="url-list">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">Copy</button></div>' : '<span class="muted">No network address found</span>';
       $("#saNetworkBody").innerHTML =
-        row("Mode", "", '<span class="status-text" data-state="' + (n.lan ? "waiting" : "ok") + '">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
+        row("Mode", "", '<span class="status-text">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
         (n.lan ? row("Address to open", "Use this address on this computer or any other computer in the same network. The login is required everywhere.", main) : "") +
         (n.lan && others.length ? row("Other addresses", "The same app on this computer's other network connections.", '<div class="url-list">' + others.map(link).join("") + "</div>") : "") +
         row("This computer", "", '<div class="url-list">' + link(n.local) + "</div>") +
-        row("Switch mode", n.lan ? "Network access is on by default. Start with start-app.cmd --local (Windows) or ./start-app.command --local (macOS) to keep the app on this computer only. If another computer cannot connect, allow Node.js on private networks in Windows Defender Firewall." : "Network access is off (started with --local). Start with start-app.cmd alone to open the app to the network.", "") +
+        row("Switch mode", n.lan ? "Network access is on by default. Start with start-app.cmd --local (Windows) or ./start-app.command --local (macOS) to keep the app on this computer only." : "Network access is off (started with --local). Start with start-app.cmd alone to open the app to the network.", "") +
         row("Port", "Fixed.", '<span class="mono">' + esc(n.port) + "</span>");
-      if (n.lan && n.defaultPassword) $("#saNetworkBody").insertAdjacentHTML("afterbegin", notice("The network address is open and the password is still the first-run one (admin123). Change it below so other people on the network cannot sign in."));
       var b = $("#saCopyUrl"); if (b) b.onclick = function () { copyText(first).then(function () { toast("Address copied."); }, function () { toast("Select the address and copy it by hand.", true); }); };
-    }).catch(function (e) { $("#saNetworkBody").innerHTML = notice(e.message); });
+    }).catch(function (e) { $("#saNetworkBody").innerHTML = failed(e.message); });
   }
   function password() {
     return call("/api/session").then(function (s) {
-      $("#saPasswordBody").innerHTML = (s.defaultPassword ? notice("You are still using the first-run password (admin123). Change it, above all while the app is open to the network.") : "") +
-        '<form id="saPwForm" autocomplete="off">' +
-        row("Current password", "The first-run password is in the README.", '<input class="input" id="saPw0" type="password" autocomplete="current-password" aria-label="Current password">') +
+      $("#saPasswordBody").innerHTML = '<form id="saPwForm" autocomplete="off">' +
+        row("Current password", "", '<input class="input" id="saPw0" type="password" autocomplete="current-password" aria-label="Current password">') +
         row("New password", "At least 8 characters.", '<input class="input" id="saPw1" type="password" autocomplete="new-password" aria-label="New password">') +
         row("Repeat new password", "", '<input class="input" id="saPw2" type="password" autocomplete="new-password" aria-label="Repeat new password"><button class="btn primary" type="submit">Change password</button>') +
         "</form>";

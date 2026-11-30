@@ -4,8 +4,8 @@
 export const MESSAGES = {
   auth: "Claude Code is not logged in: run `claude` once in a terminal and log in, then retry.",
   metricool: "The Metricool connector is missing or needs you to sign in again: open claude.ai > Settings > Connectors, connect Metricool (sign in again), then retry.",
-  login: "Log in again: Run tab > Browser > Open browser to log in (a site showed a login wall or checkpoint in the own browser).",
-  profile: "The own browser profile is missing or in use: Run tab > Browser > Open browser to log in (log in, then close that window), make sure no other browser or login window uses it, then retry.",
+  login: "Log in again: Settings > Browser > Open browser to log in (a site showed a login wall or checkpoint in the own browser).",
+  profile: "The own browser profile is missing or in use: Settings > Browser > Open browser to log in (log in, then close that window), make sure no other browser or login window uses it, then retry.",
   browser: "The Playwright extension did not connect: in the chosen Chrome profile open the Welcome page the run opened (or Run tab > Chrome > Open) and click Connect, then retry.",
 };
 const RX = {

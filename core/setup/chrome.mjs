@@ -83,12 +83,12 @@ export const EXTENSION_STORE_URL = "https://chromewebstore.google.com/detail/pla
 // blocked by the Flow account).
 export function extensionProfileProblem(settings = {}, { flow = false, ...opts } = {}) {
   const { profiles, selected } = localChromeProfiles({ settings, ...opts });
-  if (!selected) return "Chưa chọn profile Chrome: vào Run > Browser > Chrome profile.";
+  if (!selected) return "Chưa chọn profile Chrome: vào Settings > Browser > Chrome profile.";
   const p = profiles.find((x) => x.folder === selected);
-  if (!p) return "Profile Chrome " + selected + " không còn trên máy: chọn profile khác ở Run > Browser > Chrome profile.";
-  if (!p.playwright_extension) return selected + (p.email ? " (" + p.email + ")" : "") + " chưa có extension Playwright MCP Bridge: bấm Cài extension vào profile này (Run > Browser) hoặc chọn profile khác. Tool không tự dùng profile khác.";
+  if (!p) return "Profile Chrome " + selected + " không còn trên máy: chọn profile khác ở Settings > Browser > Chrome profile.";
+  if (!p.playwright_extension) return selected + (p.email ? " (" + p.email + ")" : "") + " chưa có extension Playwright MCP Bridge: bấm Cài extension vào profile này (Settings > Browser) hoặc chọn profile khác. Tool không tự dùng profile khác.";
   const want = String(settings.browser?.flow_account || "").trim().toLowerCase();
-  if (flow && want && p.accounts?.length && !p.accounts.includes(want)) return "Tài khoản Flow " + want + " không đăng nhập trong profile " + selected + " (có: " + p.accounts.join(", ") + "). Sửa: chọn tài khoản có trong profile ở Run > Browser > Tài khoản Google cho Flow, đăng nhập " + want + " vào profile này, hoặc chọn profile khác.";
+  if (flow && want && p.accounts?.length && !p.accounts.includes(want)) return "Tài khoản Flow " + want + " không đăng nhập trong profile " + selected + " (có: " + p.accounts.join(", ") + "). Sửa: chọn tài khoản có trong profile ở Settings > Browser > Tài khoản Google cho Flow, đăng nhập " + want + " vào profile này, hoặc chọn profile khác.";
   return "";
 }
 // Opens the Chrome Web Store page of the Playwright extension IN the chosen profile (the person installs it; nothing is installed for them).
