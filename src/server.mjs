@@ -81,7 +81,7 @@ const logError = (where, text) => {
 process.on("uncaughtException", (e) => { logError("Máy chủ Social Autopilot", e.stack || e); process.exit(1); });
 process.on("unhandledRejection", (e) => logError("Máy chủ Social Autopilot", e?.stack || e));
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 const IMAGE_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 const CORE_ASSETS = ["tool.css", "hub.js"];
 const version = () => { try { return readFileSync(join(root, "workspace", "version.txt"), "utf8").trim(); } catch { return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version || ""; } };
@@ -174,9 +174,10 @@ const cached = (key, fn) => {
   return value;
 };
 const discovered = () => cached("discover", () => discoverBrands());
-const sendFile = (res, file) => {
+const ICON_PATHS = new Set(["/icon.svg", "/icon.png", "/favicon.ico", "/icon-32.png", "/icon-16.png"]); // the one tool icon: public before login
+const sendFile = (res, file, cache = "no-store") => {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "content-type": TYPES[extname(file).toLowerCase()] || "application/octet-stream", "content-length": statSync(file).size, "cache-control": "no-store" });
+  res.writeHead(200, { "content-type": TYPES[extname(file).toLowerCase()] || "application/octet-stream", "content-length": statSync(file).size, "cache-control": cache });
   createReadStream(file).pipe(res);
 };
 // Only images of this tool's workspace (references, drafts) are served to the window.
@@ -210,7 +211,7 @@ const findDraftOrThrow = (id) => { if (!listDrafts().some((d) => d.id === id)) t
 const api = async (res, fn) => { try { send(res, 200, await fn()); } catch (e) { send(res, 400, { error: e.message }); } };
 
 // A page that does not exist (logged-in users): a small branded page with a link home.
-const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found - Social Autopilot</title><link rel="icon" type="image/svg+xml" href="/icon.svg"><script src="/js/boot.js"></script><link rel="stylesheet" href="/vendor/basecoat-1.3.0.min.css"><link rel="stylesheet" href="/css/hp.css"></head><body><main class="login-wrap"><div class="login-card"><div class="brand"><strong class="brand-name">Social Autopilot</strong></div><h1>Page not found</h1><p>This address does not exist in the app.</p><a class="btn" data-variant="default" href="/">Back to Social Autopilot</a></div></main></body></html>`;
+const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found - Social Autopilot</title><link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/icon-16.png"><link rel="apple-touch-icon" href="/icon.png"><script src="/js/boot.js"></script><link rel="stylesheet" href="/vendor/basecoat-1.3.0.min.css"><link rel="stylesheet" href="/css/hp.css"><link rel="stylesheet" href="/css/brand-icon.css"></head><body><main class="login-wrap"><div class="login-card"><div class="brand"><strong class="brand-name">Social Autopilot</strong></div><h1>Page not found</h1><p>This address does not exist in the app.</p><a class="btn" data-variant="default" href="/">Back to Social Autopilot</a></div></main></body></html>`;
 const notFoundPage = (res) => { res.writeHead(404, { "content-type": TYPES[".html"], "content-length": Buffer.byteLength(NOT_FOUND), "cache-control": "no-store" }); res.end(NOT_FOUND); };
 const sendHtml = (res, file) => {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
@@ -274,7 +275,7 @@ async function handle(req, res) {
   if (path === "/api/logout" && req.method === "POST") { if (authed) auth.invalidateSessions(); res.setHeader("Set-Cookie", auth.cookieHeader("", 0)); return send(res, 200, { ok: true }); }
   // Everything below needs a session: API calls get 401, pages go to the login page. The launcher's bare POST /api/quit (loopback, no Origin) stays allowed.
   const bareQuit = path === "/api/quit" && req.method === "POST" && loopback && req.headers.origin === undefined && !viaProxy(req);
-  const publicStatic = path === "/login" || path === "/login.html" || path === "/icon.svg" || path === "/js/login.js" || path === "/js/boot.js" || path === "/js/pw-toggle.js" || path === "/css/pw-toggle.css" || path === "/css/hp.css" || path.startsWith("/vendor/") || path.startsWith("/fonts/");
+  const publicStatic = path === "/login" || path === "/login.html" || ICON_PATHS.has(path) || path === "/css/brand-icon.css" || path === "/js/login.js" || path === "/js/boot.js" || path === "/js/pw-toggle.js" || path === "/css/pw-toggle.css" || path === "/css/hp.css" || path.startsWith("/vendor/") || path.startsWith("/fonts/");
   if (!authed && !bareQuit && !publicStatic) {
     if (path.startsWith("/api/") || path === "/avatar" || path === "/file") return send(res, 401, { error: "Login required" });
     res.writeHead(302, { Location: "/login" + (path === "/" || path === "/login.html" ? "" : "?next=" + encodeURIComponent(req.url)), "cache-control": "no-store" }); return res.end();
@@ -568,7 +569,8 @@ async function handle(req, res) {
   // The agents do the work (prompts); the app only shows and manages. Closing the window stops the server.
   if (path === "/api/run") return send(res, 200, { running: false });
   if (path === "/api/quit" && req.method === "POST") { send(res, 200, { ok: true }); setTimeout(() => { server.close(); process.exit(0); }, 200); return; }
-  if (path === "/icon.svg") return sendFile(res, join(root, "icon.svg"));
+  if (path === "/icon.svg" || path === "/icon.png" || path === "/favicon.ico") return sendFile(res, join(root, path.slice(1)), "public, max-age=86400");
+  if (path === "/icon-32.png" || path === "/icon-16.png") return sendFile(res, join(root, "ui", path.slice(1)), "public, max-age=86400");
   const asset = /^\/core\/assets\/([\w.-]+)$/.exec(path);
   if (asset) return CORE_ASSETS.includes(asset[1]) ? sendFile(res, join(root, "core", "assets", asset[1])) : (res.writeHead(404), res.end());
   const rel = path === "/" ? "index.html" : path === "/login" ? "login.html" : path.slice(1);

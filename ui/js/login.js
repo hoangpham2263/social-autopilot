@@ -2,9 +2,8 @@
 (function () {
   var $ = function (s) { return document.querySelector(s); };
   var token = (document.querySelector('meta[name="sa-token"]') || {}).content || "";
-  var lock = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
   $("#root").innerHTML = '<main class="login-wrap"><form class="login-card" id="f" autocomplete="on">' +
-    '<div class="brand"><span class="brand-tile" aria-hidden="true">' + lock + '</span><strong class="brand-name">Social Autopilot</strong></div>' +
+    '<div class="brand"><span class="brand-tile" aria-hidden="true"><img src="/icon.svg" alt="" width="40" height="40"></span><strong class="brand-name">Social Autopilot</strong></div>' +
     '<h1 class="sr-only">Sign in</h1>' +
     '<input class="pw-user" type="text" name="username" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>' +
     '<label class="field-label" for="pw">Password</label><input class="input" id="pw" name="password" type="password" autocomplete="current-password" aria-describedby="err" aria-invalid="false" required autofocus>' +
