@@ -48,7 +48,7 @@ export const isoWithOffset = (date, time, tz) => `${date}T${normTime(time)}${off
 // The brand's Metricool blogId, refusing a blog gone from the account and any blog that belongs to another brand.
 export function targetBlog(brand) {
   const blog = brand.blog_id;
-  if (!blog) throw new Error(`${brand.id}: chưa có Metricool blogId (social.json metricool.blog_id hoặc config/metricool-brands.json).`);
+  if (!blog) throw new Error(`${brand.id}: chưa có Metricool blogId (brand.json metricool.blog_id hoặc config/metricool-brands.json).`);
   const gone = removedBlog(blog);
   if (gone) throw new Error(`blogId ${blog} ("${gone.name}") is no longer in the Metricool account: nothing is sent to it.`);
   let owners = [];
@@ -60,7 +60,7 @@ export function targetBlog(brand) {
 
 function payloadItems(args, { now = new Date(), root = settings().skillsRoot } = {}) {
   const brand = findBrand(need(args, 'brand'), root);
-  if (!brand.enabled) throw new Error(`social.json enabled: false (${brand.id}): không gửi gì lên Metricool.`);
+  if (!brand.enabled) throw new Error(`brand.json enabled: false (${brand.id}): không gửi gì lên Metricool.`);
   if (args.draft || args.schedule) throw new Error('--draft/--schedule were removed: the tool always schedules real posts at the brand\'s slot time.');
   const blogId = targetBlog(brand);
   const draft = false;
@@ -341,7 +341,8 @@ if (isMain(import.meta.url)) main(async () => {
     else if (cmd === 'sync-brands') {
       const file = need(args, 'from');
       const r = syncMetricoolBrands(fs.readFileSync(file, 'utf8'));
-      out({ brands: r.brands.map(({ name, blog_id, skill_id, removed }) => ({ name, blog_id, skill_id, ...(removed ? { removed } : {}) })), added: r.added, removed: r.removed, updated_at: r.updated_at });
+      try { const { mapMetricoolBrands } = await import('./skill-draft.mjs'); r.skills = mapMetricoolBrands(); } catch (e) { r.skills_error = e.message; } // every brand gets a skill folder (disabled until its first scan is accepted)
+      out({ brands: r.brands.map(({ name, blog_id, skill_id, removed }) => ({ name, blog_id, skill_id, ...(removed ? { removed } : {}) })), added: r.added, removed: r.removed, skills: r.skills, updated_at: r.updated_at });
     }
     else fail('Lệnh: payload --brand <id> [--posts POST-01,...] | record --brand <id> --post POST-xx --id <id> --uuid <uuid> --planner-url <url> --publication <dateTime> --tz <tz> | status --brand <id> | sync-brands --from <file> | sync-times --brand <id> --from <file> [--network facebook]');
   } catch (e) { fail(e.message, e.problems ? { problems: e.problems } : {}); }

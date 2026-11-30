@@ -14,6 +14,7 @@ import { encodePng } from '../scripts/contact-sheet.mjs';
 
 const png = (w, h, rgb) => { const b = Buffer.alloc(w * h * 3); for (let i = 0; i < w * h; i++) b.set(rgb, i * 3); return encodePng(w, h, b); };
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-reuse-'));
 const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace');
 const env = { ...process.env, SA_WORKSPACE: ws, SA_SKILLS_ROOT: skills, SA_CODEX: path.join(tool, 'tests', 'fake-codex.mjs'), SA_PROGRESS: 'off' };
@@ -22,20 +23,19 @@ const run = (script, ...args) => {
   try { return JSON.parse(r.stdout); } catch { throw new Error(`${script} ${args.join(' ')}: ${r.stdout}${r.stderr}`); }
 };
 const write = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
-const dir = path.join(skills, 'fakebrand-skills');
+const dir = path.join(skills, 'brands', 'fakebrand');
 const product = path.join(dir, 'product.png'), product2 = path.join(dir, 'product-2.png');
 const items = () => JSON.parse(fs.readFileSync(path.join(ws, 'store', 'fakebrand', 'items.json'), 'utf8')).items;
 const size = ['--size', '60 cm (24 in) wide'];
 const fill = (id, scene) => run('ideas.mjs', 'set', '--brand', 'fakebrand', '--id', id, '--json', JSON.stringify({ product_type: 'wooden sign', scene, angle: 'eye level', caption_structure: 'hook, story, CTA' }));
 
 test.before(() => {
-  write(path.join(dir, 'SKILL.md'), '# Fake brand skill\n');
-  write(path.join(dir, 'project', 'project.md'), '# Fake\n\n- Website: https://fake.example\n- Hashtag cố định: #fakebrand\n\n## 10. Sản phẩm\nA wooden sign.\n');
-  write(path.join(dir, 'project', 'social.json'), JSON.stringify({ brand: 'Fake Brand', enabled: true,
+  write(path.join(skills, '_core', 'SKILL.md'), '# Fake brand skill\n');
+  write(path.join(dir, 'brief.md'), '# Fake\n\n- Website: https://fake.example\n- Hashtag cố định: #fakebrand\n\n## 10. Sản phẩm\nA wooden sign.\n');
+  write(path.join(dir, 'brand.json'), JSON.stringify({ brand: 'Fake Brand', enabled: true,
     channels: [{ network: 'facebook', enabled: true, account: 'Fake Brand', lang: ['en'] }], language_policy: { mode: 'single' },
     cadence: { posts_per_day: 1, timezone: 'America/New_York' }, product_images: { ai_scenes_allowed: true, size_source: 'project.md 10' },
     research: { sources: [{ id: 'shop-a', url: 'https://www.facebook.com/a', enabled: true }] } }));
-  write(path.join(dir, 'scripts', 'check-skill.mjs'), 'process.exit(0);\n');
   fs.writeFileSync(product, png(64, 64, [150, 100, 60]));
   fs.writeFileSync(product2, png(64, 64, [60, 100, 150]));
   const store = path.join(ws, 'store', 'fakebrand');

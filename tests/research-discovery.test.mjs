@@ -14,8 +14,9 @@ import { discoveryQueries, searchUrl, nextTask, brandTotal } from '../scripts/re
 import { postIds, platformOfUrl, fitProblem } from '../scripts/store.mjs';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-discovery-test-'));
-const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'dv-skills');
+const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'brands', 'dv');
 const env = { ...process.env, SA_WORKSPACE: ws, SA_SKILLS_ROOT: skills, SA_PROGRESS: 'off' };
 const write = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' || Buffer.isBuffer(x) ? x : JSON.stringify(x)); };
 const run = (script, ...args) => { const r = spawnSync(process.execPath, [path.join(tool, 'scripts', script), ...args], { env, encoding: 'utf8', windowsHide: true }); try { return JSON.parse(r.stdout); } catch { throw new Error(r.stdout + r.stderr); } };
@@ -33,10 +34,9 @@ function pattern(seed, size = 32) {
 }
 
 const productFit = { types: ['wedding neon sign', 'name neon sign'], must_have: ['a LED neon sign is the subject'], must_not: ['LED strip lights'] };
-write(path.join(brandDir, 'SKILL.md'), '# dv');
-write(path.join(brandDir, 'project', 'project.md'), '# dv\nProducts: custom LED neon signs.');
-write(path.join(brandDir, 'scripts', 'check-skill.mjs'), "console.log('ok')");
-write(path.join(brandDir, 'project', 'social.json'), { brand: 'DV', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' },
+write(path.join(skills, '_core', 'SKILL.md'), '# dv');
+write(path.join(brandDir, 'brief.md'), '# dv\nProducts: custom LED neon signs.');
+write(path.join(brandDir, 'brand.json'), { brand: 'DV', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' },
   research: { sources: [{ id: 'shop', name: 'Shop', platform: 'facebook', url: 'https://www.facebook.com/shop', enabled: true, what_to_take: 'neon signs' }],
     discovery: { enabled: true, platforms: [{ id: 'instagram', enabled: true, notes: 'tags' }, { id: 'pinterest', enabled: true }, { id: 'etsy', enabled: true }, { id: 'houzz', enabled: false }],
       keywords: ['custom neon sign', 'wedding neon sign'], hashtags: ['customneonsign'], product_fit: productFit, max_per_platform: 2 } } });
@@ -199,14 +199,15 @@ test('CLI: start with platforms/keywords; reference page, then discovery; produc
   assert.deepEqual([shown.status, shown.note], ['rejected', 'filter: off-brand: the sign is a tiny background detail']);
 });
 
-// check-skill of the skill standard validates research.discovery (skips without the workspace repo).
-const realSkill = path.resolve(tool, '..', 'vaniecom-workspace', 'skills', 'dreamyvows-skills');
-test('check-skill: research.discovery block is validated and product_fit is needed for --tool-ready', { skip: !fs.existsSync(path.join(realSkill, 'scripts', 'check-skill.mjs')) && 'no vaniecom-workspace skills' }, () => {
-  const dir = path.join(tmp, 'skill-copy');
-  for (const p of ['SKILL.md', 'project', 'scripts', 'references', 'templates']) if (fs.existsSync(path.join(realSkill, p))) fs.cpSync(path.join(realSkill, p), path.join(dir, p), { recursive: true });
-  for (const d of ['workspace/posts', 'workspace/published', 'workspace/covers']) fs.mkdirSync(path.join(dir, d), { recursive: true });
-  const check = (...a) => spawnSync(process.execPath, [path.join(dir, 'scripts', 'check-skill.mjs'), ...a], { cwd: dir, encoding: 'utf8', windowsHide: true });
-  const sj = path.join(dir, 'project', 'social.json');
+// scripts/skill/check-skill.mjs validates research.discovery (on a copy of the tool's own dreamyvows skill).
+const realSkill = path.join(tool, 'skills', 'brands', 'dreamyvows');
+test('check-skill: research.discovery block is validated and product_fit is needed for --tool-ready', { skip: !fs.existsSync(path.join(realSkill, 'brand.json')) && 'no skills/brands/dreamyvows' }, () => {
+  const root = path.join(tmp, 'skill-copy'), dir = path.join(root, 'brands', 'dreamyvows');
+  fs.cpSync(path.join(tool, 'skills', '_core'), path.join(root, '_core'), { recursive: true });
+  fs.cpSync(realSkill, dir, { recursive: true, filter: (s) => !/[\\/]sources[\\/]inputs([\\/]|$)/.test(s) });
+  fs.mkdirSync(path.join(dir, 'sources', 'inputs', 'job'), { recursive: true }); fs.writeFileSync(path.join(dir, 'sources', 'inputs', 'job', 'a.png'), 'x'); // the git-ignored inputs folder of the real brand, as a stub
+  const check = (...a) => spawnSync(process.execPath, [path.join(tool, 'scripts', 'skill', 'check-skill.mjs'), '--brand', 'dreamyvows', ...a], { cwd: tool, env: { ...process.env, SA_SKILLS_ROOT: root }, encoding: 'utf8', windowsHide: true });
+  const sj = path.join(dir, 'brand.json');
   const social = JSON.parse(fs.readFileSync(sj, 'utf8'));
   assert.ok(social.research.discovery.enabled && social.research.discovery.product_fit.types.length, 'DreamyVows declares discovery');
   const bad = structuredClone(social);
@@ -216,7 +217,7 @@ test('check-skill: research.discovery block is validated and product_fit is need
   bad.research.discovery.product_fit = { types: 'neon' };
   fs.writeFileSync(sj, JSON.stringify(bad));
   const out = check().stdout;
-  for (const re of [/platforms\[\d+\]\.id phải thuộc/, /discovery\.hashtags phải là mảng chuỗi/, /max_per_platform phải là số nguyên/, /product_fit\.types phải là mảng chuỗi/]) assert.match(out, re);
+  for (const re of [/platforms\[\d+\]\.id phải thuộc/, /discovery\.hashtags phải là mảng chuỗi/, /max_per_platform.*phải là số nguyên/, /product_fit\.types phải là mảng chuỗi/]) assert.match(out, re);
   const noFit = structuredClone(social);
   delete noFit.research.discovery;
   noFit.enabled = false;

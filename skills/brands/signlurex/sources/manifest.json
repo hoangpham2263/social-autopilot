@@ -1,0 +1,83 @@
+{
+  "note": "Tài liệu gốc (sources/, assets/), chỉ đọc. Không sửa file nguồn; bản mới lưu file/thư mục mới. Đường dẫn tính từ thư mục thương hiệu.",
+  "files": [
+    {
+      "path": "assets/banner/signlurex-banner-desktop.png",
+      "sha256": "654DF9F7CAD4BA39D9D2CFD0FDA18BD6BA5B1094AD41939D11AF7BE2879B95B6",
+      "bytes": 1946808,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/banner/signlurex-banner-mobile.png",
+      "sha256": "278CB9321EBBD4C2F3976D2F7B4D3AB8D92CEDD61600779DFA55B391DF839290",
+      "bytes": 1954562,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/logo/signlurex-favicon-512.png",
+      "sha256": "88D42C3A77834046A4E38568E49BCCDFB1D83348589ED060CDCBB672EA27A4FF",
+      "bytes": 30268,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/logo/signlurex-logo-transparent.png",
+      "sha256": "73B59352314D6324B4964AFF6EE76F3CF81CD1D9628919241D3DC79A33469E36",
+      "bytes": 112827,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/logo/signlurex-logo.png",
+      "sha256": "B7EDF774AEA0D27774EFD6069294EA6AB8EFB1F8429864278165173AC7914DE3",
+      "bytes": 228551,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/angel-wings-neon-sign.png",
+      "sha256": "0268EE3258BBF7BDE12081461D9154DDCE4434BF624ED721F121AAE26599DA88",
+      "bytes": 2398534,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/custom-neon-logo-sign.png",
+      "sha256": "CA70728D17E46E739B47AD21DEA5EBAFFC610D84698FA01FCA52925EAD013FB5",
+      "bytes": 1950059,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/design-your-own-neon-sign.webp",
+      "sha256": "876C5FFBEC9B556E17F1B08F4C2870DFF3DDE453C771F3F7B1DC20E8851B882F",
+      "bytes": 160136,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/light-up-name-sign.png",
+      "sha256": "52D47D6F0886E334E843A46FD867DFCD3551CC54F2F11C6A43253D1266D954FD",
+      "bytes": 1870384,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/neon-artwork-sign.png",
+      "sha256": "5B1107D0F94EC4D0C0FD8524752536DE37971EE739D0110840B8C773F22AA6DC",
+      "bytes": 1912299,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/neon-letters.png",
+      "sha256": "38F7557435B30B5052033913D4A4F71349DF070AE869769F310B658F29FBC346",
+      "bytes": 1690709,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/photos/neon-open-sign.png",
+      "sha256": "B19F9BFAC2DD5DC418CC9729D082C56DFD42AF17C029333B3C060A947A170D30",
+      "bytes": 1537068,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website-products.json",
+      "sha256": "3D8E27720BB5A807EAF44AF435893CB3C817A02650D7FFF731CC22F03CA795CB",
+      "bytes": 864,
+      "added": "2026-11-30"
+    }
+  ]
+}

@@ -46,7 +46,7 @@ export function buildPrompt(d, langs, repair = '') {
   const lines = [
     `TASK: write the social captions of ONE draft post. You are a caption worker of the app: no browser, no web, no image generation, no sub-agents; do NOT create, write or edit any file and run no command. Only READ files.`,
     `Draft ${draft.id} of brand ${draft.brand}, folder ${dir}.`,
-    `1. Read ${path.join(dir, 'brief.md')} and follow it (it names the brand SKILL.md and project.md sections to read: read them).`,
+    `1. Read ${path.join(dir, 'brief.md')} and follow it (it names the brand's SKILL.md (skills/_core) and the sections of the brand's own brief.md to read: read them).`,
     `2. Write each caption from the IDEA + audience in brief.md, never from the image.${draft.sign_text && mode !== 'placeholder' ? ` Every caption quotes the sign wording exactly: "${draft.sign_text}".` : ''}${mode === 'placeholder' ? ' The sign shows a placeholder: never quote it as a customer name.' : ''}`,
     `3. Plain text: no Markdown, no AI label, no shop name of the reference post, at most one empty line in a row.${ctx.website ? ` A line "🌐 Website: ${ctx.website}".` : ''}${ctx.tag ? ` The LAST line has the hashtag ${ctx.tag}.` : ''}`,
     `4. Languages: ${langs.map((l) => `${l} (${want[l]}${review.includes(l) ? ', reviewer-only, never posted' : ''})`).join(', ')}.`,
@@ -67,7 +67,7 @@ export function parseCaptions(text, langs) {
 const cmdOf = (cli, args) => (/\.(c?m?js)$/i.test(cli) ? [process.execPath, [cli, ...args]] : process.platform === 'win32' && /\.(cmd|bat)$/i.test(cli) ? ['cmd', ['/c', cli, ...args]] : [cli, args]);
 function addDirs(d) {
   let s = {}; try { s = settings(); } catch {}
-  return [...new Set([toolRoot, d.dir, d.draft.brand_dir, s.skillsRoot, s.brandsRoot].filter((x) => typeof x === 'string' && x))];
+  return [...new Set([toolRoot, d.dir, d.draft.brand_dir, s.skillsRoot].filter((x) => typeof x === 'string' && x))];
 }
 export function callAi({ backend, cli, model = '', effort = '', prompt, dirs = [], timeoutMs = 15 * 60000 }) {
   return new Promise((resolve) => {

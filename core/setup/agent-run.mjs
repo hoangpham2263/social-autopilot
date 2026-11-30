@@ -11,12 +11,12 @@ import { classifyProblem } from "./agent-problems.mjs";
 import { browserSettings, WINDOW_SIZE } from "./own-browser.mjs";
 import { extensionProfileProblem, extensionToken } from "./chrome.mjs";
 
-export const MODES = ["research", "create", "publish", "sync"]; // sync = refresh the Metricool brand list (short, read only, no browser)
+export const MODES = ["research", "create", "publish", "sync", "skill"]; // sync = refresh the Metricool brand list (short, read only, no browser); skill = the writing step of "Scan latest" (files only: no browser, no Metricool)
 // Hard time limits (minutes) and --max-turns per mode. "create_flow" = Create with image engine Flow (images take 20-30 s each, 3-image albums
 // need many turns). Both are settings: agent_run.timeout_minutes.<mode|create_flow>, agent_run.max_turns (a number for all, or an object per mode).
 // 0 = no limit (default): a run goes on until it is done or the user presses Stop; set the settings above to bring a limit back.
-export const DEFAULT_MINUTES = { research: 0, create: 0, create_flow: 0, publish: 0, sync: 5 };
-export const DEFAULT_TURNS = { research: 0, create: 0, create_flow: 0, publish: 0, sync: 25 };
+export const DEFAULT_MINUTES = { research: 0, create: 0, create_flow: 0, publish: 0, sync: 5, skill: 30 };
+export const DEFAULT_TURNS = { research: 0, create: 0, create_flow: 0, publish: 0, sync: 25, skill: 80 };
 export const MAX_LINE = 300, LOG_LINES = 2000, TAIL_LINES = 30;
 const MC = "mcp__claude_ai_Metricool_Social_Media_Management__";
 const BASE = ["Bash", "Read", "Write", "Edit", "Glob", "Grep"];
@@ -25,6 +25,7 @@ export const ALLOWED_TOOLS = {
   research: ["mcp__playwright__*", "Bash", "Read", "Glob", "Grep"],
   create: [...BASE, ...METRICOOL_READ],
   sync: ["Bash", "Read", "Write", MC + "getBrandSettings"], // only reads the brand list; never a Metricool write tool
+  skill: BASE, // reads the CORE and the website snapshots, writes the draft working copy; no browser, no Metricool tool at all
   publish: [...BASE, ...METRICOOL_READ, MC + "createScheduledPost"], // getBrandSettings, getBestTimeToPostByNetwork, getScheduledPosts + createScheduledPost; Create never gets a Metricool write tool
 };
 
@@ -40,8 +41,8 @@ export const usesAgyImages = (mode, settings = {}, engine = "") => mode === "cre
 export const usesFlow = (mode, settings = {}, engine = "") => mode === "create" && runEngine(settings, engine) === "flow";
 // Which runs drive the browser (Playwright MCP): Research, and Create with Flow. Publish and Create with Codex never touch it.
 export const needsBrowser = (mode, settings = {}, engine = "") => mode === "research" || usesFlow(mode, settings, engine);
-// Folders the agent may read/write: the tool, the skills root (brand-content-skills), the optional brandsRoot, and Downloads for Flow (it moves downloaded images from there).
-export const addDirs = ({ toolRoot, settings = {}, flow = false, home = homedir() }) => [...new Set([toolRoot, settings.skillsRoot, settings.brandsRoot, flow ? join(home, "Downloads") : ""].filter((d) => typeof d === "string" && d))];
+// Folders the agent may read/write: the tool (skills/ is inside it), the skills root setting, and Downloads for Flow (it moves downloaded images from there).
+export const addDirs = ({ toolRoot, settings = {}, flow = false, home = homedir() }) => [...new Set([toolRoot, settings.skillsRoot, flow ? join(home, "Downloads") : ""].filter((d) => typeof d === "string" && d))];
 export const limitsFor = (mode, settings = {}, flow = false) => {
   const key = flow ? "create_flow" : mode, ar = settings.agent_run || {};
   const m = Number(ar.timeout_minutes?.[key]) > 0 ? Number(ar.timeout_minutes[key]) : flow && Number(ar.timeout_minutes?.create) > 0 ? Math.max(Number(ar.timeout_minutes.create), DEFAULT_MINUTES.create_flow) : DEFAULT_MINUTES[key];
@@ -102,7 +103,7 @@ export function sanitizeReport(text, max = REPORT_MAX) {
 // Flags (checked with `npx @playwright/mcp@latest --help`): --browser chrome, --user-data-dir <path>, --headless, --viewport-size WxH, --output-dir <path>.
 // ----- friendly live lines (Vietnamese, for the person): built from tool NAMES and a few safe words of the input (a draft id and image number for per-image steps); never a path, token or JSON -----
 export const FRIENDLY_LINES = 40;
-const MODE_VI = { research: "Research", create: "Create", publish: "Publish", sync: "Đồng bộ Metricool" };
+const MODE_VI = { research: "Research", create: "Create", publish: "Publish", sync: "Đồng bộ Metricool", skill: "Quét skill (Scan latest)" };
 const baseName = (f) => String(f || "").split(/[\\/]/).pop().toLowerCase();
 // The one-image Flow snippets of draft.mjs flow-brief (scripts/flow-snippets.mjs): <draft>-<n>[-safe]-flow-<step>.js
 const FLOW_SNIPPET_RE = /^([a-z0-9][a-z0-9-]{2,60}?)-([1-4])(?:-safe)?-flow-(prep|submit|ready|collect)\.js$/;
@@ -275,7 +276,7 @@ export function agyToolCall(name, p = {}, own = "", subagents = null, allowImage
 
 export function validate({ mode, prompt, model, threads }) {
   if (threads !== undefined && threads !== null && threads !== "" && !(Number.isInteger(Number(threads)) && Number(threads) >= 1 && Number(threads) <= 4)) return "threads must be a whole number from 1 to 4.";
-  if (!MODES.includes(mode)) return "mode must be research, create, publish or sync.";
+  if (!MODES.includes(mode)) return "mode must be research, create, publish, sync or skill.";
   if (model !== undefined && model !== null && model !== "" && !MODELS.includes(model) && !(typeof model === "string" && /^[A-Za-z0-9._\-\[\]]{1,80}$/.test(model))) return "model must be default, a Claude alias / id or an Antigravity model id."; // a resume sends the key the run stored (a Claude or agy model id)
   if (typeof prompt !== "string") return "prompt must be a string.";
   if (prompt.length < 200 || prompt.length > 60000) return "prompt must be 200 to 60000 characters.";
@@ -530,7 +531,7 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
     let status = st.status === "running" ? "failed" : st.status; const inp = readInput();
     // a Create run whose agent ended its turn before every image/caption was made is not done: it can be continued
     if (status === "done" && st.mode === "create") { try { if (unfinished(st)) status = "stopped"; } catch {} }
-    const available = RESUMABLE.includes(status) && st.mode !== "sync" && !!inp && inp.run_id === st.run_id && inp.mode === st.mode && typeof inp.prompt === "string";
+    const available = RESUMABLE.includes(status) && st.mode !== "sync" && st.mode !== "skill" && !!inp && inp.run_id === st.run_id && inp.mode === st.mode && typeof inp.prompt === "string";
     return available ? { available, run_id: st.run_id, mode: st.mode, status, brands: Array.isArray(inp.brands) ? inp.brands : [], model: inp.model || "default", image_engine: inp.image_engine || "", ...(inp.redo ? { redo: inp.redo } : {}), started: st.started || "", ended: st.updated || "" } : { available: false };
   }
 

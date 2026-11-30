@@ -13,7 +13,7 @@ REAL SIZE AND PROPORTIONS (image models tend to draw the product too big; these 
 TEXT ON THE PRODUCT: {{SIGN_TEXT_RULE}}
 Follow the brand's image guide ({{IMAGE_GUIDE}}): real size, context text, no logo.
 
-BRAND RULES FOR THIS PRODUCT (from the brand's project.md, section 10):
+BRAND RULES FOR THIS PRODUCT (from the brand's brief.md, section 10):
 {{PRODUCT_RULES}}
 
 NEW SCENE (replace everything except the product):

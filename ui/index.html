@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/css/hp.css">
 <link rel="stylesheet" href="/css/sa.css">
 <link rel="stylesheet" href="/css/pw-toggle.css">
+<script src="/js/icons-sa.js"></script>
+<script src="/js/skill-scan.js"></script>
 <script src="/core/assets/hub.js" defer></script>
 <script src="/vendor/basecoat-all-1.3.0.min.js" defer></script>
 <script src="/js/shell.js" defer></script>
@@ -22,33 +24,33 @@
     <div class="brandwrap"><a class="brand" href="#" id="home" title="Overview"><span class="brand-tile" aria-hidden="true"><img src="/icon.svg" alt="" width="40" height="40"></span><span class="brand-text"><strong class="brand-name">Social Autopilot</strong><small class="brand-sub">Research and posts</small></span></a></div>
     <nav id="tabs" aria-label="Pages">
       <div><p class="nav-label">Workspace</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="overview" title="Overview"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span class="nav-text truncate">Overview</span></button>
-        <button type="button" class="nav-link" data-page="store" title="Library"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></svg><span class="nav-text truncate">Library</span></button>
-        <button type="button" class="nav-link" data-page="posts" title="Posts"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span class="nav-text truncate">Posts</span></button>
+        <button type="button" class="nav-link" data-page="overview" title="Overview"><svg data-icon="layoutDashboard" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Overview</span></button>
+        <button type="button" class="nav-link" data-page="store" title="Library"><svg data-icon="images" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Library</span></button>
+        <button type="button" class="nav-link" data-page="posts" title="Posts"><svg data-icon="fileText" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Posts</span></button>
       </div></div>
       <div><p class="nav-label">Run</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="run" title="Run"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><polygon points="6 3 20 12 6 21 6 3"/></svg><span class="nav-text truncate">Run</span></button>
-        <button type="button" class="nav-link" data-page="log" title="Log"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg><span class="nav-text truncate">Log</span></button>
+        <button type="button" class="nav-link" data-page="run" title="Run"><svg data-icon="play" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Run</span></button>
+        <button type="button" class="nav-link" data-page="log" title="Log"><svg data-icon="list" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Log</span></button>
       </div></div>
       <div><p class="nav-label">System</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="settings" title="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-text truncate">Settings</span></button>
+        <button type="button" class="nav-link" data-page="settings" title="Settings"><svg data-icon="settings" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Settings</span></button>
       </div></div>
     </nav>
   </aside>
   <div class="scrim mob-only" id="scrim" hidden></div>
   <div class="main-col">
     <header class="topbar">
-      <button class="hc mob-only" id="menu" type="button" aria-label="Open menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg></button>
-      <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+      <button class="hc mob-only" id="menu" type="button" aria-label="Open menu"><svg data-icon="menu" aria-hidden="true"></svg></button>
+      <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg data-icon="panelLeftClose" aria-hidden="true"></svg></button>
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
         <span class="status-text" data-state="waiting" id="runLockPill" hidden></span>
-        <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M22 12h-2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg data-icon="sun" aria-hidden="true"></svg></button>
         <div class="dropdown-menu" id="usermenu">
-          <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
+          <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg data-icon="user" aria-hidden="true"></svg></button>
           <div id="usermenu-popover" data-popover aria-hidden="true"><div role="menu" id="usermenu-menu" aria-labelledby="usermenu-trigger">
             <div role="heading" class="menu-head"><b>Social Autopilot</b><span>Account</span></div><hr role="separator">
-            <button type="button" role="menuitem" id="logout"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>Sign out</button>
+            <button type="button" role="menuitem" id="logout"><svg data-icon="logOut" aria-hidden="true"></svg>Sign out</button>
           </div></div>
         </div>
       </div>
@@ -60,7 +62,8 @@
     <section class="page-header"><div><h1>Overview</h1></div></section>
     <div id="ovStats"></div>
     <section class="card plats"><header><h2>Research</h2></header><section><div class="plat-row" id="ovPlat"></div></section></section>
-    <div class="row-actions"><button class="btn" type="button" id="ovSync" title="Reads the brand list from Metricool (names, time zones, connected networks) with a short Claude run; read only. A Create run also does this at its start.">Sync Metricool</button><span class="meta" id="ovSyncMsg" role="status"></span></div>
+    <div class="row-actions"><button class="btn" type="button" id="ovSync" title="Reads the brand list from Metricool (names, time zones, connected networks) with a short Claude run; read only. A Create run also does this at its start."><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Sync Metricool</button><span class="meta" id="ovSyncMsg" role="status"></span><button class="btn" type="button" id="ovAddBrand" title="Creates a brand from the CORE templates and runs its first scan">Add brand</button><button class="btn" type="button" id="ovScanAll" title="Scans every brand that is Outdated, one after the other">Scan all outdated</button></div>
+    <div class="card skill-add" id="ovAddPanel" hidden></div>
     <div class="cards" id="ovList"><div class="meta">Loading…</div></div>
     </div>
   </section>
@@ -123,7 +126,7 @@
     <div class="actions">
       <button class="btn primary" type="button" id="prRunNow" title="Starts the chosen Agent with the options above (in the background); the live panel below shows progress">Run</button>
       <button class="btn" type="button" id="prResume" disabled>Continue</button>
-      <button class="btn" type="button" id="prStop" title="Stops the run started from this app" hidden>Stop</button>
+      <button class="btn" type="button" id="prStop" title="Stops the run started from this app" hidden><svg data-icon="square" class="ico" aria-hidden="true"></svg>Stop</button>
       <span class="meta" id="prMsg" role="status"></span>
       <span class="meta" id="prAppHint"></span>
       <span class="ready-line" id="prReady" role="status" hidden><span class="status-text" data-state="error" id="prReadyText"></span><a href="#" id="prReadyLink">Open Settings &gt; Browser</a></span>
@@ -181,7 +184,7 @@
         <div class="meta">Runs use this profile in the background (headless). Facebook may show a checkpoint for automated browsers; if a site blocks headless runs, switch browser.headless off in Settings. Sites you log in to: Facebook, Instagram, Pinterest, Etsy, Houzz, Google (Flow).</div>
       </div>
     </section></section>
-    <section class="card"><header><h2>Requirements</h2><div class="card-actions"><button class="btn" type="button" id="setRecheck">Re-check</button></div></header><section>
+    <section class="card"><header><h2>Requirements</h2><div class="card-actions"><button class="btn" type="button" id="setRecheck"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Re-check</button></div></header><section>
       <dl class="kv" id="setReqs"><dt>Node.js</dt><dd class="meta">Checking…</dd></dl>
     </section></section>
     <section class="card"><header><h2>Tool settings</h2></header><section>
@@ -198,7 +201,7 @@
   </section>
 
   <section class="view" id="page-brand" hidden>
-    <div class="page-head"><button class="btn" type="button" id="brandBack">← Overview</button><h2 id="brandTitle"></h2></div>
+    <div class="page-head"><button class="btn" type="button" id="brandBack"><svg data-icon="arrowLeft" class="ico" aria-hidden="true"></svg>Overview</button><h2 id="brandTitle"></h2></div>
     <section class="card"><header><h2 id="brandLegend">Brand settings</h2></header><section>
       <div id="brandForm"></div>
       <div class="row-actions"><button class="btn" type="button" id="brandSave" title="Saved in the tool (workspace/brands/&lt;id&gt;.json) — the skill is not changed">Save</button></div>
@@ -215,12 +218,9 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const arr = (x) => (Array.isArray(x) ? x : []);
-  // Inline 16px icons (Lucide-style paths, stroke currentColor) for buttons: icon("copy") + text. Same set as hub.js.
-  const ICONS = { network: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>', copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', images: '<path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/>', eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>', calendarCheck: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>', folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>' };
-  // Official brand logos (Simple Icons, CC0): path + brand colour.
+  // Icons: icon(name, cls) from /js/icons-sa.js (Lucide, one file for the whole app); .ico = 1rem in sa.css.
   const BRAND_ICONS = {"facebook":["M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z","#0866FF"],"instagram":["M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077","#E4405F"],"youtube":["M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z","#FF0000"],"pinterest":["M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.985.026L12.017 0z","#BD081C"],"linkedin":["M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z","#0A66C2"],"tiktok":["M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z","currentColor"],"twitter":["M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z","currentColor"],"threads":["M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z","currentColor"]};
-  const brandIcon = (n) => { const b = BRAND_ICONS[n]; return b ? `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="${b[1]}" role="img" aria-label="${n}"><path d="${b[0]}"/></svg>` : icon("network"); };
-  const icon = (name) => `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  const brandIcon = (n) => { const b = BRAND_ICONS[n]; return b ? `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="${b[1]}" role="img" aria-label="${n}"><path d="${b[0]}"/></svg>` : icon("share2", "ico"); };
   // Every "Label (N)" in the app (Mode, Posts, Library, Log, Overview): one format, a no-break space before the count.
   const withCount = (label, n) => `${label}\u00a0(${n ?? 0})`;
   // A control a choice makes meaningless is greyed (tool.css disabled styling) with the reason as its tooltip.
@@ -237,7 +237,10 @@
   const call = (url, data) => runBlocked(url, data) ? Promise.resolve({ error: RUN_LOCK_MSG }) : fetch(url, data === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json", "x-sa-token": document.querySelector('meta[name="sa-token"]')?.content || "" }, body: JSON.stringify(data) }).then((r) => r.json());
   const getJson = (url) => call(url);
   const postJson = (url, data) => call(url, data);
-  const img = (p) => `/file?path=${encodeURIComponent(p)}`;
+  const SK = window.createSkillScan({ esc, getJson, postJson, icon: (n, c) => icon(n, c) }); // Skill status, Scan latest, View, Accept / Discard (ui/js/skill-scan.js)
+  const img = (p) => `/file?path=${encodeURIComponent(p)}`; // the original: Preview and lightbox only
+  const thumb = (p, w = 256) => `/thumb?path=${encodeURIComponent(p)}&w=${w}`; // small cached copy for cards and lists (server falls back to the original)
+  const thumbImg = (p, cls, w = 256, alt = "") => `<img class="${cls}" loading="lazy" decoding="async" width="${w}" height="${w}" src="${thumb(p, w)}" srcset="${thumb(p, w)} ${w}w, ${thumb(p, w * 2)} ${w * 2}w" sizes="(max-width: 640px) 50vw, ${w}px" alt="${alt}">`;
   const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const offline = { error: "Lost connection to the app." };
   const RESTART = "Restart the app to load the update (Reload, top right).";
@@ -267,14 +270,14 @@
   const MC_COLOR = { draft: "waiting", scheduled: "", published: "ok", error: "error", not_sent: "" };
   const MC_TEXT = { draft: "waiting to send (old Metricool draft)", scheduled: "scheduled", published: "published", error: "Metricool error", not_sent: "not sent" };
   // Skill picker (Choose skill / Change skill): a source folder (or a skill / brand folder path pasted), Find, the brand folders
-  // found with their readiness (one choice; a shared skill lists its brands as "brand-content-skills / dreamyvows"), then Link:
+  // found with their readiness (one choice; each brand is a folder skills/brands/<brand>), then Link:
   // the Metricool brand points to that folder. Nothing is copied.
   let skillSource = "";
   async function skillPicker(panel, mcName) {
     if (!panel.hidden) { panel.hidden = true; return; }
     panel.hidden = false;
     if (!skillSource) { const r = await getJson("/api/skills").catch(() => ({})); skillSource = r.default_source || ""; }
-    panel.innerHTML = `<div class="fields"><div class="field wide"><label>Skills folder</label><div class="inline-control"><input data-from value="${esc(skillSource)}" title="The folder that holds the skill (vaniecom-workspace: brand-content-skills / &lt;brand&gt;, brand folders in brand-content-skills/brands/&lt;brand&gt;), or the path of one brand folder"><button class="btn" type="button" data-find>Find</button></div></div></div>
+    panel.innerHTML = `<div class="fields"><div class="field wide"><label>Skills folder</label><div class="inline-control"><input data-from value="${esc(skillSource)}" title="The tool's brand folders (skills/brands/&lt;brand&gt;), or the path of one brand folder"><button class="btn" type="button" data-find>Find</button></div></div></div>
       <div class="found"></div><div class="row-actions" data-go-row hidden><button class="btn" type="button" data-link>Link</button></div><div class="msg"></div>`;
     const msg = panel.querySelector(".msg");
     panel.querySelector("[data-find]").onclick = async () => {
@@ -319,6 +322,8 @@
   // A Metricool publication time (wall clock in the brand's timezone) still ahead of now in that timezone.
   const w_future = (pub, tz) => { let now = new Date().toISOString().slice(0, 16); try { now = new Date().toLocaleString("sv-SE", { timeZone: tz }).replace(" ", "T").slice(0, 16); } catch {} return String(pub).slice(0, 16) >= now; };
   // Sync Metricool: starts a short read-only run, polls it, then reloads the cards.
+  { const sa = $("#ovScanAll"); if (sa) sa.onclick = async () => { sa.disabled = true; const r = await SK.scanAll((id) => { sa.textContent = "Scanning " + id + "…"; }); sa.textContent = "Scan all outdated"; sa.disabled = false; if (r?.error) alert(r.error); }; }
+  { const ab = $("#ovAddBrand"), pn = $("#ovAddPanel"); if (ab) ab.onclick = () => { pn.hidden = !pn.hidden; if (!pn.hidden) SK.addBrandPanel(pn, () => loadOverview()); }; }
   { const sb = $("#ovSync"), sm = $("#ovSyncMsg");
     if (sb) sb.addEventListener("click", async () => {
       sb.disabled = true; sm.textContent = "Syncing…";
@@ -335,8 +340,9 @@
       setTimeout(poll, 2000);
     });
   }
+  let mapTried = false;
   const loadOverview = safely("#ovList", async () => {
-    const [q, b, lg] = await Promise.all([getJson("/api/queue"), getJson("/api/brands"), getJson("/api/runlogs?limit=50").catch(() => ({}))]).catch(() => [offline, {}, {}]);
+    const [q, b, lg] = await Promise.all([getJson("/api/queue"), getJson("/api/brands"), getJson("/api/runlogs?lite=1&limit=50").catch(() => ({})), SK.load()]).catch(() => [offline, {}, {}]);
     const lastRun = (id) => arr(lg?.logs).find((l) => arr(l.brands).some((x) => x.brand === id));
     if (q.error) { $("#ovList").innerHTML = errLine(q.error); return; }
     if (b.error) { $("#ovList").innerHTML = errLine(b.error); return; }
@@ -345,6 +351,8 @@
     const NET = { facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok", linkedin: "LinkedIn", twitter: "X", threads: "Threads", pinterest: "Pinterest", gmb: "Google Business" };
     const net = (n) => NET[n] || n;
     const mcBrands = arr(b.metricool?.brands).filter((m) => !m.removed).sort((x, y) => byName(x.name, y.name));
+    // Metricool is the source of brands: every brand without a skill folder gets one (disabled until its first scan is accepted), then the page reloads once.
+    if (!mapTried && mcBrands.some((m) => !m.skill_id)) { mapTried = true; const mr = await postJson("/api/skill/map-brands", {}).catch(() => ({})); if (arr(mr.created).length || arr(mr.linked).length) return loadOverview(); }
     // One card per Metricool brand. A skill linked to none of them: a matching one is suggested on that brand's card
     // ("Skill found · Link"); the rest are listed in a small "Unlinked skills" list at the bottom.
     const skills = Object.fromEntries(arr(b.brands).map((s) => [s.id, s]));
@@ -407,7 +415,7 @@
         <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}<span class="dot after ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" title="${miss.length ? "Missing" : tips.length ? "Ready (with notes)" : "Ready"}" aria-label="${miss.length ? "Missing" : tips.length ? "Ready (with notes)" : "Ready"}"></span></h3>${actions(m)}</div>
         <dl class="kv">
           <dt>Channels</dt><dd title="Enabled in the skill; Metricool has connected: ${esc(arr(m.networks).map(net).join(", ") || "none")}">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)} ${esc(net(n))}</span>`).join(" ") || "no channels"} · ${esc(m.timezone || "-")}</dd>
-          ${s ? `<dt>Skill</dt><dd>${esc(s.id)}</dd>` : ""}${sug}
+          ${s ? SK.block(s.id) : ""}${sug}
           ${x ? `<dt>Library</dt><dd>${kho}</dd>
           <dt>Posts</dt><dd>${posts}</dd>
           ${x.plan ? `<dt>Plan</dt><dd title="Plan ahead: days × posts per day; only the tool's own posts count">${s?.posts_per_day ? esc(s.posts_per_day) + "/day × " : ""}${esc(x.plan.days)} days · ${esc(scheduled)} scheduled${x.plan.covered - scheduled > 0 ? ` · ${esc(x.plan.covered - scheduled)} in work` : ""} · ${esc(x.plan.need)} to make · <span class="meta">today ${todaySched} scheduled, ${todayMade} created</span></dd>` : ""}
@@ -428,8 +436,9 @@
     // Stat row (kit .stat): counts only, from the same queue/brand data the cards use; an empty count is 0.
     const linked = mcBrands.map((m) => queue[m.skill_id || ""]).filter(Boolean), sumOf = (f) => linked.reduce((n, x) => n + (Number(f(x)) || 0), 0);
     const stat = (label, value, ic) => `<div class="stat no-foot"><div class="row1"><span class="lbl" title="${esc(label)}">${esc(label)}</span><span class="chipi">${icon(ic)}</span></div><div class="num">${esc(value)}</div></div>`;
-    $("#ovStats").innerHTML = `<div class="cardgrid c4">${stat("Brands", mcBrands.length, "folder")}${stat("Posts to review", sumOf((x) => num(x.drafts, "ready")), "eye")}${stat("Library posts", sumOf((x) => x.store?.total), "images")}${stat("Scheduled", sumOf((x) => num(x.metricool, "scheduled")), "calendarCheck")}</div>`;
+    $("#ovStats").innerHTML = `<div class="cardgrid c4">${stat("Brands", mcBrands.length, "folderOpen")}${stat("Posts to review", sumOf((x) => num(x.drafts, "ready")), "eye")}${stat("Library posts", sumOf((x) => x.store?.total), "images")}${stat("Scheduled", sumOf((x) => num(x.metricool, "scheduled")), "calendarCheck")}</div>`;
     $("#ovList").innerHTML = synced + (mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`) + unlinked;
+    SK.bind($("#ovList"));
     pendingMsg = null;
     for (const b2 of $$("#ovList [data-edit]")) b2.onclick = () => openBrand(b2.dataset.edit);
     const keyOf = (el) => el.closest("[data-card]")?.dataset.card || "";
@@ -469,7 +478,7 @@
   });
 
   // ----- Edit a brand: only what people change, saved IN THE TOOL (workspace/brands/<id>.json, merged over the skill's
-  // social.json); the skill is read-only and never changed. Everything else: Open skill folder. -----
+  // brand.json); the skill is read-only and never changed. Everything else: Open skill folder. -----
   let editing = null;
   const slug = (u) => "src-" + u.replace(/^https?:\/\/(www\.)?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
   async function openBrand(id) {
@@ -497,12 +506,14 @@
     };
     const rows = [...arr(skill.research?.sources).filter((x) => x && x.id).map((x) => srcRow(x, "skill")), ...editing.added.map((x) => srcRow(x, "tool"))];
     // Posting times are automatic (Metricool's best times, else the research table); channels are the Metricool brand's.
-    $("#brandForm").innerHTML = `<div class="meta brand-note">Saved in the tool — the skill is not changed.</div>
+    await SK.load();
+    $("#brandForm").innerHTML = `<div class="meta brand-note">Saved in the tool — the skill (skills/brands/${esc(id)}) changes only through Scan latest and Accept.</div>
+      <div class="fields"><div class="field wide"><span class="label">Skill</span>${SK.block(id, { wrap: true })}</div></div>
       <div class="fields">
         <div class="field"><label for="fPpd" title="Posts every day; times are chosen automatically (Metricool best times). Empty = the skill's value (${esc(skillPerDay)})">Posts per day</label><input type="number" id="fPpd" min="1" max="20" step="1" placeholder="${esc(skillPerDay)}" value="${ov.posts_per_day ? esc(ov.posts_per_day) : ""}"></div>
         <div class="field"><span class="label">Status</span><div class="checks"><label title="${skillOff ? "Off in the skill (enabled: false): turn it on in the skill folder" : "A paused brand gets no new posts and nothing sent"}"><input type="checkbox" id="fPaused"${ov.paused || skillOff ? " checked" : ""}${skillOff ? " disabled" : ""}> Paused</label></div></div>
         <div class="field"><span class="label" title="Where each post is sent. Instagram needs the account connected to this brand in Metricool.">Post to</span><div class="checks">${chanList.map((n) => { const sendable = n === "facebook" || n === "instagram"; return `<label title="${sendable ? "Connected in Metricool" : "Connected in Metricool, but the tool cannot send to it yet"}"><input type="checkbox" class="fChan" value="${n}"${chanOn.includes(n) ? " checked" : ""}${sendable ? "" : " disabled"}> ${brandIcon(n)}<span>${esc(CHAN_NAME[n] || n)}</span>${sendable ? "" : ` <span class="meta">(not supported yet)</span>`}</label>`; }).join("")}</div></div>
-        <div class="field auto"><span class="label">&nbsp;</span><button class="btn" type="button" id="fOpen" title="Everything else is edited in the skill folder">${icon("folder")}<span>Open skill folder</span></button></div>
+        <div class="field auto"><span class="label">&nbsp;</span><button class="btn" type="button" id="fOpen" title="Everything else is edited in the skill folder">${icon("folderOpen", "ico")}<span>Open skill folder</span></button></div>
       </div>
       <div class="fields">
         <div class="field wide"><span class="label">Sources</span><div id="fSources">${rows.join("") || `<div class="meta">No sources yet. Add a page link below (name optional), Save, then tick it in the Run tab.</div>`}</div>
@@ -511,6 +522,7 @@
       <div class="fields">
         <div class="field wide"><span class="label" title="New pages the agent found outside your list. Add makes one an ordinary source; Dismiss means it is never suggested again.">Suggested sources</span><div id="fSuggested">${sugs.map((x) => `<div class="slot" data-sug="${esc(x.id)}"><span class="src-url" title="${esc(x.url)}">${esc(x.name || x.id)}</span><span class="meta">${esc([x.platform, x.reason].filter(Boolean).join(" · "))}</span><button class="btn" type="button" data-sug-act="accept">Add</button><button class="btn" type="button" data-sug-act="dismiss">Dismiss</button></div>`).join("")}</div></div>
       </div>` : ""}`;
+    SK.bind($("#brandForm"));
     blMarks();
     // Suggested sources: Add (POST /api/sources/accept) or Dismiss (POST /api/sources/dismiss) act at once, even before Save; unsaved edits stay as they are.
     if ($("#fSuggested")) $("#fSuggested").onclick = async (e) => {
@@ -550,7 +562,7 @@
       $("#fSources").insertAdjacentHTML("beforeend", srcRow(a, "tool", "new, Save to keep"));
       $("#fNewSrc").value = ""; $("#fNewName").value = ""; $("#brandMsg").textContent = "";
     };
-    const syncOff = () => { const paused = $("#fPaused").checked; for (const el of $$("#brandForm input, #brandForm select, #brandForm button")) if (el.id !== "fPaused" && el.id !== "fOpen") setDisabled(el, paused, "Paused: untick Paused to change this"); };
+    const syncOff = () => { const paused = $("#fPaused").checked; for (const el of $$("#brandForm input, #brandForm select, #brandForm button")) if (el.id !== "fPaused" && el.id !== "fOpen" && !el.closest(".skill-box")) setDisabled(el, paused, "Paused: untick Paused to change this"); };
     $("#fPaused").onchange = syncOff; syncOff();
     show("brand");
   }
@@ -593,7 +605,7 @@
   if (!["new", "rejected", ""].includes(resStatus)) resStatus = "new";
   // The one card template: { id, img, title, status (html), sub (one meta line, e.g. the Metricool time), who (brand/page name), actions (html), hint }.
   const tile = (x) => `<div class="media-tile" data-id="${esc(x.id)}" tabindex="0">
-    ${x.img ? `<img class="tile-img" loading="lazy" src="${img(x.img)}" alt="">` : `<div class="tile-img none">No image</div>`}
+    ${x.img ? thumbImg(x.img, "tile-img") : `<div class="tile-img none">No image</div>`}
     <div class="tile-title"><span class="t" title="${esc(x.title)}">${esc(x.title)}</span>${x.status || ""}</div>
     ${x.idHtml || ""}
     ${x.sub || x.subRight ? `<div class="tile-sub"><span class="ts-l" title="${esc(x.sub || "")}">${esc(x.sub || "")}</span>${x.subRight ? `<span class="ts-r" title="${esc(x.subRightTip || "")}">${esc(x.subRight)}</span>` : ""}</div>` : ""}
@@ -609,13 +621,13 @@
   }
   // After the overlay closes: back to the card last shown (when it is still on the page).
   function focusCard(sel, id) { $$(sel).find((c) => c.dataset.id === id)?.focus(); }
-  // ‹ Prev / Next › of the overlay header, the same for both lists.
-  const itemNav = (i, n) => `<span class="item-nav"><button class="btn" type="button" data-item="-1"${i ? "" : " disabled"}>‹ Prev</button><span class="meta">${i + 1}/${n}</span><button class="btn" type="button" data-item="1"${i < n - 1 ? "" : " disabled"}>Next ›</button></span>`;
+  // Prev / Next of the overlay header (chevron icons), the same for both lists.
+  const itemNav = (i, n) => `<span class="item-nav"><button class="btn" type="button" data-item="-1"${i ? "" : " disabled"}>${icon("chevronLeft", "ico")}Prev</button><span class="meta">${i + 1}/${n}</span><button class="btn" type="button" data-item="1"${i < n - 1 ? "" : " disabled"}>Next${icon("chevronRight", "ico")}</button></span>`;
   const loadResearch = safely("#resBody", async () => {
     const brand = $("#resBrand").value || store.get("resBrand"), status = resStatus;
     let source = $("#resSource").value, platform = $("#resPlatform").value;
     if (!resFilterInit) { resFilterInit = true; const ss = store.get("resSource"), sp = store.get("resPlatform"); source = source || (ss === "all" ? "" : ss); platform = platform || (sp === "all" ? "" : sp); } // Source/Platform filters of this tab are remembered too (an unknown value just shows All)
-    const r = await getJson(`/api/store?brand=${encodeURIComponent(brand || "")}&status=${encodeURIComponent(status)}&source=${encodeURIComponent(source || "")}&platform=${encodeURIComponent(platform || "")}`).catch(() => offline);
+    const r = await getJson(`/api/store?brand=${encodeURIComponent(brand || "")}&status=${encodeURIComponent(status)}&source=${encodeURIComponent(source || "")}&platform=${encodeURIComponent(platform || "")}&limit=${resShown}`).catch(() => offline); // only the cards shown (60, Show more adds 60)
     if (r.error) { $("#resBody").innerHTML = errLine(r.error); return; }
     // Each brand: its items under the current Show filter (Source/Platform reset when the brand changes).
     const inShow = (k = {}) => (status === "new" ? k.new : status === "rejected" ? k.removed ?? k.rejected : k.total);
@@ -634,7 +646,7 @@
     $("#resStatus").innerHTML = SHOW.map(([v, t, n, tip]) => `<button class="btn" type="button" data-show="${v}" aria-pressed="${v === resStatus}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(withCount(t, n))}</button>`).join("");
     for (const b of $$("#resStatus button")) b.onclick = () => { resStatus = b.dataset.show; store.set("resStatus", resStatus); resShown = 60; loadResearch(); };
     const items = arr(c.items);
-    const list = items.slice(0, resShown);
+    const list = items.slice(0, resShown), more = Math.max(0, (c.items_total ?? items.length) - list.length);
     const pageOf = (it) => it.author || it.store || it.source_id || "";
     $("#resBody").innerHTML = `
       <div class="tiles spaced">${list.map((it) => tile({ id: it.id, img: arr(it.image_paths)[0] || "",
@@ -645,7 +657,7 @@
         who: pageOf(it), whoHtml: `${it.platform ? `<span class="status-text" title="${esc(platformName(it.platform))} · found by ${esc(foundBy(it))}">${esc(platformName(it.platform))}</span> ` : ""}${esc(pageOf(it))}`,
         whoTip: `${platformName(it.platform) ? platformName(it.platform) + " · " : ""}${pageOf(it)} · ${it.id} · found by ${foundBy(it)}${it.posted_date ? ` · ${it.posted_date}` : ""}${it.status === "rejected" && it.note ? ` · ${it.note}` : ""}`,
         actions: it.status === "rejected" ? `<button class="btn" type="button" data-restore>Restore</button>` : it.status === "new" ? `<button class="btn" type="button" data-reject>Remove</button>` : "" })).join("") || `<div class="meta">Nothing matches this filter.</div>`}</div>
-      ${items.length > resShown ? `<div class="actions"><button class="btn" type="button" id="resMore">Show more (${items.length - resShown})</button></div>` : ""}`;
+      ${more ? `<div class="actions"><button class="btn" type="button" id="resMore">Show more (${more})</button></div>` : ""}`;
     if ($("#resMore")) $("#resMore").onclick = () => { resShown += 60; loadResearch(); };
     resAvatars = c.avatars || {};
     const cards = $$("#resBody .media-tile");
@@ -662,8 +674,8 @@
       if ($("[data-restore]", card)) $("[data-restore]", card).onclick = () => setStatus("new");
     }
   });
-  // One library item in the overlay: images (‹ ›, ←/→) left; facts, caption, duplicates, Remove/Restore right;
-  // ‹ Prev / Next › (↑/↓) walk the filtered list without closing.
+  // One library item in the overlay: images (chevrons, left/right keys) left; facts, caption, duplicates, Remove/Restore right;
+  // Prev / Next (up/down keys) walk the filtered list without closing.
   function openStoreItem(brand, items, start) {
     let i = start, k = 0, msg = "";
     const go = (step) => { if (items[i + step]) { i += step; k = 0; msg = ""; draw(); } };
@@ -674,14 +686,14 @@
       const page = it.store || it.source_id || "?";
       const media = !imgs.length ? `<div class="placeholder-media"></div>`
         : imgs.length === 1 ? `<div class="media n1"><img src="${img(imgs[0])}" alt="" data-big="0"></div>`
-        : `<div class="car"><img src="${img(imgs[k])}" alt="" data-big><button class="car-nav prev" type="button" data-img="-1" aria-label="Previous image">‹</button><button class="car-nav next" type="button" data-img="1" aria-label="Next image">›</button><span class="car-count">${k + 1}/${imgs.length}</span></div>`;
+        : `<div class="car"><img src="${img(imgs[k])}" alt="" data-big><button class="car-nav prev" type="button" data-img="-1" aria-label="Previous image">${icon("chevronLeft")}</button><button class="car-nav next" type="button" data-img="1" aria-label="Next image">${icon("chevronRight")}</button><span class="car-count">${k + 1}/${imgs.length}</span></div>`;
       const post = `<div class="pv fb"><div class="pv-tag">Source post · ${esc(it.source_id)}</div>
-        <div class="pv-head"><div class="av">${resAvatars[it.source_id] ? `<img class="av-img" src="${img(resAvatars[it.source_id])}" alt="">` : esc(String(page).trim().charAt(0).toUpperCase())}</div><div class="who"><b>${esc(page)}</b><span>${esc(it.posted_date || `captured ${String(it.captured || "").slice(0, 10)}`)} · ${GLOBE}</span></div></div>
+        <div class="pv-head"><div class="av">${resAvatars[it.source_id] ? `<img class="av-img" loading="lazy" decoding="async" width="40" height="40" src="${thumb(resAvatars[it.source_id], 160)}" alt="">` : esc(String(page).trim().charAt(0).toUpperCase())}</div><div class="who"><b>${esc(page)}</b><span>${esc(it.posted_date || `captured ${String(it.captured || "").slice(0, 10)}`)} · ${GLOBE}</span></div></div>
         <div class="txt">${it.caption ? postText(it.caption) : `<span class="muted">(no caption)</span>`}</div>${media}<div class="bar"><span>Like</span><span>Comment</span><span>Share</span></div></div>`;
       const stage = `<div class="pv-stage"><div class="pv-col">${post}</div></div>`;
       const dups = arr(it.duplicates);
       const merged = arr(it.post_keys).length;
-      const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u)}</a>`;
+      const link = (u, t, ext) => `<a href="${esc(u)}" target="_blank" rel="noopener"${ext ? ' class="ext"' : ""}>${esc(t || u)}${ext ? icon("externalLink", "ico") : ""}</a>`;
       const side = `<dl class="kv">
           <dt>Status</dt><dd><span class="status-text" data-state="${ITEM_COLOR[itemState(it)] || ""}">${ITEM_TEXT[itemState(it)] || esc(it.status)}</span> ${usedTimes(it) ? `<span class="meta">${usedTimes(it)}</span>` : ""} ${removedWhy(it) ? `<span class="meta">Reason: ${esc(removedWhy(it))}</span>` : ""}${it.status === "new" && resRemoveSuggest.includes(it.id) ? `<span class="meta">Used a lot: consider Remove</span>` : ""}</dd>
           ${it.filter ? `<dt>Filter</dt><dd>${it.filter.fit ? "Kept" : "<span class=\"bad-text\">Filtered out</span>"}${it.filter.reason ? `: ${esc(it.filter.reason)}` : ""}${it.filter.restored_at ? ` <span class="meta">(restored by you)</span>` : ""}</dd>` : ""}
@@ -690,7 +702,7 @@
           ${it.author ? `<dt>Author</dt><dd>${esc(it.author)}</dd>` : ""}
           ${it.product_fit?.type ? `<dt>Product fit</dt><dd>${esc(it.product_fit.type)}${it.product_fit.reason ? ` <span class="meta">${esc(it.product_fit.reason)}</span>` : ""}</dd>` : ""}
           <dt>Source</dt><dd>${it.source_url ? link(it.source_url, it.found_by && it.found_by !== "reference page" ? foundBy(it) : it.store || it.source_id) : esc(it.store || it.source_id)}</dd>
-          <dt>Original</dt><dd>${it.post_url ? link(it.post_url, "Open original ↗") : "—"}</dd>
+          <dt>Original</dt><dd>${it.post_url ? link(it.post_url, "Open original", true) : "—"}</dd>
           <dt>Posted</dt><dd>${esc(it.posted_date || "—")}</dd>
           <dt>Captured</dt><dd>${esc(String(it.captured || "—").slice(0, 16).replace("T", " "))}</dd>
           <dt>Images</dt><dd>${imgs.length}${it.media_type ? ` · ${esc(it.media_type)}` : ""}${it.caption_empty ? ` · no caption` : ""}</dd>
@@ -1284,12 +1296,13 @@
     log.textContent = arr(r.tail).join("\n"); if (atEnd) log.scrollTop = log.scrollHeight;
     arFeedDraw(r); arBarDraw(r); arResLineDraw(r); arPostsDraw(r);
   }
-  // Current item ("Bài <id> · ảnh N · <bước>") and one row per post (✔ done · ◔ going · ✖ failed · ○ not started), all from r.progress (facts on disk).
-  const AR_POST_IC = { done: "✔", partial: "◔", failed: "✖", todo: "○" };
+  // Current item ("Bài <id> · ảnh N · <bước>") and one row per post (done / going / failed / not started icons), all from r.progress (facts on disk).
+  const AR_POST_IC = { done: ["circleCheck", "done"], partial: ["loader", "going"], failed: ["circleX", "failed"], todo: ["circle", "not started"] };
+  const arPostIc = (st) => { const [n, t] = AR_POST_IC[st] || AR_POST_IC.todo; return `<span class="ic" role="img" aria-label="${t}" title="${t}">${icon(n, "ico")}</span>`; };
   function arPostsDraw(r) {
     const p = r.progress || {}, posts = arr(p.posts), cur = r.active && p.current ? String(p.current) : "";
     $("#arCur").hidden = !cur; $("#arCur").textContent = cur ? "Working on: " + cur : "";
-    const box = $("#arPostsBox"), html = posts.map((x) => `<li class="${esc(x.state)}" title="${esc(x.id)}"><span class="ic">${AR_POST_IC[x.state] || "○"}</span><span class="id">${esc(x.id)}</span><span class="nm">${p.redo ? `whole post redo · image ${Number(x.images) || 0}/${Number(x.total) || 0}` : `image ${Number(x.images) || 0}/${Number(x.total) || 0} · caption ${x.caption ? "✔" : "–"}`}</span></li>`).join("");
+    const box = $("#arPostsBox"), html = posts.map((x) => `<li class="${esc(x.state)}" title="${esc(x.id)}">${arPostIc(x.state)}<span class="id">${esc(x.id)}</span><span class="nm">${p.redo ? `whole post redo · image ${Number(x.images) || 0}/${Number(x.total) || 0}` : `image ${Number(x.images) || 0}/${Number(x.total) || 0} · caption ${x.caption ? `<span class="ok-text" role="img" aria-label="yes" title="yes">${icon("check", "ico")}</span>` : `<span role="img" aria-label="no" title="no">${icon("minus", "ico")}</span>`}`}</span></li>`).join("");
     box.hidden = !posts.length;
     if ($("#arPosts").dataset.sig !== html) { $("#arPosts").innerHTML = html; $("#arPosts").dataset.sig = html; }
   }
@@ -1501,7 +1514,7 @@
   // Shows the platforms of this run's sources (+ Google for Flow); lock marks and a soft pre-run hint use the same state.
   const BL_NAMES = { facebook: "Facebook", instagram: "Instagram", pinterest: "Pinterest", etsy: "Etsy", houzz: "Houzz", google: "Google (Flow)" };
   const BL_STATE = { logged_in: ["logged in", "dot-green"], logged_out: ["not logged in", "dot-red"], unknown: ["unknown", "dot-grey"] };
-  const BL_LOCK = `<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V6z"/></svg>`;
+  const BL_LOCK = icon("lock", "ico");
   let blList = [], blAll = true /* every platform is listed; there is no Show all switch */, blTimer = 0, blTries = 0, blBusy = false, blLoaded = false, blVisiting = false, blSum = "", blProg = "", blPoll = 0;
   const blOf = (p) => blList.find((x) => x.platform === p);
   const blOut = (p) => blLoaded && !!blOf(p)?.required && blOf(p).state === "logged_out";
@@ -1768,9 +1781,10 @@
       return `${loc} (ET ${new Intl.DateTimeFormat([], { timeZone: "America/New_York", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d)})`;
     } catch { return loc; }
   };
+  let lgShown = 150; // Log: the newest 150 runs as short rows; the whole run is fetched when a row opens
   const loadLogs = safely("#lgList", async () => {
     const brand = store.get("lgBrand");
-    const r = await getJson("/api/runlogs").catch(() => offline);
+    const r = await getJson(`/api/runlogs?lite=1&limit=${lgShown}`).catch(() => offline);
     if (r.error) { $("#lgList").innerHTML = errLine(r.error); return; }
     dryRuns = r.dried_up_runs || 3;
     if (!arr(brandData.brands).length) { const b = await getJson("/api/brands").catch(() => ({})); if (b.brands) brandData = b; }
@@ -1785,8 +1799,9 @@
         <span class="dot ${l.result === "error" ? "dot-red" : l.result === "warning" || l.result === "stopped" ? "dot-amber" : "dot-green"}" title="${l.result === "error" ? "Errors" : l.result === "stopped" ? "Stopped" : l.result === "warning" ? "Blocked or unfinished" : "OK"}"></span>
         <span class="when">${esc(when(l.ended))}</span><span class="what">${esc(MODE_TEXT[l.mode] || l.mode)} · ${esc(arr(l.brands).map((b) => b.name || b.brand).join(", "))}</span>
         <span class="head" title="${esc(l.headline)}">${esc(l.headline)}</span></div>`).join("") || `<div class="meta">No runs logged yet. The last step of every agent run writes one (scripts/runlog.mjs).</div>`;
+    if (arr(r.logs).length < (r.total ?? 0)) { $("#lgList").insertAdjacentHTML("beforeend", `<div class="actions"><button class="btn" type="button" id="lgMore">Show more (${r.total - arr(r.logs).length})</button></div>`); $("#lgMore").onclick = () => { lgShown += 150; loadLogs(); }; }
     for (const row of $$("#lgList .log-row")) {
-      const open = () => openLog(logs[Number(row.dataset.i)]);
+      const open = async () => { const l = logs[Number(row.dataset.i)]; if (!l.lite) return openLog(l); const f = await getJson(`/api/runlog?id=${encodeURIComponent(l.id)}`).catch(() => offline); if (f.error) toast(f.error, "error"); else openLog(f); };
       row.onclick = open; row.onkeydown = (e) => { if (e.key === "Enter") open(); };
     }
   });
@@ -1859,7 +1874,7 @@
     let okN = 0; const bad = [];
     const names = hostBrands(all, brand);
     for (let i = 0; i < names.length; i++) {
-      hostBar(`Checking images${names.length > 1 ? ` (${names[i]})` : ""}…`);
+      hostBar(`Checking image links${names.length > 1 ? ` (${names[i]})` : ""}…`);
       const r = await postJson("/api/host-check", { brand: names[i], ...(only ? { posts: only.filter((id) => all.some((d) => d.id === id && d.brand === names[i])) } : {}) }).catch(() => offline);
       if (r.error) { bad.push({ id: "", title: names[i], why: r.error }); continue; }
       okN += r.ok_count || 0;
@@ -1869,8 +1884,8 @@
   }
   const hostResult = (all, brand, { okN, bad }) => {
     const fixable = bad.filter((b) => b.id);
-    toast(`${okN} images OK, ${bad.length} failed`, bad.length ? "error" : "ok");
-    hostBar(`<span class="${bad.length ? "count-bad" : "ok-text"}">${okN} images OK, ${bad.length} failed</span>` + bad.map((b) => `<div class="bad-text">${esc(b.title)}: ${esc(b.why)}</div>`).join("") + (fixable.length ? `<button class="btn" data-variant="soft" type="button" id="drFixBad">Resend ${fixable.length} failed images</button>` : ""));
+    toast(`${okN} image links OK, ${bad.length} failed`, bad.length ? "error" : "ok");
+    hostBar(`<span class="${bad.length ? "count-bad" : "ok-text"}">${okN} image links OK, ${bad.length} failed</span>` + bad.map((b) => `<div class="bad-text">${esc(b.title)}: ${esc(b.why)}</div>`).join("") + (fixable.length ? `<button class="btn" data-variant="soft" type="button" id="drFixBad">Resend ${fixable.length} failed images</button>` : ""));
     if ($("#drFixBad")) $("#drFixBad").onclick = async (e) => {
       if (runGuard()) return;
       const btn = e.currentTarget, ids = fixable.map((b) => b.id), failedNow = [];
@@ -1887,12 +1902,13 @@
       loadDrafts();
     };
   };
-  let drState = store.get("drState");
+  let drState = store.get("drState"), drShown = 48, drShownKey = ""; // Posts list: 48 cards, "Show more" for the rest
   const loadDrafts = safely("#draftList", async () => {
     const brand = store.get("drBrand");
-    const r = await getJson("/api/drafts").catch(() => offline);
+    // The list needs only what the cards show (lite=1); the Preview asks for the whole post when it opens. Brands load in parallel.
+    const [r, b] = await Promise.all([getJson("/api/drafts?lite=1").catch(() => offline), arr(brandData.brands).length ? null : getJson("/api/brands").catch(() => ({}))]);
     if (r.error) { $("#draftList").innerHTML = errLine(r.error); return; }
-    if (!arr(brandData.brands).length) { const b = await getJson("/api/brands").catch(() => ({})); if (b.brands) brandData = b; }
+    if (b?.brands) brandData = b;
     const everyDraft = arr(r.drafts);
     const drafts = everyDraft.filter((d) => !brand || d.brand === brand);
     const count = (k) => drafts.filter((d) => stateOf(d) === k).length;
@@ -1905,7 +1921,7 @@
     for (const b of $$("#drState button")) b.onclick = () => { drState = b.dataset.state; store.set("drState", drState); loadDrafts(); };
     const making = drafts.filter((d) => !stateOf(d) && d.status !== "rejected").length, failed = drafts.filter((d) => stateOf(d) && failedOf(d)).length;
     const lacking = drafts.filter((d) => ["approved", "scheduled"].includes(stateOf(d)) && unhosted(d));
-    $("#drExtra").innerHTML = [failed ? `<span class="count-bad">${failed} failed</span>` : "", making ? `${making} in progress` : "", lacking.length ? `<button class="btn" type="button" id="drRehostAll">Resend all (${lacking.length})</button>` : "", drafts.some((d) => ["approved", "scheduled"].includes(stateOf(d))) ? `<button class="btn" type="button" id="drCheckImg">Check images</button>` : ""].filter(Boolean).join(" · ");
+    $("#drExtra").innerHTML = [failed ? `<span class="count-bad">${failed} failed</span>` : "", making ? `${making} in progress` : "", lacking.length ? `<button class="btn" type="button" id="drRehostAll">Resend all (${lacking.length})</button>` : "", ["approved", "scheduled"].includes(drState) && drafts.some((d) => ["approved", "scheduled"].includes(stateOf(d))) ? `<button class="btn" type="button" id="drCheckImg" title="Checks that the images of the approved and scheduled posts are still reachable on the public image host (the links Metricool downloads when it posts). Read only; broken ones can be resent.">Check image links</button>` : ""].filter(Boolean).join(" · ");
     if ($("#drCheckImg")) $("#drCheckImg").onclick = async (e) => {
       if (runGuard()) return;
       const btn = e.currentTarget; btn.disabled = true;
@@ -1932,7 +1948,8 @@
     redoBarDraw(everyDraft);
     const list = drafts.filter((d) => stateOf(d) === drState);
     drList = list.slice(); // the preview overlay edits its own copy; the tiles below keep the list they were drawn from
-    $("#draftList").innerHTML = list.length ? `<div class="tiles">${list.map((d) => {
+    if (drShownKey !== `${brand}|${drState}`) { drShownKey = `${brand}|${drState}`; drShown = 48; }
+    $("#draftList").innerHTML = list.length ? `<div class="tiles">${list.slice(0, drShown).map((d) => {
       const fail = failedOf(d), review = drState === "review" && !fail, live = liveIds(d.brand_post)[0];
       // Scheduled: "On Metricool" + its time (VN first, ET in brackets); Approved: "Waiting to send".
       const bad = unhosted(d), hostTag = bad ? `<span class="status-text" data-state="error" title="${esc(d.brand_post.host_error)}">Image not in repo</span>` : "";
@@ -1943,7 +1960,8 @@
         status: redoTag(d) + (fail ?`<span class="dot ${["approved", "scheduled"].includes(drState) && !bad ? "dot-amber" : "dot-red"}" title="${esc(fail)}"></span>` : "") + badge,
         sub: bad ? d.brand_post.host_error : when, subRight: String(d.created || "").slice(0, 10), subRightTip: d.created ? `Created ${String(d.created).slice(0, 16).replace("T", " ")}` : "", who: d.preview?.page_name || d.brand, whoTip: [d.brand, fail || (drState === "approved" ? "the next Publish approved sends it" : "")].filter(Boolean).join(" · "),
         actions: review ? `<button class="btn" type="button" data-act="approve">Approve</button><button class="btn" type="button" data-act="drop">Drop</button>` : ["approved", "scheduled"].includes(drState) && d.brand_post && MC(d) !== "published" ? `${bad ? '<button class="btn" type="button" data-act="rehost">Resend images</button>' : ""}<button class="btn" type="button" data-act="unreview">Back to review</button>` : "" });
-    }).join("")}</div>` : `<div class="meta">Nothing here.</div>`;
+    }).join("")}</div>${list.length > drShown ? `<div class="actions"><button class="btn" type="button" id="drMore">Show more (${list.length - drShown})</button></div>` : ""}` : `<div class="meta">Nothing here.</div>`;
+    if ($("#drMore")) $("#drMore").onclick = () => { drShown += 48; loadDrafts(); };
     // A tile is tied to its post by id (never by its position): tiles can be removed from the page at once and the list can change.
     wireTiles($("#draftList"), (i, card) => { const j = list.findIndex((x) => x.id === card?.dataset.id); if (j >= 0) openPreview(list[j], { list, i: j }); });
     $$("#draftList .media-tile").forEach((card) => {
@@ -2012,7 +2030,7 @@
   // note + "Tạo lại cả bài", or, when a request is pending, its state + "Bỏ yêu cầu".
   function redoBlock(d) {
     const files = arr(d.images).length ? d.images : d.image_exists ? [d.image] : [], r = d.redo, can = canRedo(d);
-    const rows = files.map((p, i) => `<div class="redo-img"><img src="${img(p)}" alt="${i ? `Image ${i + 1}` : "Cover image"}" title="Open image" data-rv="${i}">${idRow(imgTag(d.id, i + 1))}</div>`).join("");
+    const rows = files.map((p, i) => `<div class="redo-img"><img loading="lazy" decoding="async" width="56" height="56" src="${thumb(p, 160)}" alt="${i ? `Image ${i + 1}` : "Cover image"}" title="Open image" data-rv="${i}">${idRow(imgTag(d.id, i + 1))}</div>`).join("");
     const post = !can ? `<div class="meta">${d.brand_post ? "Approved: use Back to review before a redo." : "Post dropped."}</div>`
       : r ? `<div class="redo-post"><div class="redo-wait">Waiting for whole-post redo${redoLeft(r)}${r.at ? ` · Saved ${esc(when(r.at))}` : ""}${r.note ? `<div class="meta">${esc(r.note)}</div>` : ""}</div>
         <div class="row-actions"><button class="btn" type="button" data-redo-clear data-runlock>Cancel request</button></div><div class="msg redo-msg"></div></div>`
@@ -2064,15 +2082,15 @@ function draftTags(d) {
   const overlay = document.createElement("div");
   overlay.className = "lb";
   overlay.hidden = true;
-  overlay.innerHTML = `<div class="lb-win" role="dialog" aria-modal="true"><div class="lb-head"><div class="lb-title"></div><span class="lb-extra"></span><button class="btn lb-close" type="button">✕ Close</button></div><div class="lb-body"></div></div>`;
+  overlay.innerHTML = `<div class="lb-win" role="dialog" aria-modal="true"><div class="lb-head"><div class="lb-title"></div><span class="lb-extra"></span><button class="btn lb-close" type="button">${icon("x", "ico")}Close</button></div><div class="lb-body"></div></div>`;
   document.body.append(overlay);
   let lbKeys = null, lbItemKeys = null, lbOnClose = null;
   function closeOverlay() {
     overlay.hidden = true; for (const c of [".lb-title", ".lb-extra", ".lb-body"]) $(c, overlay).innerHTML = ""; lbKeys = lbItemKeys = null; document.body.style.overflow = "";
     const f = lbOnClose; lbOnClose = null; f?.();
   }
-  // title: the header text; extra: header controls left of ✕ Close (channel tabs, ‹ Prev / Next ›); body: the window's
-  // content; keys: ←/→ (images, channels); itemKeys: ↑/↓ (previous/next item of the list).
+  // title: the header text; extra: header controls left of Close (channel tabs, Prev / Next); body: the window's
+  // content; keys: left/right (images, channels); itemKeys: up/down (previous/next item of the list).
   function openOverlay(title, body, keys, extra = "", itemKeys = null) {
     $(".lb-title", overlay).innerHTML = title;
     $(".lb-extra", overlay).innerHTML = extra;
@@ -2101,7 +2119,7 @@ function draftTags(d) {
       const m = items[i];
       const media = m.type === "video" ? `<video src="${img(m.path)}" controls autoplay></video>` : `<img src="${img(m.path)}" alt="${esc(m.label)}">`;
       openOverlay(`${esc(m.label)}${items.length > 1 ? ` · ${i + 1}/${items.length}` : ""}${m.copy ? ` · <code>${esc(m.copy)}</code>` : ""}`,
-        `<div class="lb-stage">${items.length > 1 ? `<button class="btn lb-nav" type="button" data-step="-1" aria-label="Previous">‹</button>` : ""}${media}${items.length > 1 ? `<button class="btn lb-nav" type="button" data-step="1" aria-label="Next">›</button>` : ""}</div>`,
+        `<div class="lb-stage">${items.length > 1 ? `<button class="btn lb-nav" data-size="icon-sm" type="button" data-step="-1" aria-label="Previous">${icon("chevronLeft")}</button>` : ""}${media}${items.length > 1 ? `<button class="btn lb-nav" data-size="icon-sm" type="button" data-step="1" aria-label="Next">${icon("chevronRight")}</button>` : ""}</div>`,
         (step) => { i = (i + step + items.length) % items.length; draw(); });
       for (const b of $$(".lb-nav", overlay)) b.onclick = (e) => { e.stopPropagation(); lbKeys(Number(b.dataset.step)); };
     };
@@ -2110,7 +2128,7 @@ function draftTags(d) {
 
   // Preview: how the post would look on each enabled channel (Facebook feed card, Instagram post), from the server's
   // preview data. ONE language at a time: the posted language first (EN), the reviewer-only reading (VN) on the switch.
-  const GLOBE = `<svg class="globe" viewBox="0 0 16 16" aria-label="Public"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#65676b" stroke-width="1.3"/><path d="M1.5 8h13M8 1.5c2 2 2.6 4.2 2.6 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.4 5.7 5.4 8S6 12.5 8 14.5" fill="none" stroke="#65676b" stroke-width="1.1"/></svg>`;
+  const GLOBE = `<span class="globe" role="img" aria-label="Public" title="Public">${icon("globe")}</span>`;
   const LANG_NAME = (l) => String(l || "").split("+").map((x) => x.toUpperCase()).join(" + ");
   // Facebook-like "… See more": past 5 lines or ~250 characters the text is cut; the rest opens in place.
   const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)|(^|\s)(#[\p{L}\p{N}_]+)/gu, (m, url, sp, tag) => (url ? `<a href="${url}" target="_blank" rel="noopener">${url}</a>` : `${sp}<span class="tag">${tag}</span>`));
@@ -2128,9 +2146,14 @@ function draftTags(d) {
     const t = b.closest(".txt"), fold = b.dataset.fold === "1";
     $(".rest", t).hidden = fold; $(".cut", t).hidden = !fold;
   });
-  // nav: { list, i } when opened from the list: ‹ Prev / Next › (↑/↓) walk it without closing.
-  function openPreview(d, nav = null) {
+  // nav: { list, i } when opened from the list: Prev / Next (up/down keys) walk it without closing.
+  async function openPreview(d, nav = null) {
     if (!d) { loadDrafts(); return; } // the post is gone (approved or dropped just now): refresh instead of failing
+    if (d.lite) { // the list holds the short version: fetch the whole post once, fill it into the same object (list and tiles share it)
+      const r = await getJson(`/api/draft?id=${encodeURIComponent(d.id)}`).catch(() => offline);
+      if (r.error || !r.draft) { toast(r.error || "Could not load the post.", "error"); loadDrafts(); return; }
+      Object.assign(d, r.draft); delete d.lite;
+    }
     const go = nav ? (step) => { const j = nav.i + step; if (nav.list[j]) openPreview(nav.list[j], { list: nav.list, i: j }); } : null;
     const bp = d.brand_post, canCancel = !bp && d.status !== "rejected", canUnreview = !!bp && bp.metricool !== "published", swap = d.image_mode === "scene-swap";
     const p = d.preview || { posts: [], media: [] };

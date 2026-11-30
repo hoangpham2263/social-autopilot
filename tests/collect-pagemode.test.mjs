@@ -15,6 +15,7 @@ import * as instagram from '../scripts/platforms/instagram.mjs';
 import { platformIds, getAdapter } from '../scripts/platforms/index.mjs';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const png = (seed = 90) => {
   const crc = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
   const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
@@ -92,7 +93,7 @@ test('seen filter: only new tiles come back, total_on_page counts all', async ()
 
 test('CLI: from-page downloads images and writes a raw.json that research.mjs ingest accepts (temp workspace)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-pagemode-'));
-  const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'dv-skills');
+  const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'brands', 'dv');
   const env = { ...process.env, SA_WORKSPACE: ws, SA_SKILLS_ROOT: skills, SA_PROGRESS: 'off' };
   const write = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x)); };
   const run = (script, ...args) => new Promise((res) => {
@@ -104,10 +105,9 @@ test('CLI: from-page downloads images and writes a raw.json that research.mjs in
   const server = http.createServer((req, res) => { res.setHeader('content-type', 'image/png'); res.end(png(40 + Number(String(req.url).match(/a(\d)/)?.[1] || 0) * 50)); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  write(path.join(brandDir, 'SKILL.md'), '# dv');
-  write(path.join(brandDir, 'project', 'project.md'), '# dv\nProducts: live edge tables.');
-  write(path.join(brandDir, 'scripts', 'check-skill.mjs'), "console.log('ok')");
-  write(path.join(brandDir, 'project', 'social.json'), { brand: 'DV', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' },
+  write(path.join(skills, '_core', 'SKILL.md'), '# dv');
+  write(path.join(brandDir, 'brief.md'), '# dv\nProducts: live edge tables.');
+  write(path.join(brandDir, 'brand.json'), { brand: 'DV', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' },
     research: { sources: [], discovery: { enabled: true, platforms: [{ id: 'pinterest', enabled: true }], keywords: ['live edge table'], hashtags: [], product_fit: { types: ['live edge table'], must_have: ['table'], must_not: [] }, max_per_platform: 5 } } });
   try {
     assert.equal((await run('research.mjs', 'start', '--brand', 'dv')).ok, true);

@@ -11,10 +11,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'social-autopilot-mcsv-'));
 const skills = path.join(tmp, 'skills');
 const ws = path.join(tmp, 'workspace');
-const brandDir = path.join(skills, 'testbrand-skills');
+const brandDir = path.join(skills, 'brands', 'testbrand');
 const outDir = path.join(tmp, 'out');
 // The tool's own post register (scripts/posts.mjs); the skill folder is read-only for the tool.
 const postsRoot = path.join(ws, 'posts', 'testbrand');
@@ -37,9 +38,9 @@ const header = lib.templateHeader();
 function setup({ metricool = { brand_name: 'Test Brand', timezone: 'Asia/Ho_Chi_Minh' }, posts } = {}) {
   fs.rmSync(skills, { recursive: true, force: true });
   fs.rmSync(postsRoot, { recursive: true, force: true });
-  write(path.join(brandDir, 'SKILL.md'), '# test\n');
-  write(path.join(brandDir, 'project', 'project.md'), '# Test\n\n## 1. Nhận diện\n- Tên thương hiệu (*): TestBrand\n');
-  write(path.join(brandDir, 'project', 'social.json'), JSON.stringify({
+  write(path.join(skills, '_core', 'SKILL.md'), '# test\n');
+  write(path.join(brandDir, 'brief.md'), '# Test\n\n## 1. Nhận diện\n- Tên thương hiệu (*): TestBrand\n');
+  write(path.join(brandDir, 'brand.json'), JSON.stringify({
     version: 1, brand: 'TestBrand', enabled: false,
     channels: [{ network: 'facebook', lang: ['vn', 'en'], enabled: true }, { network: 'instagram', lang: ['en'], enabled: false }],
     language_policy: { mode: 'one-post-bilingual' },
@@ -156,11 +157,11 @@ test('export: past schedule is refused and nothing is written', () => {
   assert.ok(!fs.existsSync(f));
 });
 
-test('export: no metricool block falls back to project.md name and cadence timezone, with warnings', () => {
+test('export: no metricool block falls back to brief.md name and cadence timezone, with warnings', () => {
   setup({ metricool: {}, posts: [{ id: 'POST-01', media_url: IMG(1) }] });
   const r = run('export', '--brand', 'testbrand', '--out', path.join(outDir, 'fb.csv'));
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(r.brand_name, 'TestBrand'); assert.match(r.brand_name_source, /project\.md/);
+  assert.equal(r.brand_name, 'TestBrand'); assert.match(r.brand_name_source, /brief\.md/);
   assert.equal(r.timezone, 'America/Los_Angeles');
   assert.ok(r.warnings.some((w) => /metricool\.brand_name/.test(w)));
   assert.ok(r.warnings.some((w) => /metricool\.timezone/.test(w)));

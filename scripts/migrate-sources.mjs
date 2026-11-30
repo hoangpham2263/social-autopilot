@@ -1,4 +1,4 @@
-// One-off, idempotent: copy the reference sources a skill's project/social.json still lists (research.sources[]) into the
+// One-off, idempotent: copy the reference sources a skill's brand.json still lists (research.sources[]) into the
 // tool's own per-brand user list (workspace/brands/<id>.json sources_add[]), keeping each source's id, name, platform, url,
 // what_to_take and notes, so known.json, library items (source_id) and crawl history keep matching. A source the skill had
 // switched off (enabled: false) is migrated too, listed in sources_disabled. Nothing is removed anywhere (the skill file is

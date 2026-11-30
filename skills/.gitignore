@@ -1,0 +1,3 @@
+# Runtime / bulky data of a brand, never tracked
+brands/*/local/
+brands/*/sources/inputs/

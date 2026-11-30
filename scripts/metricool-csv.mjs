@@ -7,8 +7,8 @@
 // Why validate is strict (docs/metricool.md sections 5, 6): when ANY row has an error, Metricool imports ALL rows as
 // drafts and a row with an invalid date "will be scheduled today at current time". So every problem is an error.
 //
-// Brand fields read from <skill>/project/social.json:
-//   metricool.brand_name  exact Metricool brand label (e.g. "Dreamy Vows"); fallback: project.md "Tên thương hiệu" (warned)
+// Brand fields read from <skill>/brand.json:
+//   metricool.brand_name  exact Metricool brand label (e.g. "Dreamy Vows"); fallback: brief.md "Tên thương hiệu" (warned)
 //   metricool.timezone    the Metricool brand's timezone (Metricool reads CSV Date/Time in it); fallback: the brand's
 //                         timezone in config/metricool-brands.json (skill_id), else cadence.timezone (warned, no conversion)
 //   cadence.timezone      the AUDIENCE timezone: every posting time (cadence.slots, automatic times, catalog schedule,
@@ -31,7 +31,7 @@ export const WEBP_URL = /\.webp|[?&;](?:format|fm|f|output|ext|type|mime|auto)=(
 export const TEMPLATE = path.join(toolRoot, 'docs', 'metricool-csv-template.csv');
 export const templateHeader = () => parseCsv(fs.readFileSync(TEMPLATE, 'utf8'))[0];
 
-// Network column <- social.json channels[].network.
+// Network column <- brand.json channels[].network.
 export const NETWORKS = {
   facebook: 'Facebook', twitter: 'Twitter/X', x: 'Twitter/X', linkedin: 'LinkedIn', gbp: 'GBP', gmb: 'GBP',
   instagram: 'Instagram', pinterest: 'Pinterest', tiktok: 'TikTok', youtube: 'Youtube', threads: 'Threads', bluesky: 'Bluesky',
@@ -109,19 +109,19 @@ const weekday = (date) => DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
 // ----- brands (read directly; no check-skill spawn, nothing written) -----
 // The sub-folders of root plus the skill folders linked by path (lib.mjs skillDirs).
 function brandDirs(root) {
-  return skillDirs({ ...settings(), skillsRoot: root }).filter((d) => fs.existsSync(path.join(d, 'project', 'social.json')));
+  return skillDirs({ ...settings(), skillsRoot: root }).filter((d) => fs.existsSync(path.join(d, 'brand.json')));
 }
 export function brandInfo(dir) {
   const social = brandSocial(dir);
-  const projectFile = path.join(dir, 'project', 'project.md');
+  const projectFile = path.join(dir, 'brief.md');
   const project = fs.existsSync(projectFile) ? fs.readFileSync(projectFile, 'utf8') : '';
   const mc = social.metricool && typeof social.metricool === 'object' ? social.metricool : {};
   const configured = typeof mc.brand_name === 'string' && mc.brand_name.trim() !== '';
   const display = projectField(project, 'Tên thương hiệu') || social.brand || '';
-  const id = path.basename(dir).replace(/-skills$/, '');
+  const id = path.basename(dir);
   const name = configured ? mc.brand_name.trim() : display;
   const cadenceTz = social.cadence?.timezone || '';
-  // Metricool brand timezone: ONLY the synced workspace/metricool-brands.json (by skill_id, then name). social.json
+  // Metricool brand timezone: ONLY the synced workspace/metricool-brands.json (by skill_id, then name). brand.json
   // metricool.timezone is a fallback for a brand that is not in that list yet; it is never compared or warned about.
   let cfg = null;
   try { const list = metricoolBrands().brands || []; cfg = list.find((b) => b.skill_id === id) || list.find((b) => name && b.name === name) || null; } catch {}
@@ -131,14 +131,14 @@ export function brandInfo(dir) {
   return {
     id, dir, social, enabled: social.enabled === true,
     brand_name: name,
-    brand_name_source: configured ? 'social.json metricool.brand_name' : 'project.md "Tên thương hiệu" (chưa có metricool.brand_name)',
+    brand_name_source: configured ? 'brand.json metricool.brand_name' : 'brief.md "Tên thương hiệu" (chưa có metricool.brand_name)',
     brand_name_configured: configured,
     // timezone = the Metricool brand's timezone: CSV Date/Time are written in it.
     timezone: tz,
-    timezone_source: cfgTz ? `metricool-brands.json (brand "${cfg.name}")` : ownTz ? 'social.json metricool.timezone' : 'social.json cadence.timezone (chưa có metricool.timezone)',
+    timezone_source: cfgTz ? `metricool-brands.json (brand "${cfg.name}")` : ownTz ? 'brand.json metricool.timezone' : 'brand.json cadence.timezone (chưa có metricool.timezone)',
     timezone_configured: !!(ownTz || cfgTz),
     config_timezone: cfgTz, config_brand: cfg?.name || '',
-    // Metricool blogId: social.json metricool.blog_id, else the config brand matched above; config_skill_id tells whose it is.
+    // Metricool blogId: brand.json metricool.blog_id, else the config brand matched above; config_skill_id tells whose it is.
     blog_id: String(mc.blog_id || cfg?.blog_id || '').trim(), config_blog_id: String(cfg?.blog_id || ''), config_skill_id: cfg ? cfg.skill_id ?? null : undefined,
     // audience_timezone = where posting times are planned (cadence.timezone); converted to timezone on export.
     cadence_timezone: cadenceTz,
@@ -185,7 +185,7 @@ export function validateRows(rows, ctx) {
   const errors = [], warnings = [], times = [];
   const err = (row, field, error) => errors.push({ row, field, error });
   const known = ctx.brands.filter((b) => b.brand_name_configured);
-  if (!ctx.brand && !known.length) warnings.push('Chưa thương hiệu nào có social.json metricool.brand_name: không kiểm được Brand name với nhãn trong Metricool.');
+  if (!ctx.brand && !known.length) warnings.push('Chưa thương hiệu nào có brand.json metricool.brand_name: không kiểm được Brand name với nhãn trong Metricool.');
   const seen = new Map(), zones = new Map();
   rows.forEach((r, i) => {
     const n = i + 2; // line number of the row's first line counted as CSV records (header = 1)
@@ -497,7 +497,7 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
   if (unknown.length) throw new Error(`Mạng không có cột trong template Metricool: ${unknown.join(', ')}.`);
   const networkKeys = [...new Set(channels.map((c) => String(c.network).toLowerCase()))];
   const networks = [...new Set(networkKeys.map((k) => NETWORKS[k]))];
-  if (!networks.length) throw new Error(`${brand.id}: social.json không có kênh nào enabled.`);
+  if (!networks.length) throw new Error(`${brand.id}: brand.json không có kênh nào enabled.`);
   // Reviewer-only languages (language_policy.review_langs) are never posted: they are for the approver to read.
   const reviewOnly = reviewLanguages(social);
   const chanLangs = [...new Set(channels.flatMap((c) => [].concat(c.lang || [])))].filter((l) => !reviewOnly.includes(l));
@@ -590,12 +590,12 @@ export function buildExport(args, { now = new Date(), root = settings().skillsRo
   assertLinked(brand);
   const header = templateHeader();
   const warnings = [];
-  if (!brand.enabled) warnings.push(`social.json enabled: false (${brand.id}). Chỉ xuất file, không gửi gì.`);
-  if (!brand.brand_name) throw new Error(`Không có tên brand Metricool: thêm social.json metricool.brand_name cho ${brand.id}.`);
-  if (!brand.brand_name_configured) warnings.push(`Brand name "${brand.brand_name}" lấy từ project.md; nhãn trong Metricool có thể khác (vd "Dreamy Vows"). Thêm social.json metricool.brand_name.`);
+  if (!brand.enabled) warnings.push(`brand.json enabled: false (${brand.id}). Chỉ xuất file, không gửi gì.`);
+  if (!brand.brand_name) throw new Error(`Không có tên brand Metricool: thêm brand.json metricool.brand_name cho ${brand.id}.`);
+  if (!brand.brand_name_configured) warnings.push(`Brand name "${brand.brand_name}" lấy từ brief.md; nhãn trong Metricool có thể khác (vd "Dreamy Vows"). Thêm brand.json metricool.brand_name.`);
   if (!brand.timezone || !validTz(brand.timezone)) throw new Error(`Timezone "${brand.timezone}" không hợp lệ (${brand.timezone_source}).`);
   if (!brand.audience_timezone || !validTz(brand.audience_timezone)) throw new Error(`cadence.timezone "${brand.cadence_timezone}" không hợp lệ.`);
-  if (!brand.timezone_configured) warnings.push(`Không biết múi giờ brand trong Metricool (thêm social.json metricool.timezone hoặc brand trong config/metricool-brands.json): tạm coi là ${brand.timezone} (cadence.timezone), KHÔNG quy đổi giờ. Metricool đọc Date/Time theo múi giờ của brand trong Metricool.`);
+  if (!brand.timezone_configured) warnings.push(`Không biết múi giờ brand trong Metricool (thêm brand.json metricool.timezone hoặc brand trong config/metricool-brands.json): tạm coi là ${brand.timezone} (cadence.timezone), KHÔNG quy đổi giờ. Metricool đọc Date/Time theo múi giờ của brand trong Metricool.`);
   const notes = [];
   if (brand.audience_timezone !== brand.timezone) notes.push(`Giờ đăng được quy đổi tự động sang múi giờ Metricool: lên lịch theo ${brand.audience_timezone} (cadence.timezone, khách xem), ghi Date/Time theo ${brand.timezone} (${brand.timezone_source}). Gọn hơn (không bắt buộc): đặt múi giờ brand trong Metricool = ${brand.audience_timezone}.`);
 

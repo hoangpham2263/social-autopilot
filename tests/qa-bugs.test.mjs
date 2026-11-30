@@ -11,6 +11,7 @@ import { validateRows, templateHeader } from '../scripts/metricool-csv.mjs';
 import { checkDraft } from '../scripts/draft-lib.mjs';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'social-autopilot-qa-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -31,9 +32,9 @@ test('QA: metricool validate refuses an AI label inside Text', () => {
 // Same rule at draft check: a caption with an AI label must not reach ready (nor the brand, nor Metricool).
 test('QA: draft check flags an AI label in a caption', () => {
   const brandDir = path.join(tmp, 'brand');
-  fs.mkdirSync(path.join(brandDir, 'project'), { recursive: true });
-  fs.writeFileSync(path.join(brandDir, 'project', 'project.md'), '# x\n');
-  fs.writeFileSync(path.join(brandDir, 'project', 'social.json'), '{}');
+  fs.mkdirSync(brandDir, { recursive: true });
+  fs.writeFileSync(path.join(brandDir, 'brief.md'), '# x\n');
+  fs.writeFileSync(path.join(brandDir, 'brand.json'), '{}');
   const dir = path.join(tmp, 'draft');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'content-en.txt'), 'Neon for your shop.\nMade with AI #AIgenerated\n');
@@ -60,11 +61,10 @@ test('QA: saveSettings keeps machine values for keys not sent', () => {
 
 test('queue: a written post whose catalog entry is missing does not crash writtenPost/queueReport', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-queue-'));
-  const ws2 = path.join(dir, 'workspace'), sk = path.join(dir, 'skills'), brandDir = path.join(sk, 'qb-skills');
+  const ws2 = path.join(dir, 'workspace'), sk = path.join(dir, 'skills'), brandDir = path.join(sk, 'brands', 'qb');
   const w = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x)); };
-  w(path.join(brandDir, 'SKILL.md'), '# q'); w(path.join(brandDir, 'project', 'project.md'), '# q');
-  w(path.join(brandDir, 'project', 'social.json'), { brand: 'QB', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'Asia/Ho_Chi_Minh' } });
-  w(path.join(brandDir, 'scripts', 'check-skill.mjs'), "console.log('ok')");
+  w(path.join(sk, '_core', 'SKILL.md'), '# q'); w(path.join(brandDir, 'brief.md'), '# q');
+  w(path.join(brandDir, 'brand.json'), { brand: 'QB', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'Asia/Ho_Chi_Minh' } });
   w(path.join(ws2, 'posts', 'qb', 'catalog.json'), { posts: [] });
   const d = path.join(ws2, 'drafts', 'qb', 'qb-20261109-01');
   w(path.join(d, 'draft.json'), { id: 'qb-20261109-01', brand: 'qb', brand_dir: brandDir, inspiration: {}, languages: ['en'] });

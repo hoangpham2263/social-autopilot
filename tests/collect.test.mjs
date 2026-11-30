@@ -24,6 +24,7 @@ import { resolveTask, rawShape, toRawPost, applyDecisions, suggestedState, fileI
 import { searchUrl as researchSearchUrl, nextTask, collectInfo } from '../scripts/research.mjs';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const fixture = (n) => parseHTML(fs.readFileSync(path.join(tool, 'tests', 'fixtures', `collect-${n}.html`), 'utf8')).document;
 const MODS = { instagram, pinterest, facebook, etsy, houzz };
 const GRID = { instagram, pinterest, etsy, houzz };
@@ -203,15 +204,14 @@ function pattern(seed, size = 32) {
 
 test('CLI: collector raw.json (query and reference page) is accepted by research.mjs ingest; fit decisions gate discovery', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-collect-test-'));
-  const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'dv-skills');
+  const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'brands', 'dv');
   const env = { ...process.env, SA_WORKSPACE: ws, SA_SKILLS_ROOT: skills, SA_PROGRESS: 'off' };
   const write = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' || Buffer.isBuffer(x) ? x : JSON.stringify(x)); };
   const run = (script, ...args) => { const r = spawnSync(process.execPath, [path.join(tool, 'scripts', script), ...args], { env, encoding: 'utf8', windowsHide: true }); try { return JSON.parse(r.stdout); } catch { return { ok: false, error: r.stdout + r.stderr }; } };
   const productFit = { types: ['wedding neon sign', 'name neon sign'], must_have: ['a LED neon sign is the subject'], must_not: ['LED strip lights'] };
-  write(path.join(brandDir, 'SKILL.md'), '# dv');
-  write(path.join(brandDir, 'project', 'project.md'), '# dv\nProducts: custom LED neon signs.');
-  write(path.join(brandDir, 'scripts', 'check-skill.mjs'), "console.log('ok')");
-  write(path.join(brandDir, 'project', 'social.json'), { brand: 'DV', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' },
+  write(path.join(skills, '_core', 'SKILL.md'), '# dv');
+  write(path.join(brandDir, 'brief.md'), '# dv\nProducts: custom LED neon signs.');
+  write(path.join(brandDir, 'brand.json'), { brand: 'DV', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' },
     research: { sources: [{ id: 'shop', name: 'Shop', platform: 'instagram', url: 'https://www.instagram.com/shop/', enabled: true, what_to_take: 'neon signs' }],
       discovery: { enabled: true, platforms: [{ id: 'etsy', enabled: true }], keywords: ['name neon sign'], hashtags: [], product_fit: productFit, max_per_platform: 5 } } });
   try {

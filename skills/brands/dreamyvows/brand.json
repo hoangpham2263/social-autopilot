@@ -1,0 +1,169 @@
+{
+  "_help": "Khai báo social cho tool social-autopilot; giải thích từng trường ở standard/README.md (trong gốc skill) (mục Khai báo social). Không lặp dữ kiện của brief.md, không chứa token/mật khẩu. Trường bắt đầu bằng _ là ghi chú. Kiểm tra đủ cho tool: node scripts/skill/check-skill.mjs --tool-ready.",
+  "version": 1,
+  "brand": "DreamyVows",
+  "enabled": true,
+  "research": {
+    "fb_account": "",
+    "sources": [],
+    "discovery": {
+      "_help": "Tìm thêm bài tham khảo theo từ khoá/hashtag (EN, thị trường Mỹ), chỉ bài có bảng LED neon đúng loại DreamyVows bán (brief.md mục 5). Người dùng, 2026-11-10.",
+      "enabled": true,
+      "platforms": [
+        {
+          "id": "google",
+          "enabled": true,
+          "notes": "Google Images keyword search (US): real photos of LED neon signs from shops, wedding/event and decor sites; skip mockups with seller watermarks and glass-tube neon"
+        },
+        {
+          "id": "instagram",
+          "enabled": true,
+          "notes": "hashtag pages + keyword search; wedding and event decor accounts post the most real neon photos"
+        },
+        {
+          "id": "pinterest",
+          "enabled": true,
+          "notes": "search pins; many are shop mockups: keep only real photos or clean product shots"
+        },
+        {
+          "id": "facebook",
+          "enabled": true,
+          "notes": "search posts + public wedding/event decor groups; never join a group"
+        },
+        {
+          "id": "etsy",
+          "enabled": true,
+          "notes": "custom neon sign listings: product photos of the same product type (scene-swap candidates)"
+        },
+        {
+          "id": "houzz",
+          "enabled": false,
+          "notes": "not a furniture brand"
+        }
+      ],
+      "keywords": [
+        "custom neon sign",
+        "neon name sign",
+        "wedding neon sign",
+        "couple name neon sign",
+        "better together neon sign",
+        "neon sign wedding backdrop",
+        "neon sign for bedroom",
+        "neon quote sign",
+        "home bar neon sign",
+        "neon sign for bar",
+        "business logo neon sign",
+        "open neon sign led",
+        "salon neon sign",
+        "happy birthday neon sign",
+        "neon sign party backdrop"
+      ],
+      "hashtags": [
+        "customneonsign",
+        "customneon",
+        "neonsign",
+        "ledneonsign",
+        "weddingneonsign",
+        "neonwedding",
+        "neonbackdrop",
+        "neonnamesign",
+        "neonlogo",
+        "neonsignsforbusiness"
+      ],
+      "product_fit": {
+        "types": [
+          "name / couple neon sign",
+          "wedding neon sign",
+          "quote / text neon sign",
+          "bedroom / wall neon sign",
+          "birthday / party / event neon sign",
+          "bar / home bar neon sign",
+          "logo / business neon sign",
+          "Open neon sign",
+          "gaming room neon sign",
+          "UV-printed neon artwork"
+        ],
+        "must_have": [
+          "a LED neon sign is in the photo and is clearly the subject (not a small detail in the background)",
+          "flex LED neon on a clear acrylic backboard (text, name, quote, logo or simple line art), one of the types above",
+          "a real photo or a clean product shot where the sign shape and lettering are readable"
+        ],
+        "must_not": [
+          "glass-tube vintage neon, antique signs for sale",
+          "LED strip lights, fairy/string lights, marquee letter lights, lamps, LED mirrors",
+          "light boxes, printed banners, channel letters, storefront signage",
+          "neon-coloured clothes, nails, cars or \"neon aesthetic\" photos with no sign",
+          "AI art or screenshots with no physical sign",
+          "shop mockups or composited renders carrying a seller watermark or a stylised \"sample\" look (not a real photo of a made sign)"
+        ]
+      }
+    }
+  },
+  "channels": [
+    {
+      "network": "facebook",
+      "account": "dreamyvows.neon",
+      "url": "https://www.facebook.com/dreamyvows.neon",
+      "lang": [
+        "en"
+      ],
+      "enabled": true
+    }
+  ],
+  "language_policy": {
+    "mode": "single",
+    "review_langs": [
+      "vn"
+    ],
+    "note": "Chỉ đăng tiếng Anh. Bản tiếng Việt chỉ để người duyệt đọc, không đăng (người dùng, 2026-11-09)."
+  },
+  "product_images": {
+    "sources": [
+      {
+        "kind": "builder-mockup",
+        "path": "sources/inputs/",
+        "note": "mockup chụp từ builder https://dreamyvows.com/ (32 font, 18 màu), lưu theo từng việc <id-việc>/"
+      },
+      {
+        "kind": "real-photos",
+        "path": "assets/photos/",
+        "note": "chưa có ảnh thật"
+      }
+    ],
+    "ai_scenes_allowed": true,
+    "watermark": {
+      "enabled": false,
+      "position": "bottom-right",
+      "opacity": 0.6,
+      "file": ""
+    },
+    "reference_redraw": {
+      "enabled": true,
+      "require_logo_removal": true,
+      "only_if_brand_can_produce": true,
+      "_help": "Opt-in: the social-autopilot tool may take a product photo from a research reference (competitor post) and only change the scene. User accepted the copyright/report risk. Shop logos, watermarks, size labels, phone numbers and text overlays must be removed; only designs the brand can actually produce."
+    },
+    "custom_text": true,
+    "size_source": "brief.md mục 10, \"Kích thước\" (FAQ trang chủ: bảng tên/cưới/bar ngang 30-36 inch; logo cạnh dài 20-48 inch)"
+  },
+  "caption_rules": {
+    "project_md_sections": [
+      "1. Nhận diện",
+      "3. Giọng viết",
+      "7. Liên hệ và kênh",
+      "8. Content Facebook",
+      "10. Quy tắc riêng sản phẩm",
+      "11. Lưu ý riêng"
+    ]
+  },
+  "cadence": {
+    "timezone": "America/New_York",
+    "posts_per_day": 3
+  },
+  "metricool": {
+    "brand_name": "Dreamy Vows",
+    "blog_id": "7972337",
+    "user_id": "5726530",
+    "timezone": "America/New_York"
+  }
+}

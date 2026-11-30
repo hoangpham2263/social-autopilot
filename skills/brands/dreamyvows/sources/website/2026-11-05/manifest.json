@@ -1,0 +1,45 @@
+{
+  "fetched": "2026-11-05",
+  "files": {
+    "home.html": {
+      "url": "https://dreamyvows.com/",
+      "http": 200
+    },
+    "page-contact.html": {
+      "url": "https://dreamyvows.com/pages/contact",
+      "http": 200
+    },
+    "page-about-us.html": {
+      "url": "https://dreamyvows.com/pages/about-us",
+      "http": 200
+    },
+    "page-get-a-quote.html": {
+      "url": "https://dreamyvows.com/pages/get-a-quote",
+      "http": 200
+    },
+    "page-faq.html": {
+      "url": "https://dreamyvows.com/pages/faq",
+      "http": 200
+    },
+    "policy-contact-information.html": {
+      "url": "https://dreamyvows.com/policies/contact-information",
+      "http": 200
+    },
+    "policy-privacy-policy.html": {
+      "url": "https://dreamyvows.com/policies/privacy-policy",
+      "http": 200
+    },
+    "policy-refund-policy.html": {
+      "url": "https://dreamyvows.com/policies/refund-policy",
+      "http": 200
+    },
+    "policy-shipping-policy.html": {
+      "url": "https://dreamyvows.com/policies/shipping-policy",
+      "http": 200
+    },
+    "policy-terms-of-service.html": {
+      "url": "https://dreamyvows.com/policies/terms-of-service",
+      "http": 200
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "_help": "Luật chọn sản phẩm website làm nguồn bổ sung (scripts/skill/product-source.mjs). allow_types theo brief.md mục 5. Bảng neon là đặt theo yêu cầu (builder), giá không dùng cho caption.",
+  "allow_types": ["Neon Sign", "UV Printed Neon Sign"],
+  "price_in_caption": false
+}

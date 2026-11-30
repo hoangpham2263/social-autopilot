@@ -27,16 +27,16 @@ Một bài trong Metricool (rút gọn, giá trị minh hoạ):
 
 ## 2. Bảng ánh xạ
 
-Nguồn: `<brand>` = thư mục thương hiệu (dùng chung: `<skillsRoot>/brand-content-skills/brands/<id>`; tạm: `<repo>/brands/<id>`; cũ: `<id>-skills`); `social.json` = `<brand>/project/social.json`; `catalog` = `<brand>/catalog.json` → `posts[]`; `folder` = `<brand>/<post.folder>/` (đường dẫn trong social.json/catalog tính theo thư mục thương hiệu, không theo gốc skill); `brands` = `workspace/metricool-brands.json` (do `sync-brands` ghi).
+Nguồn: `<brand>` = thư mục thương hiệu `skills/brands/<id>`; `brand.json` = `<brand>/brand.json` (đường dẫn trong đó tính từ thư mục thương hiệu); `catalog` = sổ bài của tool `workspace/posts/<id>/catalog.json` → `posts[]`; `folder` = `workspace/posts/<id>/<post.folder>/`; `brands` = `workspace/metricool-brands.json` (do `sync-brands` ghi).
 
 | Trường Metricool (MCP / CSV) | Bắt buộc | Kiểu, định dạng | Nguồn của tool |
 |---|---|---|---|
-| `blogId` / `Brand name` | Có | id / tên brand chính xác | `brands` (brand đã trỏ tới skill), hoặc `social.json.metricool.blog_id`. Brand `removed` bị chặn |
+| `blogId` / `Brand name` | Có | id / tên brand chính xác | `brands` (brand đã trỏ tới skill), hoặc `brand.json.metricool.blog_id`. Brand `removed` bị chặn |
 | `date` (MCP) | Có | ISO kèm offset | Giờ đã lập (`schedule`, hoặc giờ tốt nhất: Metricool, không có thì bảng nghiên cứu) + offset của `cadence.timezone` |
 | `publicationDate.dateTime` / `Date`+`Time` | Có | `YYYY-MM-DDTHH:mm:ss` / `YYYY-MM-DD` + `HH:mm:ss` | Như trên; CSV quy đổi sang múi giờ brand |
 | `publicationDate.timezone` | Có | tên IANA | `cadence.timezone` (múi giờ khách) |
 | `text` / `Text` | Có | UTF-8, giữ `\n` | `folder/content-<lang>.txt` của ngôn ngữ đăng (`channels[].lang`); không bao giờ `review_langs`, không nhãn AI |
-| `providers[].network` / cột mạng | Có | `facebook`, `instagram` (MCP); cột TRUE (CSV) | `social.json.channels[]` bật; mạng phải đã nối trong brand |
+| `providers[].network` / cột mạng | Có | `facebook`, `instagram` (MCP); cột TRUE (CSV) | `brand.json.channels[]` bật; mạng phải đã nối trong brand |
 | `media[]` / `Picture Url 1..10` | IG: có | link https công khai, không WebP, tối đa 10 | catalog `media_url` / `video_url` (link raw GitHub do `host-image.mjs` ghi khi Approve) |
 | `mediaAltText[]` / `Alt text picture N` | Nên có | chuỗi, cùng thứ tự media | catalog alt của ảnh |
 | `firstCommentText` | Không | chuỗi | Trống |
@@ -50,7 +50,7 @@ Nguồn: `<brand>` = thư mục thương hiệu (dùng chung: `<skillsRoot>/bran
 
 ### Điều kiện trước khi gửi
 - Catalog `approved` (người dùng đã Approve trong app), có `media_url`/`video_url`, `check-post.mjs` không lỗi, chưa có `metricool.<network>.id`.
-- `social.json.enabled == true`, brand đã trỏ skill.
+- `brand.json.enabled == true`, brand đã trỏ skill.
 - Giờ đăng sau hôm nay (theo múi giờ khách).
 
 ## 3. Ví dụ (minh hoạ, không gửi)

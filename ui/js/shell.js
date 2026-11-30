@@ -13,15 +13,10 @@
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; });
     });
   };
-  var SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M22 12h-2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
-  var MONITOR = '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>';
-  var MOON = '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>';
-  var svg = function (p) { return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
-
   // theme: boot.js owns it (window.applyTheme / themeMode: cookie + localStorage, live OS follow in system mode, other tabs follow).
   // The button shows the CHOSEN mode (sun / moon / monitor = follow the system), not the resolved light or dark.
   var THEMES = ["light", "dark", "system"];
-  var themeIcon = function (v) { $("#theme").innerHTML = svg({ light: SUN, dark: MOON, system: MONITOR }[v] || MONITOR); $("#theme").title = "Theme: " + v; };
+  var themeIcon = function (v) { $("#theme").innerHTML = window.icon({ light: "sun", dark: "moon", system: "monitor" }[v] || "monitor"); $("#theme").title = "Theme: " + v; };
   themeIcon(window.themeMode());
   document.addEventListener("hp-theme-change", function (e) { themeIcon(e.detail.mode); });
   $("#theme").onclick = function () { window.applyTheme(THEMES[(THEMES.indexOf(window.themeMode()) + 1) % 3]); };
@@ -65,7 +60,7 @@
       var link = function (u) { return '<a class="mono" href="' + esc(u) + '">' + esc(u) + "</a>"; };
       var first = n.primary || (n.urls && n.urls[0]) || "";
       var others = (n.urls || []).filter(function (u) { return u !== first; });
-      var main = first ? '<div class="url-list">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">Copy</button></div>' : '<span class="muted">No network address found</span>';
+      var main = first ? '<div class="url-list">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">' + window.icon("copy", "ico") + 'Copy</button></div>' : '<span class="muted">No network address found</span>';
       $("#saNetworkBody").innerHTML =
         row("Mode", "", '<span class="status-text">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
         (n.lan ? row("Address to open", "Use this address on this computer or any other computer in the same network. The login is required everywhere.", main) : "") +

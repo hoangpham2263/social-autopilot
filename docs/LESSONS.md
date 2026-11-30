@@ -1,6 +1,6 @@
 # LESSONS: đọc trước khi làm bài
 
-Bài học đã đúc kết của dự án, ngắn gọn. Luật chi tiết của từng thương hiệu nằm trong skill (`references/image-guide.md`, `project/project.md` mục 8, 10).
+Bài học đã đúc kết của dự án, ngắn gọn. Luật chi tiết của từng thương hiệu nằm trong skill (`references/image-guide.md`, `brief.md` mục 8, 10).
 
 ## Ảnh: sản phẩm
 - Không bao giờ đặt logo thương hiệu lên sản phẩm (prompt giữ NO LOGO); logo chỉ là watermark nhỏ ở góc khi thương hiệu bật.

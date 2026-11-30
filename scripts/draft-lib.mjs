@@ -7,8 +7,8 @@ import { readStore, postKey } from './store.mjs';
 import { ideaSignProblems, promptProblems, signCheckProblems, WORKFLOW_VERSION, draftSignMode } from './signtext.mjs';
 import { loadBrand, readJson, brandSocial, projectField, hasHidden, sharedWords, aiLabelHits, brandLanguages, reviewLanguages } from './lib.mjs';
 
-// Which caption languages of a draft are posted and which are only for the approver to read (social.json
-// language_policy.review_langs). Read from the brand's social.json now, so older drafts follow the current policy.
+// Which caption languages of a draft are posted and which are only for the approver to read (brand.json
+// language_policy.review_langs). Read from the brand's brand.json now, so older drafts follow the current policy.
 export function draftLangs(draft, social) {
   if (!social) { try { social = brandSocial(draft.brand_dir); } catch { social = {}; } }
   const review = reviewLanguages(social);
@@ -44,7 +44,7 @@ const PLACEHOLDER_IN_CAPTION = /\bY(?:our|OUR)\s+(?:N(?:ames?|AMES?)(?:\s+H(?:er
 // hashtag, the reference caption (no copied words) of this draft.
 export function captionContext(draft) {
   let project = '';
-  try { project = fs.readFileSync(path.join(draft.brand_dir, 'project', 'project.md'), 'utf8'); } catch {}
+  try { project = fs.readFileSync(path.join(draft.brand_dir, 'brief.md'), 'utf8'); } catch {}
   const website = projectField(project, 'Website').split(/\s/)[0];
   const tag = projectField(project, 'Hashtag cố định').split(/\s/)[0];
   let refCaption = '';
@@ -138,27 +138,40 @@ export function checkDraft(dir, draft, status = {}) {
   const image = path.join(dir, 'image.png');
   if (fs.existsSync(image) && mode !== 'keep-scene') {
     const sc = status.size_check;
-    const hash = crypto.createHash('sha1').update(fs.readFileSync(image)).digest('hex');
+    const hash = sha1File(image);
     if (!sc || sc.image_sha1 !== hash) warnings.push(`size not measured for this image: draft.mjs size-check --id ${draft.id} --product-pct N --object-pct N`);
     else if (!sc.ok && !sc.accepted) problems.push(`product too big: ${sc.over.map((o) => `${o.what} ${o.value}% > ${o.max}%`).join(', ')} (reprompt --smaller N + image --force, then size-check again)`);
   }
   return { problems, warnings, captions };
 }
 
+// sha1 of a file, remembered per path while its size and modification time stay the same (the Posts list asks for every image.png
+// on every refresh; hashing a few MB per post each time was most of its cost).
+const sha1Seen = new Map();
+export function sha1File(file) {
+  const st = fs.statSync(file), sig = `${st.size}:${st.mtimeMs}`, hit = sha1Seen.get(file);
+  if (hit && hit.sig === sig) return hit.hash;
+  const hash = crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
+  sha1Seen.set(file, { sig, hash });
+  return hash;
+}
 // The last size check for the app, with current = measured on the image.png there now.
 function sizeShown(dir, sc) {
   if (!sc) return null;
   const { history, ...x } = sc;
   let current = false;
-  try { current = crypto.createHash('sha1').update(fs.readFileSync(path.join(dir, 'image.png'))).digest('hex') === sc.image_sha1; } catch {}
+  try { current = sha1File(path.join(dir, 'image.png')) === sc.image_sha1; } catch {}
   return { ...x, current, tries: (history || []).length + 1 };
 }
 export function summary({ dir, draft, status }) {
   // captions = what is posted; review_captions = reviewer-only languages (read when approving, never posted).
   const langs = draftLangs(draft);
-  const read = (list) => { const o = {}; for (const l of list) { const f = langs.file(l); const file = path.join(dir, f); if (fs.existsSync(file)) o[f] = fs.readFileSync(file, 'utf8'); } return o; };
+  // One directory listing instead of an existsSync per file (slow on Windows when a list shows every post).
+  let names; try { names = new Set(fs.readdirSync(dir)); } catch { names = new Set(); }
+  const has = (f) => names.has(f) || (/[\\/]/.test(f) && fs.existsSync(path.join(dir, f)));
+  const read = (list) => { const o = {}; for (const l of list) { const f = langs.file(l); if (has(f)) o[f] = fs.readFileSync(path.join(dir, f), 'utf8'); } return o; };
   const captions = read(langs.posted), review_captions = read(langs.review);
-  return { id: draft.id, brand: draft.brand, status: status.status, dir, image: path.join(dir, 'image.png'), images: draftImages(draft).map((f) => path.join(dir, f)).filter((f) => fs.existsSync(f)), image_count: draftImages(draft).length, ...(albumModeOf(draft) ? { album_mode: albumModeOf(draft), album_scenes: draft.album_scenes || [] } : {}), idea: `${draft.idea.product_type} · ${draft.idea.scene} · ${draft.idea.angle}`, inspiration: draft.inspiration.post_url || draft.inspiration.source_url, networks: draft.networks.map((n) => n.network), problems: status.problems || [], note: status.note || '', captions,
+  return { id: draft.id, brand: draft.brand, status: status.status, dir, image: path.join(dir, 'image.png'), images: draftImages(draft).filter(has).map((f) => path.join(dir, f)), image_count: draftImages(draft).length, ...(albumModeOf(draft) ? { album_mode: albumModeOf(draft), album_scenes: draft.album_scenes || [] } : {}), idea: `${draft.idea.product_type} · ${draft.idea.scene} · ${draft.idea.angle}`, inspiration: draft.inspiration.post_url || draft.inspiration.source_url, networks: draft.networks.map((n) => n.network), problems: status.problems || [], note: status.note || '', captions,
     posted_languages: langs.posted, review_languages: langs.review, review_captions,
     product_size: draft.product_size || '', size_compare: draft.size_compare || '', size_check: refModeOf(draft) === 'keep-scene' ? null : sizeShown(dir, status.size_check),
     ...(refModeOf(draft) === 'keep-scene' ? { framing: 'kept original framing' } : {}),

@@ -1,8 +1,5 @@
-// Step 0: discover brands in skillsRoot (config/settings.json; SA_SKILLS_ROOT overrides it). Layouts: current
-// <skillsRoot>/<skill>/brands/<id>/ (skillsRoot = the repo folder vaniecom-workspace; <skill> = brand-content-skills holds SKILL.md + scripts; one folder per brand with project/ and the data),
-// plus interim <repo>/brands/<id>/ (setting brandsRoot or env SA_BRANDS_ROOT) and legacy <skillsRoot>/<id>-skills/;
-// either way a brand has project/project.md and project/social.json. It is in the run (usable) only when social.json has
-// "enabled": true and the skill's `scripts/check-skill.mjs --tool-ready` (shared layout: `--brand <id>`) passes; problems lists what is missing.
+// Step 0: discover the brands of the skills (<skillsRoot>/brands/<id>/: brand.json + brief.md; skillsRoot = the tool's skills/ folder, setting skillsRoot; env SA_SKILLS_ROOT overrides it).
+// A brand is in the run (usable) only when brand.json has "enabled": true and `scripts/skill/check-skill.mjs --brand <id> --tool-ready` passes; problems lists what is missing.
 // node scripts/brands.mjs [--run research|create|publish]
 //   --run (Setup, step 1 of every prompt): this run shows in the app's Run page (Run progress); it takes over the
 //   pending run the app's Run button made, or starts one (scripts/progress.mjs).
@@ -20,7 +17,7 @@ main(() => {
   out({
     skillsRoot: root,
     usable,
-    brands: brands.map(({ id, dir, skillRoot, shared, brand, enabled, ready, usable, channels, languages, language_mode, review_languages, sources, ai_scenes_allowed, problems }) => ({ id, dir, skillRoot, shared, brand, enabled, ready, usable, channels, languages, language_mode, review_languages, sources, ai_scenes_allowed, problems })),
+    brands: brands.map(({ id, dir, skillRoot, brand, enabled, ready, usable, channels, languages, language_mode, review_languages, sources, ai_scenes_allowed, problems }) => ({ id, dir, skillRoot, brand, enabled, ready, usable, channels, languages, language_mode, review_languages, sources, ai_scenes_allowed, problems })),
     skipped,
   });
 });

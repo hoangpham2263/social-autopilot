@@ -32,8 +32,9 @@ test.before(async () => {
     { name: 'Brand B', blog_id: '1002', timezone: 'Indian/Christmas', networks: ['facebook'], skill_id: 'grenheim' },
     { name: 'Brand C', blog_id: '1003', timezone: 'America/New_York', networks: ['facebook', 'instagram'], skill_id: null },
   ] }));
-  const real = path.resolve(tool, '..', 'vaniecom-workspace', 'skills', 'grenheim-skills');
-  if (fs.existsSync(real)) fs.cpSync(real, path.join(tmp, 'skills', 'grenheim-skills'), { recursive: true, filter: (s) => !/[\\/]workspace[\\/]local([\\/]|$)|[\\/]\.git([\\/]|$)/.test(s) });
+  // The tool's own skills (skills/_core + skills/brands/grenheim), copied without the bulky local folders.
+  const real = path.join(tool, 'skills', 'brands', 'grenheim');
+  if (fs.existsSync(real)) { fs.cpSync(path.join(tool, 'skills', '_core'), path.join(tmp, 'skills', '_core'), { recursive: true }); fs.cpSync(real, path.join(tmp, 'skills', 'brands', 'grenheim'), { recursive: true, filter: (s) => !/[\\/]sources[\\/]inputs([\\/]|$)|[\\/]local([\\/]|$)/.test(s) }); }
   server = spawn(process.execPath, [path.join(tool, 'src', 'server.mjs'), '--no-open'], { env: { ...process.env, SA_PORT: String(port), SA_WORKSPACE: path.join(tmp, 'workspace'), SA_SKILLS_ROOT: path.join(tmp, 'skills') }, stdio: 'ignore' });
   for (let i = 0; i < 50; i++) {
     let up = false;
@@ -129,8 +130,8 @@ test('serves the page, the shell assets and the data APIs', async () => {
   assert.match((await cancel.json()).error, /Không có bản nháp/);
 });
 
-test('brand settings: skills are read-only, saving social.json is refused and the file stays as it is', { skip: !fs.existsSync(path.join(tool, '..', 'vaniecom-workspace', 'skills', 'grenheim-skills')) && 'no brand skill to copy' }, async () => {
-  const file = path.join(tmp, 'skills', 'grenheim-skills', 'project', 'social.json');
+test('brand settings: skills are read-only, saving social.json is refused and the file stays as it is', { skip: !fs.existsSync(path.join(tool, 'skills', 'brands', 'grenheim')) && 'no brand skill to copy' }, async () => {
+  const file = path.join(tmp, 'skills', 'brands', 'grenheim', 'brand.json');
   const before = fs.readFileSync(file, 'utf8');
   const { social } = await (await fetch(`${base}/api/brand?id=grenheim`)).json();
   const post = (s) => fetch(`${base}/api/brand?id=grenheim`, { method: 'POST', headers: hdr(), body: JSON.stringify({ social: s }) }).then((r) => r.json());
@@ -140,8 +141,8 @@ test('brand settings: skills are read-only, saving social.json is refused and th
 });
 
 // Brand Edit saves per-brand overrides IN THE TOOL (workspace/brands/<id>.json), merged over social.json; skill untouched.
-test('brand settings: Brand Edit saves overrides in the tool, merged over the skill; the skill file is not changed', { skip: !fs.existsSync(path.join(tool, '..', 'vaniecom-workspace', 'skills', 'grenheim-skills')) && 'no brand skill to copy' }, async () => {
-  const file = path.join(tmp, 'skills', 'grenheim-skills', 'project', 'social.json');
+test('brand settings: Brand Edit saves overrides in the tool, merged over the skill; the skill file is not changed', { skip: !fs.existsSync(path.join(tool, 'skills', 'brands', 'grenheim')) && 'no brand skill to copy' }, async () => {
+  const file = path.join(tmp, 'skills', 'brands', 'grenheim', 'brand.json');
   const before = fs.readFileSync(file, 'utf8');
   const skillSources = (JSON.parse(before).research?.sources || []).filter((x) => x?.id);
   const post = (o) => fetch(`${base}/api/brand?id=grenheim`, { method: 'POST', headers: hdr(), body: JSON.stringify({ override: o }) }).then((r) => r.json());
@@ -211,7 +212,7 @@ test('Xem trước: posted text is EN only; the VN reading comes apart as review
   const brandDir = path.join(tmp, 'pv-brand'), dir = path.join(tmp, 'pv-draft');
   fs.mkdirSync(path.join(brandDir, 'project'), { recursive: true });
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(brandDir, 'project', 'social.json'), JSON.stringify({ brand: 'Brand', language_policy: { mode: 'single', review_langs: ['vn'] }, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }] }));
+  fs.writeFileSync(path.join(brandDir, 'brand.json'), JSON.stringify({ brand: 'Brand', language_policy: { mode: 'single', review_langs: ['vn'] }, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }] }));
   fs.writeFileSync(path.join(dir, 'content-en.txt'), 'Hello');
   fs.writeFileSync(path.join(dir, 'content-vn.txt'), 'Xin chào');
   const old = { brand_dir: brandDir, brand: 'b', networks: [{ network: 'facebook', lang: ['vn', 'en'] }], languages: ['vn', 'en'], language_mode: 'one-post-bilingual', captions: { vn: 'content-vn.txt', en: 'content-en.txt' } };

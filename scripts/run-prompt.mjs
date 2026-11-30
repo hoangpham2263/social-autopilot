@@ -121,14 +121,14 @@ export function buildRunPrompt(spec = {}, ctx = {}) {
   if (block) return { error: block };
   const tpl = arr(ctx.templates).find((p) => p.mode === MODE_NAME[key] && p.agent === 'Claude Code');
   if (!tpl) return { error: 'No run text for this mode in docs/scheduled-prompt.md.' };
-  const skills = az(brands.filter(brandIn), (x) => x.id).map((x) => x.skill_line || `SKILL: ${x.id} → ${x.dir} (read its SKILL.md + project/project.md + project/social.json)`).join('\n') || 'SKILL: (no linked, usable brand)';
+  const skills = az(brands.filter(brandIn), (x) => x.id).map((x) => x.skill_line || `SKILL: ${x.id} → ${x.dir} (read skills/_core/SKILL.md + brief.md + brand.json + rules/)`).join('\n') || 'SKILL: (no linked, usable brand)';
   const images = engine === 'flow' ? FLOW_IMAGES_TEXT + (agy ? '\n  REGISTER: Flow is driven by Antigravity: add --engine antigravity-flow to every register-image command.' : '') : engine === 'antigravity' ? AGY_IMAGES_TEXT : '';
   const prompt = tpl.text.replace(/\n?\{\{IMAGES\}\}/g, () => (images ? '\n' + images : '')).replace(/\n?\{\{EXTERNAL\}\}/g, () => (research && srcScope().ext.length ? '\n' + EXTERNAL_TEXT : '')).replace(/\{\{SKILLS\}\}/g, () => skills).replace(/\{\{TOOL\}\}/g, ctx.toolRoot || 'the social-autopilot folder').replace(/\{\{BRAND\}\}/g, brandPick.join(', ') || ALL_BRANDS).replace(/\{\{OPTIONS\}\}/g, options());
   return { prompt, brands: brands.filter(brandIn).map((x) => x.id) };
 }
 
 // The brands of the Run page (sources, suggestions, discovery) plus the skill line each run text carries. `found` = discoverBrands().brands.
-export const runBrands = (found) => found.map((b) => ({ id: b.id, name: b.brand, usable: b.usable, dir: b.dir, skill_root: b.skillRoot || b.dir, shared: !!b.shared, skill_line: skillLine(b), metricool_timezone: (() => { try { return (metricoolBrands().brands || []).find((x) => x.skill_id === b.id)?.timezone || ''; } catch { return ''; } })(), sources: b.sources || [], sources_info: b.sources_info || [], suggested: readBrandOverride(b.id).suggested, discovery_platforms: b.discovery_platforms || [], discovery_enabled: !!b.discovery_enabled, posts_per_week: b.posts_per_week ?? null, reference_redraw: !!b.reference_redraw }));
+export const runBrands = (found) => found.map((b) => ({ id: b.id, name: b.brand, usable: b.usable, dir: b.dir, skill_root: b.skillRoot || b.dir, skill_line: skillLine(b), metricool_timezone: (() => { try { return (metricoolBrands().brands || []).find((x) => x.skill_id === b.id)?.timezone || ''; } catch { return ''; } })(), sources: b.sources || [], sources_info: b.sources_info || [], suggested: readBrandOverride(b.id).suggested, discovery_platforms: b.discovery_platforms || [], discovery_enabled: !!b.discovery_enabled, posts_per_week: b.posts_per_week ?? null, reference_redraw: !!b.reference_redraw }));
 
 // The run text of the options the Run page sends, from the live workspace (brands, crawl registry, settings, browser). Used by the server for POST /api/agent-run.
 export function runPromptFor(spec, { brands: found, toolRoot, workspace }) {

@@ -29,9 +29,9 @@ const skills = path.join(tmp, 'skills');
 const ws = path.join(tmp, 'workspace');
 const host = path.join(tmp, 'host');
 const bare = path.join(tmp, 'remote.git');
-const brandDir = path.join(skills, 'dreamyvows-skills');
-const realBrand = path.resolve(tool, '..', 'vaniecom-workspace', 'skills', 'dreamyvows-skills');
-const haveReal = fs.existsSync(path.join(realBrand, 'project', 'social.json'));
+const brandDir = path.join(skills, 'brands', 'dreamyvows');
+const realBrand = path.join(tool, 'skills', 'brands', 'dreamyvows');
+const haveReal = fs.existsSync(path.join(realBrand, 'brand.json'));
 const RAW = 'https://raw.example.invalid/sources/main';
 const PAGES = 'https://pages.example.invalid/sources';
 const write = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); };
@@ -98,7 +98,8 @@ function videoPost(id) {
 
 test.before(async () => {
   if (!haveReal) return;
-  fs.cpSync(realBrand, brandDir, { recursive: true, filter: (s) => !/[\\/]workspace[\\/]local([\\/]|$)|[\\/]\.git([\\/]|$)/.test(s) });
+  fs.cpSync(path.join(tool, 'skills', '_core'), path.join(skills, '_core'), { recursive: true });
+  fs.cpSync(realBrand, brandDir, { recursive: true, filter: (s) => !/[\\/]sources[\\/]inputs([\\/]|$)|[\\/]local([\\/]|$)/.test(s) });
   git(tmp, 'init', '--quiet', '--bare', '-b', 'main', bare);
   git(tmp, 'init', '--quiet', '-b', 'main', host);
   git(host, 'config', 'user.name', 'test'); git(host, 'config', 'user.email', 'test@example.invalid');

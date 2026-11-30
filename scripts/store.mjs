@@ -24,7 +24,7 @@
 //         (old status "used" is read as new + uses: migrateUses; old items without platform: from the post link)
 //   workspace/store/<brand>/rejected.json    posts seen but NOT stored because their product is off-brand (product_fit)
 //   workspace/store/<brand>/duplicates.json  every post not stored because it matched an item (rule + item id)
-// Brands never mix: each brand has its own folder; a source id belongs to that brand's social.json only.
+// Brands never mix: each brand has its own folder; a source id belongs to that brand's brand.json only.
 //   node scripts/store.mjs list    --brand <id> [--status new|rejected] [--source <sid>] [--platform <p>] [--limit n]
 //                                            new = Available (can still be used, used before included; each item has used = N)
 //   node scripts/store.mjs show    --brand <id> --id S0001
@@ -495,7 +495,7 @@ export function setItemStatus(brand, id, status, { note = '', by = 'user' } = {}
 
 // ----- batch filter after the crawl ("crawl everything fast, then filter") -----
 // classify: the next batch of "new" items without a verdict (item.filter), compact for one agent pass; with the brand's
-// rules: research.sources[].what_to_take and the project.md path (product scope). verdict: applies the agent's
+// rules: research.sources[].what_to_take and the brief.md path (product scope). verdict: applies the agent's
 // [{ id, fit, reason }]: fit:false -> status rejected, note "filter: <reason>", rejected_by "filter"; fit:true -> stays
 // new with filter { fit: true }. Items already used/rejected or unknown are reported, the rest applied.
 export const RULES_OF_THUMB = [
@@ -503,7 +503,7 @@ export const RULES_OF_THUMB = [
   'drop contests, minigames, giveaways',
   'drop text-only posts and posts whose image is only text (no product)',
   'drop reshares without the product in the media',
-  "drop products outside the brand's category (project.md product scope, the source's what_to_take)",
+  "drop products outside the brand's category (brief.md product scope, the source's what_to_take)",
   "drop when the product is not one of product_fit.types, misses product_fit.must_have or matches product_fit.must_not (off-brand: reason starts with \"off-brand:\")",
   "keep: a real product photo of the brand's category, a usable scene / angle / caption structure",
 ];
@@ -511,7 +511,7 @@ const excerpt = (t, n = 220) => { const x = String(t || '').replace(/\s+/g, ' ')
 export function classifyBatch(brand, { limit = 40, source = '' } = {}) {
   const all = readStore(brand).items.filter((i) => i.status === 'new' && !i.filter && (!source || i.source_id === source));
   let rules = { project_md: '', sources: {}, product_fit: null };
-  try { const b = loadBrand(brand, { allowDisabled: true }); rules = { project_md: path.join(b.dir, 'project', 'project.md'), product_fit: brandDiscovery(b.social).product_fit, sources: Object.fromEntries((b.social.research?.sources || []).map((x) => [x.id, { name: x.name || x.id, what_to_take: x.what_to_take || '', notes: x.notes || '' }])) }; } catch { /* brand not linked: rules from the agent's skill */ }
+  try { const b = loadBrand(brand, { allowDisabled: true }); rules = { project_md: path.join(b.dir, 'brief.md'), product_fit: brandDiscovery(b.social).product_fit, sources: Object.fromEntries((b.social.research?.sources || []).map((x) => [x.id, { name: x.name || x.id, what_to_take: x.what_to_take || '', notes: x.notes || '' }])) }; } catch { /* brand not linked: rules from the agent's skill */ }
   const batch = all.slice(0, limit > 0 ? limit : all.length);
   return {
     brand, total_unjudged: all.length, batch_size: batch.length, remaining_after: all.length - batch.length,

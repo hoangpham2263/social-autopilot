@@ -1,0 +1,17 @@
+{
+  "_help": "Luật chọn sản phẩm website làm nguồn bổ sung (scripts/skill/product-source.mjs). allow_handles = đúng 7 sản phẩm chính người dùng chốt 2026-11-20, khớp bảng 'Sign wording rules' trong brief.md; sản phẩm khác (các sản phẩm khác trên store) và 8 sản phẩm sample bị loại. Sửa ở đây, không sửa script.",
+  "allow_types": [
+    "Neon Sign",
+    "UV Printed Neon Sign"
+  ],
+  "allow_handles": [
+    "design-your-own-neon-sign",
+    "custom-neon-logo-sign",
+    "neon-artwork-sign",
+    "light-up-name-sign",
+    "neon-open-sign",
+    "neon-letters",
+    "angel-wings-neon-sign"
+  ],
+  "price_in_caption": false
+}

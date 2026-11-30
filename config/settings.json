@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "skillsRoot": "../vaniecom-workspace",
+  "skillsRoot": "skills",
   "image_engine": "codex",
   "research": {
     "source_minutes": 0,

@@ -61,7 +61,7 @@ export function checkPost(brand, postOrId) {
   const folder = postFolder(brand.id, entry);
   if (!folder || !inside(postsDir(brand.id), folder) || !fs.existsSync(folder)) errors.push(`Thiếu thư mục bài ${entry.folder || ''}.`);
   else {
-    const project = brand.project ?? fs.readFileSync(path.join(brand.dir, 'project', 'project.md'), 'utf8');
+    const project = brand.project ?? fs.readFileSync(path.join(brand.dir, 'brief.md'), 'utf8');
     const social = brand.social ?? (() => { try { return brandSocial(brand.dir); } catch { return {}; } })();
     const website = projectField(project, 'Website').split(/\s/)[0];
     const tag = projectField(project, 'Hashtag cố định').split(/\s/)[0];

@@ -1,6 +1,6 @@
 // Mode "Làm bài & đưa lên", step 2: drafts. One folder per draft in workspace/drafts/<brand>/<id>/: draft.json (what it is), status.json (where it
 // is), prompt.txt + codex.log + image.png (the brand's own image, made by Codex CLI from the brand's own product photo),
-// brief.md and content-<lang>.txt (captions written by the agent in the brand voice, per social.json). Nothing here
+// brief.md and content-<lang>.txt (captions written by the agent in the brand voice, per brand.json). Nothing here
 // touches the brand folder; that happens only in finalize.mjs (after every automatic check passed).
 //   node scripts/draft.mjs new   --brand <id> --idea I001 --product <brand image> [--scene <mood image>]
 //   node scripts/draft.mjs new   --brand <id> --idea I001 --ref-image <workspace/store/<brand>/images/S0001-1-….jpg>
@@ -11,12 +11,12 @@
 //          new-scene:  a face / identifiable person: a new real-life scene, every person removed, the product's text kept
 //        --album angle|scene|random   album type of a post with 2+ images (default: settings posts.album_mode, random = 50/50 per post;
 //          angle = same scene, other camera shots; scene = same product in other scenes) [--album-scenes "scene 2|scene 3"]
-//        --size "<real size, e.g. 91 cm (36 in) wide>" (required; from the skill: social.json product_images.size_source)
+//        --size "<real size, e.g. 91 cm (36 in) wide>" (required; from the skill: brand.json product_images.size_source)
 //        --compare "<comparison object + its real size, e.g. the 4-seat table below, 120 cm (47 in) wide>" (named in the
-//        prompt with the proportion limits; tool defaults or social.json product_images.size_limits) [--frame-max N] [--close-up]
+//        prompt with the proportion limits; tool defaults or brand.json product_images.size_limits) [--frame-max N] [--close-up]
 //        --sign-text "<text on the product>" (sign mode from the skill's "Sign wording rules" table, signtext.mjs signMode: scene =
 //        required, NEW wording that fits the scene, never a template placeholder; placeholder = the idea's row placeholder exactly,
-//        filled by the tool when omitted; rules in the skill's references/image-guide.md and project.md section 10)
+//        filled by the tool when omitted; rules in the skill's references/image-guide.md and brief.md section 10)
 //   node scripts/draft.mjs image-batch --brand <id|all> [--concurrency 3] [--force]
 //        the image step for every draft waiting for an image, several Codex processes at once (settings
 //        codex.concurrency, default 3; each draft keeps its own codex.log), each cleaned right after; captions can be
@@ -39,7 +39,7 @@
 //   node scripts/draft.mjs sign-check --id <draft> --reads "<words seen on the sign>" [--by <name>]   step 5: the image reads exactly sign_text [CAUSE:image-text-mismatch | image-not-checked]
 //   node scripts/draft.mjs flow-brief --id <draft> [--n 1..4] [--safe]   Flow helper: condensed English prompt, ratio, reference copied under Downloads, register command
 //        --safe: the ONE retry after Flow refused that image for "policy" (human figures described as printed artwork, sign wording exact)
-//   node scripts/draft.mjs watermark --id <draft> [--force] logo overlay in a corner, only if social.json
+//   node scripts/draft.mjs watermark --id <draft> [--force] logo overlay in a corner, only if brand.json
 //                                                           product_images.watermark.enabled (default off; needs ffmpeg)
 //   node scripts/draft.mjs check --id <draft>               automatic checks of image + captions; passed -> ready
 //   node scripts/draft.mjs contact-sheet [--ids a,b | --brand <id|all>] [--status needs_caption] [--per-sheet 6] [--out <dir>]
@@ -66,7 +66,7 @@ import { codexModelArgs } from './agent-models.mjs';
 import { writeFlowSnippets, flowSpeedOn } from './flow-snippets.mjs';
 
 const IMAGE = /\.(png|jpe?g|webp)$/i;
-// The brand's own photo: inside its skill folder, or inside a local folder its social.json lists in
+// The brand's own photo: inside its skill folder, or inside a local folder its brand.json lists in
 // product_images.sources[].path (a local folder outside the skill, absolute or relative to the skill folder).
 function ownImage(brand, file) {
   if (inside(brand.dir, file)) return true;
@@ -89,21 +89,21 @@ export function newDraft(args) {
   const ref = store.items.find((r) => r.id === idea.item) || {};
 
   // AI-built scenes are on by default for every brand (never an AI label on the post); only an explicit false stops them.
-  if (brand.social.product_images?.ai_scenes_allowed === false) throw new Error('social.json product_images.ai_scenes_allowed = false: thương hiệu tắt dựng cảnh bằng AI.');
+  if (brand.social.product_images?.ai_scenes_allowed === false) throw new Error('brand.json product_images.ai_scenes_allowed = false: thương hiệu tắt dựng cảnh bằng AI.');
   // Default ("brand-image"): the product photo is the brand's own (inside its skill folder or a product_images.sources
   // folder). Opt-in "scene-swap" (--ref-image): a research reference of this brand is the product photo and only the
-  // scene changes; only when the brand's social.json has product_images.reference_redraw.enabled: true.
+  // scene changes; only when the brand's brand.json has product_images.reference_redraw.enabled: true.
   let product, imageMode = 'brand-image', refUsed = ref, refMode = '', refHasFace = null;
   if (args['ref-image']) {
     const rr = brand.social.product_images?.reference_redraw || {};
-    if (rr.enabled !== true) throw new Error('social.json product_images.reference_redraw.enabled khác true: thương hiệu chỉ dùng ảnh của chính mình (--product).');
+    if (rr.enabled !== true) throw new Error('brand.json product_images.reference_redraw.enabled khác true: thương hiệu chỉ dùng ảnh của chính mình (--product).');
     if (args.product) throw new Error('Dùng --product hoặc --ref-image, không cả hai.');
     product = path.resolve(String(args['ref-image']));
     if (!inside(imagesDir, product) || !fs.existsSync(product) || !IMAGE.test(product)) throw new Error(`--ref-image phải là ảnh trong kho của chính thương hiệu này (${imagesDir}).`);
     const hash = sha1(fs.readFileSync(product));
     refUsed = store.items.find((r) => (r.image_sha1 || []).includes(hash));
     if (!refUsed) throw new Error('--ref-image không phải một ảnh đã ingest vào kho (items.json).');
-    if (rr.only_if_brand_can_produce !== false && !args['brand-can-produce']) throw new Error('reference_redraw.only_if_brand_can_produce: xác nhận thương hiệu làm được đúng sản phẩm này (project.md mục 5) bằng --brand-can-produce.');
+    if (rr.only_if_brand_can_produce !== false && !args['brand-can-produce']) throw new Error('reference_redraw.only_if_brand_can_produce: xác nhận thương hiệu làm được đúng sản phẩm này (brief.md mục 5) bằng --brand-can-produce.');
     imageMode = 'scene-swap';
     // The agent looked at the reference: a human face -> new-scene, none -> keep-scene (user 10/11/2026).
     refMode = String(args['ref-mode'] && args['ref-mode'] !== true ? args['ref-mode'] : idea.ref_mode || '').trim();
@@ -114,7 +114,7 @@ export function newDraft(args) {
   } else {
     product = path.resolve(need(args, 'product'));
     if (!fs.existsSync(product) || !IMAGE.test(product)) throw new Error('Ảnh sản phẩm không có hoặc không phải PNG/JPEG/WebP.');
-    if (!ownImage(brand, product)) throw new Error(`Ảnh sản phẩm phải là ảnh của thương hiệu: trong ${brand.dir} hoặc một thư mục product_images.sources[].path của social.json.`);
+    if (!ownImage(brand, product)) throw new Error(`Ảnh sản phẩm phải là ảnh của thương hiệu: trong ${brand.dir} hoặc một thư mục product_images.sources[].path của brand.json.`);
   }
   // The second image is only a mood reference, never a competitor's post (anything under workspace/runs/ or store/).
   let scene = '';
@@ -179,12 +179,12 @@ export function newDraft(args) {
   fs.writeFileSync(path.join(dir, 'prompt.txt'), fill(fs.readFileSync(path.join(toolRoot, 'prompts', refTemplate(draft)), 'utf8'), {
     SOURCE_SHOP: refUsed.store || refUsed.source_id || 'the source shop',
     SCENE: idea.scene, ANGLE: idea.angle, PROPS: idea.props || 'at most one or two props that fit the scene',
-    PRODUCT_RULES: projectSection(brand.project, 10) || '(project.md mục 10 trống)', SECOND_IMAGE: second, OUTPUT: 'image.png',
+    PRODUCT_RULES: projectSection(brand.project, 10) || '(brief.md mục 10 trống)', SECOND_IMAGE: second, OUTPUT: 'image.png',
     ...sizeTextFill(brand, productSize, signText, so, refInfo),
   }), 'utf8');
   writeExtraPrompts(dir, draft, brand, sizeTextFill(brand, productSize, signText, so, refInfo));
   fs.writeFileSync(path.join(dir, 'brief.md'), fill(fs.readFileSync(path.join(toolRoot, 'prompts', 'caption-brief.md'), 'utf8'), {
-    BRAND: brand.brand, SKILL: path.join(brand.skillRoot || brand.dir, 'SKILL.md'), PROJECT: path.join(brand.dir, 'project', 'project.md'),
+    BRAND: brand.brand, SKILL: path.join(brand.skillRoot || brand.dir, 'SKILL.md'), PROJECT: path.join(brand.dir, 'brief.md'),
     SIGN_TEXT_NOTE: [refNote(refMode, refInfo.text, signText),
       signText && signModeOf === 'placeholder' ? 'Bảng hiện chữ giữ chỗ "' + signText + '" (khách tự điền chữ): caption không trích chữ này như tên khách, có thể nói kiểu "your name here"; không bịa tên khách.' : signText ? 'Chữ trên bảng là "' + signText + '": caption (mọi ngôn ngữ) nhắc đúng chữ này, không viết chữ mẫu kiểu "Your Names".' : '',
       signModeOf !== 'none' ? 'Viết caption TỪ Ý + người xem (audience, hook, why trong IDEA bên dưới), không viết theo những gì thấy trong ảnh; ảnh chỉ để xác nhận chữ trên bảng đúng.' : ''].filter(Boolean).join(' '),
@@ -213,14 +213,14 @@ function refNote(mode, refText, signText) {
 }
 
 // The real size (required) and, for brands with a sign mode (signtext.mjs signMode: scene = NEW wording, placeholder = the row's
-// placeholder), the text shown on the product. The rules live in the brand's skill (references/image-guide.md, project.md section 10).
+// placeholder), the text shown on the product. The rules live in the brand's skill (references/image-guide.md, brief.md section 10).
 // Reference-based (user 10/11/2026): new-scene keeps the product's text, so --sign-text only records what the reference
 // already reads (for the caption check; --clear-sign-text drops it when not readable for sure). keep-scene puts NEW text
 // on the product: --sign-text is required and must differ from --ref-text (what the reference reads).
 function sizeAndText(brand, args, from = {}, ref = {}, ctx = null) {
   const str = (k) => (args[k] && args[k] !== true ? String(args[k]).trim() : '');
   const size = str('size') || String(from.product_size || '').trim();
-  if (!size) throw new Error(`Missing --size: the product's real size (where: ${brand.social.product_images?.size_source || 'project.md mục 5/10'}).`);
+  if (!size) throw new Error(`Missing --size: the product's real size (where: ${brand.social.product_images?.size_source || 'brief.md mục 5/10'}).`);
   const mode = signMode(brand), customText = mode === 'scene', placeholder = mode === 'placeholder';
   let signText = args['clear-sign-text'] ? '' : str('sign-text') || String(from.sign_text || '').trim();
   // Placeholder mode: the wording is the idea's row placeholder (scene_type = product handle); the tool fills it when omitted.
@@ -246,7 +246,7 @@ function sizeAndText(brand, args, from = {}, ref = {}, ctx = null) {
 export const PLACEHOLDER = /\byour\s+(names?|logo|bar(\s+name)?|business(\s+name)?|name\s+here|text|brand|shop(\s+name)?|company)\b/i;
 
 // Proportions (user 10/11/2026: signs kept coming out too big although the real size was in the prompt). Tool defaults;
-// a brand changes or switches off (null) any of them in social.json product_images.size_limits. Percentages of width:
+// a brand changes or switches off (null) any of them in brand.json product_images.size_limits. Percentages of width:
 // object = product ÷ the comparison furniture below/next to it, wall = product ÷ visible wall, frame = product ÷ image,
 // margin_top = clear wall above the product ÷ product height. A close-up post (--close-up) has no frame limits.
 export const SIZE_LIMITS = { object_pct_max: 60, wall_pct_max: 40, frame_pct_max: 35, frame_pct_min: 20, margin_top_pct: 20 };
@@ -319,7 +319,7 @@ function reprompt(args) {
   fs.writeFileSync(path.join(dir, 'prompt.txt'), fill(tpl, {
     PRODUCT_DESCRIPTION: description || '{{PRODUCT_DESCRIPTION}}', SOURCE_SHOP: draft.inspiration?.source_shop || 'the source shop',
     SCENE: draft.idea.scene, ANGLE: draft.idea.angle, PROPS: draft.idea.props || 'at most one or two props that fit the scene',
-    PRODUCT_RULES: projectSection(brand.project, 10) || '(project.md mục 10 trống)', SECOND_IMAGE: second, OUTPUT: 'image.png',
+    PRODUCT_RULES: projectSection(brand.project, 10) || '(brief.md mục 10 trống)', SECOND_IMAGE: second, OUTPUT: 'image.png',
     ...sizeTextFill(brand, size, signText, so, refInfo),
   }), 'utf8');
   writeExtraPrompts(dir, draft, brand, { ...sizeTextFill(brand, size, signText, so, refInfo), ...(description ? { PRODUCT_DESCRIPTION: description } : {}) });
@@ -450,7 +450,7 @@ export async function image(args, s = settings()) {
   if (draft.image_mode === 'scene-swap') {
     if (brandNow.social.product_images?.reference_redraw?.enabled !== true) throw new Error('Thương hiệu đã tắt reference_redraw: bản nháp scene-swap không tạo ảnh được.');
   } else if (!ownImage(brandNow, draft.product_image)) throw new Error('Ảnh sản phẩm không còn là ảnh của thương hiệu.');
-  if (brandNow.social.product_images?.ai_scenes_allowed === false) throw new Error('social.json product_images.ai_scenes_allowed = false: không dựng cảnh AI.');
+  if (brandNow.social.product_images?.ai_scenes_allowed === false) throw new Error('brand.json product_images.ai_scenes_allowed = false: không dựng cảnh AI.');
   // Claimed for this process ("generating", under the status lock): two batches (brands in parallel, --brand all
   // twice) never make the same image; a claim older than the Codex timeout is a dead run's and is taken over.
   const statusFile = path.join(dir, 'status.json');
@@ -596,7 +596,7 @@ export function flowBrief(args, s = settings()) {
   // --safe rewrites only the free-text descriptions (scene, angle, props, product type, album scene); the sign wording stays exact.
   const idea0 = draft.idea || {}, mode = refModeOf(draft), sign = draft.sign_text || '';
   const idea = safe ? Object.fromEntries(Object.entries(idea0).map(([k, v]) => [k, ['scene', 'angle', 'props', 'product_type'].includes(k) && typeof v === 'string' ? safeArt(v) : v])) : idea0;
-  // The brand skill's sign wording rules (project.md section 10): the whole block goes to the agent (sign_rules), the lines the skill
+  // The brand skill's sign wording rules (brief.md section 10): the whole block goes to the agent (sign_rules), the lines the skill
   // tags [image] go into every condensed prompt below (keep-scene, new-scene, brand-image, album extras). Step 4 checkpoint: the
   // prompt dir must carry the exact wording, else this fails with [CAUSE:prompt-missing-sign-text].
   let signBlock = null, signTail = '';
@@ -604,7 +604,7 @@ export function flowBrief(args, s = settings()) {
     const brandObj = loadBrand(draft.brand, { allowDisabled: true });
     signBlock = signRules(brandObj);
     if (draft.sign_workflow >= WORKFLOW_VERSION && sign) {
-      if (!signBlock) throw new Error(cause('skill-missing-sign-rules', draft.brand + ': project.md section 10 has no "### Sign wording rules" block.'));
+      if (!signBlock) throw new Error(cause('skill-missing-sign-rules', draft.brand + ': brief.md section 10 has no "### Sign wording rules" block.'));
       const pp = promptProblems(dir, draft);
       if (pp.length) throw new Error(pp.join(' | '));
     }
@@ -626,7 +626,7 @@ export function flowBrief(args, s = settings()) {
       album_scene = sc;
       const ownSign = perImageSigns(draft) ? albumSignOf(draft, n) : '';
       if (perImageSigns(draft) && !ownSign) throw new Error(cause('missing-album-sign', 'image ' + n + ' has no sign wording of its own (draft.mjs reprompt --id ' + draft.id + ' --album-signs "<image 2>|<image 3>|..").'));
-      prompt = `Edit the attached image (image 1 of this post). Keep exactly the same product (same shape, colours, materials, size, lettering style), ${ownSign ? 'but replace the words of the sign entirely: the sign in this image must read exactly "' + q(ownSign) + '" (it differs from image 1)' : 'with the same text character for character' + (sign ? ' ("' + q(sign) + '")' : '')}; place it in a different scene: ${sc ? q(sc) : '<SCENE MISSING: pick one per the brand table (project.md section 10) that differs from image 1 and the other extras, then write it on the "NEW SCENE FOR THIS IMAGE:" line of prompt-' + String(n).padStart(2, '0') + '.txt>'}, natural light, candid photo look. ${common}`;
+      prompt = `Edit the attached image (image 1 of this post). Keep exactly the same product (same shape, colours, materials, size, lettering style), ${ownSign ? 'but replace the words of the sign entirely: the sign in this image must read exactly "' + q(ownSign) + '" (it differs from image 1)' : 'with the same text character for character' + (sign ? ' ("' + q(sign) + '")' : '')}; place it in a different scene: ${sc ? q(sc) : '<SCENE MISSING: pick one per the brand table (brief.md section 10) that differs from image 1 and the other extras, then write it on the "NEW SCENE FOR THIS IMAGE:" line of prompt-' + String(n).padStart(2, '0') + '.txt>'}, natural light, candid photo look. ${common}`;
     } else
     prompt = `Edit the attached image (image 1 of this post). Keep the same product with the same text character for character${sign ? ' ("' + q(sign) + '")' : ''}, the same scene, the same lighting and the same moment; only a different camera shot: ${SHOTS[extraShotOf(n - 1)]} Do not add stands, brackets or anything not in image 1. ${common}`;
   }
@@ -655,7 +655,7 @@ export function flowBrief(args, s = settings()) {
     } catch { js = null; }
   }
   return { id: draft.id, n, file: files[n - 1], aspect: '1:1', prompt,
-    ...(js ? { js, upload, speed: `browser_run_code_unsafe {filename}: js.prep (1:1 check + upload + chip + prompt typed) -> node scripts/flow-pace.mjs gate --tag ${draft.id}#${n} -> js.submit; later js.ready (no side effect) -> download-lock acquire --tag ${draft.id}#${n} -> js.collect -> node scripts/flow-pace.mjs download-collect --tag ${draft.id}#${n} (moves the file, releases the lock) -> LOOK once -> register.` } : {}), ...(safe ? { safe: true } : {}), needs_image1_as_reference: n > 1, ...(albumModeOf(draft) ? { album_mode: albumModeOf(draft) } : {}), ...(n > 1 && albumModeOf(draft) === 'scene' ? { album_scene, ...(album_scene ? {} : { warning_scene: 'no scene chosen yet for this extra: pick it per the brand table (project.md section 10), never one that is forbidden, different from image 1 and the other extras.' }) } : {}),
+    ...(js ? { js, upload, speed: `browser_run_code_unsafe {filename}: js.prep (1:1 check + upload + chip + prompt typed) -> node scripts/flow-pace.mjs gate --tag ${draft.id}#${n} -> js.submit; later js.ready (no side effect) -> download-lock acquire --tag ${draft.id}#${n} -> js.collect -> node scripts/flow-pace.mjs download-collect --tag ${draft.id}#${n} (moves the file, releases the lock) -> LOOK once -> register.` } : {}), ...(safe ? { safe: true } : {}), needs_image1_as_reference: n > 1, ...(albumModeOf(draft) ? { album_mode: albumModeOf(draft) } : {}), ...(n > 1 && albumModeOf(draft) === 'scene' ? { album_scene, ...(album_scene ? {} : { warning_scene: 'no scene chosen yet for this extra: pick it per the brand table (brief.md section 10), never one that is forbidden, different from image 1 and the other extras.' }) } : {}),
     ...(agy ? { image_paths: reference_for_upload ? [reference_for_upload] : [], image_name: `${draft.id}-${n}`, antigravity_call: 'invoke_subagent(type_name="image-generator"), task gives Prompt = prompt, ImagePaths = image_paths (empty list when none), AspectRatio = aspect, ImageName = image_name; it saves a JPG under ~/.gemini/antigravity-cli/brain/<conversation>/; then run the register command with --from = that file' } : {}),
     reference: agy ? (reference_for_upload ? (n > 1 ? 'image 1 of this post (ImagePaths): ' : 'reference photo (ImagePaths): ') + reference_for_upload : 'none') : n > 1 ? 'image 1 of this post: in Flow use "+" > its thumbnail in the project (Tất cả / Hình ảnh) > "Thêm vào câu lệnh"; fallback: upload ' + (reference_for_upload || ref) : (reference_for_upload || 'none'),
     ...(n > 1 && !fs.existsSync(ref) ? { warning: 'image 1 is not registered yet (extras follow the cover).' } : {}),
@@ -695,7 +695,7 @@ export function registerBatch(args, s = settings()) {
 }
 
 // Optional post-processing, default off: the brand's logo as a small overlay in one corner of the finished image, never
-// on the product. Only when the brand's social.json has product_images.watermark { enabled: true, position
+// on the product. Only when the brand's brand.json has product_images.watermark { enabled: true, position
 // (top-left|top-right|bottom-left|bottom-right), opacity (0-1), file (logo inside the skill folder) }. The Codex image
 // goes on image-generated.png into image-watermarked.png, then image.png is cleaned again from it. Needs ffmpeg
 // (settings.ffmpeg.command).
@@ -703,12 +703,12 @@ export function watermark(args, s = settings()) {
   const { dir, draft, status } = findDraft(need(args, 'id'));
   const brand = loadBrand(draft.brand);
   const wm = brand.social.product_images?.watermark;
-  if (!wm?.enabled) return { id: draft.id, skipped: true, note: 'social.json không bật product_images.watermark: không chèn logo.' };
+  if (!wm?.enabled) return { id: draft.id, skipped: true, note: 'brand.json không bật product_images.watermark: không chèn logo.' };
   if (status.watermark && !args.force) return { id: draft.id, skipped: true, note: 'Đã chèn watermark (--force để làm lại).' };
   const raw = path.join(dir, 'image-generated.png'), overlaid = path.join(dir, 'image-watermarked.png');
   if (!fs.existsSync(raw)) throw new Error('Chưa có image-generated.png (chạy draft.mjs image trước).');
   const logo = path.resolve(brand.dir, String(wm.file || ''));
-  if (!wm.file || !inside(brand.dir, logo) || !fs.existsSync(logo)) throw new Error('product_images.watermark.file phải là file logo có thật trong thư mục thương hiệu (project/sources/..., tương đối theo thư mục thương hiệu).');
+  if (!wm.file || !inside(brand.dir, logo) || !fs.existsSync(logo)) throw new Error('product_images.watermark.file phải là file logo có thật trong thư mục thương hiệu (assets/... hoặc sources/..., tương đối theo thư mục thương hiệu).');
   const head = fs.readFileSync(raw).subarray(0, 24);
   const width = head.subarray(1, 4).toString('latin1') === 'PNG' ? head.readUInt32BE(16) : 1024;
   const position = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(wm.position) ? wm.position : 'bottom-right';
@@ -743,7 +743,7 @@ export function confirmClean(args) {
 //   --product-pct  product width ÷ image width × 100
 //   --object-pct   product width ÷ width of the comparison object (table, sofa, bed, counter) × 100
 //   --wall-pct     product width ÷ visible wall width × 100 (optional)
-// Over a limit (sizeLimits: tool defaults or social.json product_images.size_limits): regenerate ONCE with
+// Over a limit (sizeLimits: tool defaults or brand.json product_images.size_limits): regenerate ONCE with
 // reprompt --smaller N (suggested below) + image --force, then measure again. Still over: --accept "<reason>" or report it.
 // Logged in status.json size_check (+ history); draft check: over the limit for the current image = problem.
 export function sizeCheck(args) {
@@ -886,7 +886,7 @@ const SHOTS = {
 };
 // "angle" album: prompts/album-extra.txt (same scene, other shot). "scene" album: prompts/album-extra-scene.txt (same product,
 // a different scene per extra; the scene comes from draft.album_scenes, else the agent writes it on the "NEW SCENE FOR THIS IMAGE:"
-// line of prompt-0N.txt per the brand's project.md table; an old line is kept when the prompts are rewritten).
+// line of prompt-0N.txt per the brand's brief.md table; an old line is kept when the prompts are rewritten).
 function albumSignRule(draft, n) {
   // Angle albums (and any album without per-image wording) repeat the cover wording; written out so check-prompt finds sign_text.
   if (!perImageSigns(draft)) return draft.sign_text ? `the sign reads exactly "${draft.sign_text}" (character for character), the same wording as the main image, in the same lettering style, colours, glow and layout. No other words, no placeholder.` : "Keep the product's text exactly as in the main image, character for character.";
@@ -898,7 +898,7 @@ function writeExtraPrompts(dir, draft, brand, sizeFill) {
   for (let k = 1; k < files.length; k++) {
     fs.writeFileSync(path.join(dir, `prompt-${String(k + 1).padStart(2, '0')}.txt`), fill(fs.readFileSync(path.join(toolRoot, 'prompts', scene ? 'album-extra-scene.txt' : 'album-extra.txt'), 'utf8'), {
       INDEX: String(k + 1), COUNT: String(files.length), MAIN_IMAGE: 'image.png', ...(scene ? { ALBUM_SCENE: albumSceneOf(dir, draft, k + 1) || '{{ALBUM_SCENE}}', ALBUM_SIGN_RULE: albumSignRule(draft, k + 1) } : { SHOT: SHOTS[extraShotOf(k)], ALBUM_SIGN_RULE: albumSignRule(draft, k + 1) }),
-      PRODUCT_RULES: projectSection(brand.project, 10) || '(project.md mục 10 trống)', OUTPUT: files[k], ...sizeFill,
+      PRODUCT_RULES: projectSection(brand.project, 10) || '(brief.md mục 10 trống)', OUTPUT: files[k], ...sizeFill,
     }), 'utf8');
   }
 }

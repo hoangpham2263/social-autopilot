@@ -12,7 +12,7 @@ import { validateBrowserSettings } from '../core/setup/own-browser.mjs';
 export const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // SA_WORKSPACE lets tests run against a throw-away workspace; normal runs use <tool>/workspace.
 export const workspace = path.resolve(process.env.SA_WORKSPACE || path.join(toolRoot, 'workspace'));
-// Dates are local, never UTC: a brand's date is in its timezone (social.json cadence.timezone), tool-level dates (logs,
+// Dates are local, never UTC: a brand's date is in its timezone (brand.json cadence.timezone), tool-level dates (logs,
 // research-log totals) and every fallback in the default timezone of the tool: America/New_York (US market, user
 // 09/11/2026). new Date().toISOString() is never used for a date.
 export const TOOL_TZ = 'America/New_York';
@@ -70,9 +70,26 @@ export function parseArgs(argv = process.argv.slice(2)) {
 export const need = (args, key) => { if (!args[key] || args[key] === true) throw new Error(`Thiếu --${key}.`); return String(args[key]); };
 
 // ----- json files -----
+// A read snapshot (used by the app's server for ONE synchronous read-only request): the text of each file is read from disk once
+// and parsed from memory on every later readJson of that file, so a report that visits the same catalog / settings file
+// dozens of times costs one disk read each. It lives only for the duration of the callback (never across an await).
+let snapshot = null;
+export const withReadSnapshot = (fn) => {
+  if (snapshot) return fn();
+  snapshot = new Map();
+  try { return fn(); } finally { snapshot = null; }
+};
+const readText = (file) => {
+  if (snapshot?.has(file)) return snapshot.get(file);
+  let text = null;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (!['ENOENT', 'ENOTDIR', 'EISDIR'].includes(e.code)) throw e; }
+  snapshot?.set(file, text);
+  return text;
+};
 export const readJson = (file, fallback) => {
-  if (!fs.existsSync(file)) { if (fallback !== undefined) return fallback; throw new Error(`Không có file ${file}`); }
-  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+  const text = readText(file);
+  if (text === null) { if (fallback !== undefined) return fallback; throw new Error(`Không có file ${file}`); }
+  return JSON.parse(text.replace(/^﻿/, ''));
 };
 // Atomic write (temp file + rename), so a reader never sees half a file. Windows may refuse the rename for a moment
 // while another process reads the file; it is retried.
@@ -91,7 +108,7 @@ export function writeText(file, text) {
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // A scheduled agent and a manual chat run can overlap: every read-modify-write of a shared file
-// (status.json, ideas.json, research-log.json, the brand's catalog.json and social.json) runs inside this lock, a
+// (status.json, ideas.json, research-log.json, the brand's catalog.json and brand.json) runs inside this lock, a
 // <file>.lock folder (mkdir is atomic). A lock older than 2 minutes is a crashed run's and is taken over.
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 export function withLock(file, fn, { timeoutMs = 20000, staleMs = 120000 } = {}) {
@@ -129,6 +146,8 @@ export function settings() {
   const s = merge(readJson(path.join(toolRoot, 'config', 'settings.json')), readJson(process.env.SA_SETTINGS || path.join(workspace, 'settings.json'), {}));
   const root = process.env.SA_SKILLS_ROOT || s.skillsRoot;
   s.skillsRoot = path.resolve(toolRoot, root);
+  // A machine setting left over from before the skills moved into the tool (it points outside the tool and holds no _core/): use skills/ until scripts/migrate-skills.mjs --workspace-config rewrites it.
+  if (!process.env.SA_SKILLS_ROOT && !fs.existsSync(path.join(s.skillsRoot, '_core', 'SKILL.md')) && fs.existsSync(path.join(toolRoot, 'skills', '_core', 'SKILL.md'))) s.skillsRoot = path.join(toolRoot, 'skills');
   return s;
 }
 
@@ -283,7 +302,7 @@ export function saveMetricoolBrands(input) {
     if (skill_id) { if (skills.has(skill_id)) throw new Error(`skill_id "${skill_id}" gắn cho hơn một brand.`); skills.add(skill_id); }
     // skill_path (optional): the linked skill folder when it is not a sub-folder of skillsRoot (Tổng quan, Chọn skill).
     const skill_path = skill_id && typeof b.skill_path === 'string' && b.skill_path.trim() ? b.skill_path.trim() : undefined;
-    return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), skill_id, ...(skill_path ? { skill_path } : {}),
+    return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), skill_id, ...(skill_path ? { skill_path } : {}), ...(normalizeWebsite(b.website) ? { website: normalizeWebsite(b.website) } : {}),
       ...(b.removed === true ? { removed: true } : {}), last_checked: String(b.last_checked || '').trim() };
   });
   const next = { version: 1, account, brands, ...(input.updated_at || current.updated_at ? { updated_at: String(input.updated_at || current.updated_at) } : {}) };
@@ -295,6 +314,13 @@ export function saveMetricoolBrands(input) {
 // items: [...] }) rewrites workspace/metricool-brands.json. Kept per blog_id: skill_id/skill_path (the skill links). A brand gone from the account stays listed with removed: true (and is never sent to); new brands come in
 // unlinked. Only names/ids/timezones/networks are read; nothing that looks like a token is stored.
 const NET_KEYS = ['facebook', 'instagram', 'twitter', 'linkedin', 'tiktok', 'youtube', 'pinterest', 'threads', 'bluesky', 'gmb'];
+// A website from Metricool or typed by the person: http(s) URL (a bare domain gets https://); '' when it is not one.
+export function normalizeWebsite(v) {
+  let s = String(v ?? '').trim();
+  if (!s || /\s/.test(s)) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.origin + '/' : ''; } catch { return ''; }
+}
 export function parseBrandSettings(raw) {
   const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const list = Array.isArray(data) ? data : [data?.data, data?.brands, data?.items, data?.result, data?.data?.brands].find(Array.isArray) || (data && (data.id || data.blogId) ? [data] : []);
@@ -309,6 +335,7 @@ export function parseBrandSettings(raw) {
       timezone: String(b.timezone ?? b.timeZone ?? '').trim(),
       networks: [...new Set(nets.map((n) => String(n).toLowerCase()))],
       user_id: String(b.userId ?? b.ownerUserId ?? b.user_id ?? '').trim(),
+      website: normalizeWebsite(b.domain ?? b.website ?? b.url ?? b.siteUrl ?? b.websiteUrl ?? ''),
     };
   }).filter((b) => b.blog_id && b.name);
 }
@@ -321,7 +348,7 @@ export function syncMetricoolBrands(raw, now = new Date()) {
     const o = old.get(f.blog_id) || {};
     const timezone = validTimeZone(f.timezone) ? f.timezone : validTimeZone(o.timezone) ? o.timezone : DEFAULT_TZ;
     return { name: f.name, blog_id: f.blog_id, timezone, networks: f.networks.length ? f.networks : (o.networks || []), skill_id: o.skill_id || null,
-      ...(o.skill_path ? { skill_path: o.skill_path } : {}), last_checked: today(TOOL_TZ, now) };
+      ...(o.skill_path ? { skill_path: o.skill_path } : {}), ...(f.website || o.website ? { website: f.website || o.website } : {}), last_checked: today(TOOL_TZ, now) };
   });
   const removed = (cur.brands || []).filter((b) => !found.some((f) => f.blog_id === String(b.blog_id))).map((b) => ({ ...b, removed: true, skill_id: b.skill_id || null }));
   const user = found.find((f) => f.user_id)?.user_id;
@@ -332,73 +359,34 @@ export function syncMetricoolBrands(raw, now = new Date()) {
   return { ...saved, added: brands.filter((b) => !old.has(b.blog_id)).map((b) => b.name), removed: removed.map((b) => b.name) };
 }
 
-// A brand folder ("dir") exists in these layouts:
-//   shared  <skillsRoot>/<skill>/brands/<id>/{project,posts,published,covers,catalog.json,context.md,local}   CURRENT: skillsRoot = the repo folder (vaniecom-workspace),
-//           <skill> = brand-content-skills (SKILL.md, scripts/, references/, templates/, standard/); one folder per brand, ALL of its files inside; skillRoot = two levels above dir
-//   interim <skillsRoot>/brands/<id> (or <repo>/brands/<id>)   same brand folder outside the skill; the shared skill is found by sharedSkillRoot
-//   legacy  <skillsRoot>/<id>-skills/{SKILL.md,project,workspace,scripts,references,...}   dir = the skill; skillRoot = dir
-// dir is the brand's folder (its files: project/...); skillRoot is where SKILL.md and the shared scripts are.
-// Legacy: skillRoot === dir. A shared/interim id is its folder name; a legacy id is the folder name without -skills.
-// Only a child folder of skillsRoot with SKILL.md counts as a skill (banner-library, .git, node_modules... are ignored).
-// The interim brands folder is <skillsRoot>/brands when it exists, else <parent of skillsRoot>/brands; setting brandsRoot or env SA_BRANDS_ROOT overrides it.
-export const SKILL_FILES = ['SKILL.md', 'project/project.md', 'project/social.json'];
-export const BRAND_FILES = ['project/project.md', 'project/social.json'];
+// The skills live INSIDE the tool (skills/, setting skillsRoot, relative to the tool folder; env SA_SKILLS_ROOT for tests):
+//   <skillsRoot>/_core/            the shared CORE (SKILL.md, README.md, standard/, references/, templates/, agents/), read-only for the scan
+//   <skillsRoot>/brands/<id>/      one brand ("dir"): brand.json, brief.md, rules/ (manual.md = hand-written, never overwritten), context.md, sources/, assets/
+//   scripts/skill/                 the shared scripts (check-skill, check-post, clean-image, manifest, ...), called with --brand <id>
+// Posts, published, covers and the register are NOT here: they are the tool's runtime data under workspace/.
+export const BRAND_FILES = ['brief.md', 'brand.json'];
+export const SKILL_FILES = ['_core/SKILL.md', ...BRAND_FILES.map((f) => 'brands/<id>/' + f)];
 const dirsOf = (p, test = () => true) => { try { return fs.readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && test(path.join(p, e.name))).map((e) => path.join(p, e.name)); } catch { return []; } };
-const isSharedSkill = (d) => fs.existsSync(path.join(d, 'SKILL.md')) && fs.existsSync(path.join(d, 'scripts', '_brand.mjs'));
-// The single shared skill in skillsRoot (folder with SKILL.md and scripts/_brand.mjs; skillsRoot itself counts); several: brand-content-skills wins, else the first A-Z; '' when none.
-export function sharedSkillRoot(skillsRoot) {
-  const all = isSharedSkill(skillsRoot) ? [skillsRoot] : dirsOf(skillsRoot, isSharedSkill).sort();
-  return all.find((d) => path.basename(d) === 'brand-content-skills') || all[0] || '';
-}
-export const brandsRootOf = (s = settings()) => {
-  const explicit = process.env.SA_BRANDS_ROOT || s.brandsRoot;
-  if (explicit) return path.resolve(toolRoot, explicit);
-  const inside = path.join(s.skillsRoot, 'brands');
-  return fs.existsSync(inside) && !fs.existsSync(path.join(s.skillsRoot, 'SKILL.md')) ? inside : path.join(path.dirname(s.skillsRoot), 'brands');
-};
-function inBrandsRoot(d) {
-  const parent = path.dirname(d);
-  if (path.basename(parent) === 'brands') return true;
-  try { return parent.toLowerCase() === brandsRootOf().toLowerCase(); } catch { return false; }
-}
-export function skillRootOf(dir) {
-  const d = path.resolve(dir), brands = path.dirname(d), root = path.dirname(brands);
-  if (path.basename(brands) === 'brands' && fs.existsSync(path.join(root, 'SKILL.md'))) return root; // old shared layout
-  if (!fs.existsSync(path.join(d, 'SKILL.md')) && fs.existsSync(path.join(d, 'project')) && inBrandsRoot(d)) {
-    let sk = ''; try { sk = settings().skillsRoot; } catch {}
-    for (const c of [path.join(root, 'skills'), sk]) { const r = c && sharedSkillRoot(c); if (r) return r; }
-  }
-  return d;
-}
-export const isSharedLayout = (dir) => skillRootOf(dir) !== path.resolve(dir);
+export const coreDirOf = (s = settings()) => path.join(s.skillsRoot, '_core');
+export const brandsDirOf = (s = settings()) => path.join(s.skillsRoot, 'brands');
+export const skillRootOf = (_dir) => coreDirOf(); // where SKILL.md, references/ and templates/ are (one CORE for every brand)
 export const isSkillDir = (dir) => BRAND_FILES.every((f) => fs.existsSync(path.join(dir, f))) && fs.existsSync(path.join(skillRootOf(dir), 'SKILL.md'));
-export const skillIdOf = (dir) => isSharedLayout(dir) ? path.basename(path.resolve(dir)) : path.basename(path.resolve(dir)).replace(/-skills$/, '');
-// A script of the skill: shared at skillRoot (legacy: the skill's own copy). skillScriptArgs adds --brand <id> in the shared layouts
-// for the scripts that need a brand (check-skill, check-post, mark-published, manifest); clean-image takes no --brand.
-export const skillScript = (dir, name) => path.join(skillRootOf(dir), 'scripts', name);
-export const skillScriptArgs = (dir, args = []) => isSharedLayout(dir) ? [...args, '--brand', skillIdOf(dir)] : args;
-// Picker label: "brand-content-skills / <id>" for the shared layout (<skill>/brands/<id>), "brands / <id>" for the interim brands folder, else the folder name.
-export const skillLabelOf = (dir) => !isSharedLayout(dir) ? path.basename(path.resolve(dir)) : path.basename(path.dirname(path.resolve(dir))) === 'brands' && path.dirname(path.dirname(path.resolve(dir))) === skillRootOf(dir) ? `${path.basename(skillRootOf(dir))} / ${skillIdOf(dir)}` : `brands / ${skillIdOf(dir)}`;
-// Brand folders inside a shared skill root (<skillRoot>/brands/*) that have a project/ folder; [] for anything else.
-export function sharedBrandDirs(skillRoot) {
-  const b = path.join(skillRoot, 'brands');
-  if (!fs.existsSync(path.join(skillRoot, 'SKILL.md')) || !fs.existsSync(b)) return [];
-  try { return fs.readdirSync(b, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && fs.existsSync(path.join(b, e.name, 'project'))).map((e) => path.join(b, e.name)); } catch { return []; }
-}
-// The shared skill roots directly under skillsRoot (folders with SKILL.md and brands/), plus skillsRoot itself when it is one.
-export function skillRootsIn(root) {
-  const o = [];
-  if (sharedBrandDirs(root).length) o.push(root);
-  try { for (const e of fs.readdirSync(root, { withFileTypes: true })) if (e.isDirectory() && !e.name.startsWith('.') && sharedBrandDirs(path.join(root, e.name)).length) o.push(path.join(root, e.name)); } catch {}
-  return o;
-}
+export const skillIdOf = (dir) => path.basename(path.resolve(dir));
+// The scripts of the skill: the tool's own scripts/skill/ (env SA_SKILL_SCRIPTS replaces that folder in tests). They always take --brand <id>
+// (check-skill, check-post, mark-published, manifest, product-source, sync-product-links); clean-image takes no --brand.
+export const skillScriptsDir = () => process.env.SA_SKILL_SCRIPTS ? path.resolve(process.env.SA_SKILL_SCRIPTS) : path.join(toolRoot, 'scripts', 'skill');
+export const skillScript = (_dir, name) => path.join(skillScriptsDir(), name);
+export const skillScriptArgs = (dir, args = []) => [...args, '--brand', skillIdOf(dir)];
+export const skillLabelOf = (dir) => 'skills / ' + skillIdOf(dir);
+// Brand folders (<skillsRoot>/brands/*) that have brand.json.
+export const brandDirsIn = (brandsDir) => dirsOf(brandsDir, (d) => fs.existsSync(path.join(d, 'brand.json')));
 
 const samePath = (x, y) => path.resolve(x).toLowerCase() === path.resolve(y).toLowerCase();
 // Chọn skill / Đổi skill / Ngắt kết nối (Tổng quan): links one Metricool brand to a skill folder BY PATH, in place
 // (nothing is copied: the tool reads and writes that folder). skill_path is the source of truth; skill_id (the folder
 // name without -skills) is kept as the brand's id for scripts and stores. skillDir null = unlink (the folder is never
 // touched; the tool stops making and sending posts for that Metricool brand).
-// Does a skill belong to this Metricool brand? Its social.json metricool.blog_id decides when it has one; otherwise its
+// Does a skill belong to this Metricool brand? Its brand.json metricool.blog_id decides when it has one; otherwise its
 // metricool.brand_name or brand name, compared without case, spaces and punctuation ("GRENHEIM" = "Grenheim").
 const normName = (t) => String(t || '').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 export function skillMatches(social, m) {
@@ -407,7 +395,7 @@ export function skillMatches(social, m) {
   const names = [social?.metricool?.brand_name, social?.brand].map(normName).filter(Boolean);
   return names.includes(normName(m.name));
 }
-const socialOf = (dir) => { try { return readJson(path.join(dir, 'project', 'social.json')); } catch { return {}; } };
+const socialOf = (dir) => { try { return readJson(path.join(dir, 'brand.json')); } catch { return {}; } };
 
 // confirm: linking a skill that does not match the brand (another blog_id or brand name) must be confirmed; a brand gone
 // from the account (removed) is never linked.
@@ -419,45 +407,37 @@ export function linkMetricool(name, skillDir, { confirm = false } = {}) {
   let skill_id = null, skill_path;
   if (skillDir) {
     const dir = path.resolve(String(skillDir).trim());
-    if (!isSkillDir(dir)) throw new Error(`${dir} is not a skill/brand folder (needs ${SKILL_FILES.join(', ')}; shared layout: <skill>/brands/<id> with SKILL.md in <skill>).`);
+    if (!isSkillDir(dir)) throw new Error(`${dir} is not a brand folder of the skills (needs ${BRAND_FILES.join(', ')} and ${coreDirOf()}/SKILL.md).`);
     skill_id = skillIdOf(dir);
     if (!/^[a-z0-9][a-z0-9-]*$/.test(skill_id)) throw new Error(`Skill folder name "${path.basename(dir)}" is not valid (lowercase letters, digits, hyphens).`);
     const other = cfg.brands.find((x) => x !== b && (x.skill_id === skill_id || (x.skill_path && samePath(x.skill_path, dir))));
     if (other) throw new Error(`Skill "${skill_id}" is already linked to "${other.name}".`);
     const social = socialOf(dir);
     if (!confirm && !skillMatches(social, b)) throw Object.assign(new Error(`This skill is for ${social.brand || skill_id}, link it to ${name}?`), { code: 'MISMATCH' });
-    skill_path = dir.split(path.sep).join('/');
+    skill_path = (inside(toolRoot, dir) ? path.relative(toolRoot, dir) : dir).split(path.sep).join('/'); // inside the tool: relative (skills/brands/<id>)
   }
   return saveMetricoolBrands({ ...cfg, brands: cfg.brands.map((x) => { if (x !== b) return x; const { skill_path: _, ...rest } = x; return { ...rest, skill_id, ...(skill_path ? { skill_path } : {}) }; }) });
 }
 
-// An entry with only skill_id (no skill_path): skillsRoot/*/brands/<id> (shared, current), <brandsRoot>/<id> (interim), else skillsRoot/<id>-skills (legacy).
-function legacyOrSharedDir(root, id, s = settings()) {
-  for (const d of skillRootsIn(root)) { const b = path.join(d, 'brands', id); if (fs.existsSync(path.join(b, 'project'))) return b; }
-  const interim = path.join(brandsRootOf(s), id);
-  if (fs.existsSync(path.join(interim, 'project'))) return interim;
-  return path.join(root, `${id}-skills`);
+// skill_path is relative to the tool folder (skills/brands/<id>) or absolute; an entry with only skill_id means <skillsRoot>/brands/<id>.
+export function linkedDir(m, s = settings()) {
+  const own = m?.skill_id ? path.join(brandsDirOf(s), m.skill_id) : '';
+  if (!m?.skill_path) return own;
+  const d = path.resolve(toolRoot, m.skill_path);
+  // A link left over from before the skills moved into the tool (.../brand-content-skills/brands/<id>) follows to skills/brands/<id> until migrate-skills.mjs --workspace-config rewrites it.
+  if (own && !isSkillDir(d) && isSkillDir(own) && /brand-content-skills[\/]+brands[\/]/.test(m.skill_path)) return own;
+  return d;
 }
-// The folder a Metricool brand points to: its skill_path; an older entry with only skill_id means skillsRoot/<id>-skills (or the shared layout).
-export const linkedDir = (m, s = settings()) => (m?.skill_path ? path.resolve(m.skill_path) : m?.skill_id ? legacyOrSharedDir(s.skillsRoot, m.skill_id, s) : '');
 
-// Every skill/brand folder the tool works with: <skillsRoot>/<skill>/brands/*, the interim brands folder, legacy <id>-skills folders, plus the folders linked by path. A linked
-// path owns its id: a skillsRoot folder of the same id is not used for it, also when the linked folder is missing
-// (renamed or moved), so a brand never silently falls back to another folder.
+// Every brand folder the tool works with: <skillsRoot>/brands/*, plus the folders linked by path (a linked path owns its id: a folder of the same id in skills/brands
+// is not used for it, also when the linked folder is missing, so a brand never silently falls back to another folder).
 export function skillDirs(s = settings()) {
-  const root = s.skillsRoot, byId = new Map();
-  if (fs.existsSync(root)) for (const e of fs.readdirSync(root, { withFileTypes: true })) if (e.isDirectory() && !e.name.startsWith('.')) {
-    const d = path.join(root, e.name), shared = sharedBrandDirs(d);
-    if (shared.length) for (const b of shared) byId.set(path.basename(b), b); // shared layout: <skill>/brands/<id>
-    else if (isSharedSkill(d) && !fs.existsSync(path.join(d, 'project'))) continue; // a shared skill without brands yet, not a brand
-    else if (fs.existsSync(path.join(d, 'SKILL.md')) && fs.existsSync(path.join(d, 'project'))) byId.set(e.name.replace(/-skills$/, ''), d); // legacy: <id>-skills (folders without SKILL.md, like banner-library, are not skills)
-  }
-  for (const b of sharedBrandDirs(root)) byId.set(path.basename(b), b); // skillsRoot is itself a shared skill
-  for (const b of dirsOf(brandsRootOf(s), (d) => fs.existsSync(path.join(d, 'project')))) if (!byId.has(path.basename(b))) byId.set(path.basename(b), b); // interim layout: <brands root>/<id> (the shared layout wins)
+  const byId = new Map();
+  for (const b of brandDirsIn(brandsDirOf(s))) byId.set(path.basename(b), b);
   let linked = [];
   try { linked = metricoolBrands().brands || []; } catch {}
   for (const m of linked) if (m.skill_id && m.skill_path) {
-    const dir = path.resolve(m.skill_path);
+    const dir = linkedDir(m, s);
     if (isSkillDir(dir)) byId.set(m.skill_id, dir); else if (byId.has(m.skill_id) && !samePath(byId.get(m.skill_id), dir)) byId.delete(m.skill_id);
   }
   return [...byId.values()];
@@ -475,7 +455,7 @@ export function brandOverview(found = discoverBrands()) {
     // metricool-csv.mjs converts every posting time, so it is not an error. tz_conflict: the skill's metricool.timezone
     // disagrees with the Metricool brand's timezone (a wrong setting: times would be converted to the wrong zone).
     const tz_mismatch = !!(skill && m.timezone && skill.timezone && skill.timezone !== m.timezone);
-    // The Metricool timezone comes only from the synced list; a copy in social.json is not compared any more.
+    // The Metricool timezone comes only from the synced list; a copy in brand.json is not compared any more.
     const tz_conflict = false;
     const skill_path_missing = !!(m.skill_id && !isSkillDir(dir));
     return { ...m, skill: skill ? { id: skill.id, brand: skill.brand, enabled: skill.enabled, ready: skill.ready, usable: skill.usable, problems: skill.problems, timezone: skill.timezone, metricool_timezone: skill.metricool_timezone || '' } : null, skill_missing: !!(m.skill_id && !skill), skill_path_missing, tz_mismatch, tz_conflict };
@@ -538,14 +518,14 @@ export function projectSection(md, n) {
 export const projectField = (md, label) => (md.match(new RegExp(`^- ${label}(?: \\(\\*\\))?:\\s*(.+)$`, 'm'))?.[1] || '')
   .replace(/\s*<!--.*?-->/g, '').replace(/\s+\([^()]*\)\s*$/, '').trim();
 
-// Languages that are POSTED: every lang of the enabled channels (social.json channels[]).
+// Languages that are POSTED: every lang of the enabled channels (brand.json channels[]).
 export function brandLanguages(social) {
   const langs = new Set();
   for (const c of social.channels || []) if (c.enabled) for (const l of [].concat(c.lang || [])) langs.add(l);
   return [...langs];
 }
 export const postedLangs = brandLanguages;
-// Reviewer-only languages (social.json language_policy.review_langs, e.g. ["vn"]): a content-<lang>.txt is written and
+// Reviewer-only languages (brand.json language_policy.review_langs, e.g. ["vn"]): a content-<lang>.txt is written and
 // checked for the approver to read, but it is NEVER posted: not in the post text, the preview's posted text, the
 // catalog's posted captions or the Metricool CSV. A posted language is never also a review language.
 export function reviewLanguages(social) {
@@ -579,7 +559,7 @@ export function aiLabelHits(text) {
   return [...new Set(hits)];
 }
 
-// ----- secrets: keys and values that look like a token/password (social.json, metricool-brands.json) -----
+// ----- secrets: keys and values that look like a token/password (brand.json, metricool-brands.json) -----
 // Only real secret keys (token, secret, password, api key, access key, x-mc-auth, bearer, cookie, credentials,
 // authorization); "author", "session_note", "auth_owner" are fine.
 const SECRET_WORDS = new Set(['token', 'tokens', 'secret', 'secrets', 'password', 'passwords', 'passwd', 'pwd', 'bearer', 'cookie', 'cookies', 'credential', 'credentials', 'authorization']);
@@ -601,20 +581,20 @@ export function secretProblems(value, at = '') {
 }
 
 // The brand's avatar for previews and Overview, always a file inside the skill folder: the Facebook page avatar
-// (project/sources/assets/social/facebook/avatar.*), else a logo listed in project/sources/manifest.json, else an icon or
-// logo in project/sources/assets/logo/ (*-icon first). '' when there is none (the app shows the first letter).
+// (assets/social/facebook/avatar.*), else a logo listed in sources/manifest.json, else an icon or
+// logo in assets/logo/ (*-icon first). '' when there is none (the app shows the first letter).
 const AVATAR_EXT = /\.(png|jpe?g|webp|svg)$/i;
 export function brandAvatar(dir) {
-  const base = path.join(dir, 'project', 'sources');
+  const base = path.join(dir, 'sources');
   const ok = (f) => f && AVATAR_EXT.test(f) && inside(dir, f) && fs.existsSync(f) && fs.statSync(f).isFile();
-  const fb = path.join(base, 'assets', 'social', 'facebook');
+  const fb = path.join(dir, 'assets', 'social', 'facebook');
   for (const ext of ['png', 'jpg', 'jpeg', 'webp', 'svg']) if (ok(path.join(fb, `avatar.${ext}`))) return path.join(fb, `avatar.${ext}`);
   try {
     const m = readJson(path.join(base, 'manifest.json'));
     const list = (Array.isArray(m) ? m : m.files || m.entries || m.assets || []).map((e) => (typeof e === 'string' ? e : e?.path || e?.file || '')).filter((p) => /logo/i.test(p));
     for (const p of list.sort((a, b) => /icon/i.test(b) - /icon/i.test(a))) { const f = path.resolve(base, p); if (ok(f)) return f; const g = path.resolve(dir, p); if (ok(g)) return g; }
   } catch {}
-  const logo = path.join(base, 'assets', 'logo');
+  const logo = path.join(dir, 'assets', 'logo');
   try {
     const files = fs.readdirSync(logo).filter((n) => AVATAR_EXT.test(n)).sort((a, b) => /icon/i.test(b) - /icon/i.test(a) || /\.svg$/i.test(b) - /\.svg$/i.test(a));
     if (files.length && ok(path.join(logo, files[0]))) return path.join(logo, files[0]);
@@ -630,7 +610,7 @@ export const pageName = (social) => {
 
 // ----- per-brand overrides kept IN THE TOOL (skills are read-only) -----
 // workspace/brands/<id>.json { posts_per_day, paused, sources_add[], sources_disabled[] } is merged over the skill's
-// project/social.json wherever the tool reads cadence, sources or enabled (brandSocial). The app's Brand Edit panel
+// brand.json wherever the tool reads cadence, sources or enabled (brandSocial). The app's Brand Edit panel
 // saves here; the skill folder is never changed.
 export const brandOverrideFile = (id) => path.join(workspace, 'brands', `${id}.json`);
 const SRC_ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -766,7 +746,7 @@ export function dismissSuggestions(id, ids = []) {
     return { dismissed: gone.map((x) => x.id), pending: next.suggested.length };
   });
 }
-// The skill's social.json with the tool's override on top (a copy; the skill file is never written).
+// The skill's brand.json with the tool's override on top (a copy; the skill file is never written).
 export function applyBrandOverride(social, ov) {
   const s = JSON.parse(JSON.stringify(social || {}));
   if (!ov) return s;
@@ -788,7 +768,7 @@ export function applyBrandOverride(social, ov) {
   }
   return s;
 }
-export const skillSocial = (dir) => readJson(path.join(dir, 'project', 'social.json'));
+export const skillSocial = (dir) => readJson(path.join(dir, 'brand.json'));
 // Default channels = every sendable network the brand has connected in Metricool; ticks in Edit brand (override.channels) narrow it down.
 export function brandSocial(dir, id = skillIdOf(dir)) {
   const ov = readBrandOverride(id), s = applyBrandOverride(skillSocial(dir), ov);
@@ -798,16 +778,16 @@ export function brandSocial(dir, id = skillIdOf(dir)) {
   return nets.length ? applyBrandOverride(s, { channels: nets }) : s;
 }
 
-// One brand = one brand folder (<skillsRoot>/<skill>/brands/<id>, interim <brands root>/<id>, or legacy <id>-skills; under skillsRoot or linked by path from Tổng quan) with project/project.md and project/social.json, and SKILL.md at its skillRoot.
+// One brand = one brand folder (<skillsRoot>/brands/<id>, or linked by path from Tổng quan) with brief.md and brand.json, and SKILL.md in the CORE (<skillsRoot>/_core).
 // Readiness is the skill's own check (scripts/check-skill.mjs --tool-ready, exit 0 = ready); the tool does not
 // re-implement it. Usable (in the run) = enabled: true and ready.
 export function inspectBrand(dir) {
   const id = skillIdOf(dir), skillRoot = skillRootOf(dir);
-  const result = { id, dir, skillRoot, shared: skillRoot !== path.resolve(dir), enabled: false, ready: false, usable: false, problems: [] };
+  const result = { id, dir, skillRoot, enabled: false, ready: false, usable: false, problems: [] };
   const missing = [...(fs.existsSync(path.join(skillRoot, 'SKILL.md')) ? [] : ['SKILL.md']), ...BRAND_FILES.filter((f) => !fs.existsSync(path.join(dir, f)))];
   if (missing.length) { result.skip = `thiếu ${missing.join(', ')}`; return result; }
   let social;
-  try { social = brandSocial(dir, id); } catch (e) { result.problems.push(`social.json không đọc được: ${e.message}`); return result; }
+  try { social = brandSocial(dir, id); } catch (e) { result.problems.push(`brand.json không đọc được: ${e.message}`); return result; }
   result.brand = social.brand || '';
   result.enabled = social.enabled === true;
   result.paused = social.paused_in_tool === true;
@@ -828,10 +808,10 @@ export function inspectBrand(dir) {
   result.ai_scenes_allowed = social.product_images?.ai_scenes_allowed !== false; // on unless explicitly false
   result.reference_redraw = social.product_images?.reference_redraw?.enabled === true; // scene-swap allowed (opt-in)
   const checker = skillScript(dir, 'check-skill.mjs');
-  if (!fs.existsSync(checker)) result.problems.push('skill thiếu scripts/check-skill.mjs');
+  if (!fs.existsSync(checker)) result.problems.push('thiếu scripts/skill/check-skill.mjs');
   else {
     // The skill check is a child process (~170 ms per brand, paid by EVERY script call): its answer is kept for 60 s per brand, and dropped at once when a file it reads changes.
-    const ck = readyCache(dir, [checker, path.join(dir, 'project', 'project.md'), path.join(dir, 'project', 'social.json'), path.join(skillRoot, 'SKILL.md')]);
+    const ck = readyCache(dir, [checker, path.join(dir, 'brief.md'), path.join(dir, 'brand.json'), path.join(skillRoot, 'SKILL.md'), path.join(dir, 'rules', 'manual.md')]);
     let ready, lines;
     if (ck.hit) ({ ready, lines } = ck.hit);
     else {
@@ -869,20 +849,20 @@ export function discoverBrands(s = settings()) {
   return { root, brands, skipped };
 }
 
-// The brand by id, with its social.json and project.md; only usable (enabled, valid) brands unless allowDisabled.
+// The brand by id, with its brand.json and brief.md; only usable (enabled, valid) brands unless allowDisabled.
 export function loadBrand(id, { allowDisabled = false } = {}) {
   const { brands, root } = discoverBrands();
   const b = brands.find((x) => x.id === id);
   if (!b) throw new Error(`Không có thương hiệu "${id}" trong ${root}.`);
-  if (!allowDisabled && !b.usable) throw new Error(`Thương hiệu "${id}" chưa dùng được: ${b.enabled ? b.problems.join('; ') : b.paused ? 'paused in the tool (Brand Edit)' : 'social.json enabled: false'}.`);
-  return { ...b, social: brandSocial(b.dir, b.id), project: fs.readFileSync(path.join(b.dir, 'project/project.md'), 'utf8') };
+  if (!allowDisabled && !b.usable) throw new Error(`Thương hiệu "${id}" chưa dùng được: ${b.enabled ? b.problems.join('; ') : b.paused ? 'paused in the tool (Brand Edit)' : 'brand.json enabled: false'}.`);
+  return { ...b, social: brandSocial(b.dir, b.id), project: fs.readFileSync(path.join(b.dir, 'brief.md'), 'utf8') };
 }
 
 // ----- runs, ideas, drafts -----
 export const runDir = (brand, date) => path.join(workspace, 'runs', brand, date);
 
 // The brand's crawl inputs: the sources the USER keeps in the tool (workspace/brands/<id>.json sources_add[], ticked ones), merged by
-// applyBrandOverride with research.sources[] of project/social.json, which now ships EMPTY (no sample links anywhere).
+// applyBrandOverride with research.sources[] of brand.json, which now ships EMPTY (no sample links anywhere).
 // Enabled ones only: (id, name, platform, url, what_to_take, notes).
 export function brandSources(social) {
   return (Array.isArray(social.research?.sources) ? social.research.sources : [])
@@ -890,7 +870,7 @@ export function brandSources(social) {
     .map((x) => ({ id: x.id, name: x.name || x.id, platform: x.platform || '', url: x.url, what_to_take: x.what_to_take || '', notes: x.notes || '' }));
 }
 
-// research.discovery of the brand's social.json (skill standard): search more reference posts by keywords/hashtags on
+// research.discovery of the brand's brand.json (skill standard): search more reference posts by keywords/hashtags on
 // several platforms, keeping only posts whose product is a type the brand sells (product_fit). Enabled platforms only.
 export const DISCOVERY_PLATFORMS = ['google', 'instagram', 'pinterest', 'facebook', 'etsy', 'houzz'];
 // Not supported by the tool any more: a skill (or --platforms) that still names one is skipped with a one-line note, never an error.

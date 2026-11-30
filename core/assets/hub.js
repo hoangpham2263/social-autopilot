@@ -23,9 +23,9 @@ const saPost = () => ({ method: "POST", headers: { "content-type": "application/
   if (!location.protocol.startsWith("http")) return;
   const header = document.querySelector("header");
   if (!header) return;
-  // Inline 16px icons (Lucide-style "refresh-cw" and "download"), stroke currentColor; a label is set with setLabel().
-  const ICON = { reload: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>', update: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>' };
-  const setLabel = (b, name, text) => { b.innerHTML = `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg><span class="lbl"></span>`; b.lastChild.textContent = text; b.setAttribute("aria-label", text); };
+  // Icons come from /js/icons-sa.js (window.icon: Lucide refresh-cw and download); a label is set with setLabel().
+  const ICON = { reload: "refresh", update: "download" };
+  const setLabel = (b, name, text) => { b.innerHTML = window.icon(ICON[name], "ico") + '<span class="lbl"></span>'; b.lastChild.textContent = text; b.setAttribute("aria-label", text); };
   const btn = Object.assign(document.createElement("button"), { type: "button", className: "hc has-text" });
   setLabel(btn, "update", "Update");
   // Reload: the server starts again on the files as they are now and the page loads afresh (after an update, or when
@@ -69,12 +69,12 @@ const saPost = () => ({ method: "POST", headers: { "content-type": "application/
     status.hidden = true; // shown only when something is wrong
     const report = await requestSetup();
     const steps = [].concat(report?.Steps || []);
-    if (!steps.length) { status.hidden = false; status.innerHTML = `<span class="mark">!</span><span class="text">${report?.error || "Setup could not be checked."}</span><button class="btn" type="button">Open Settings</button>`; status.querySelector("button").onclick = openSettings; return; }
+    if (!steps.length) { status.hidden = false; status.innerHTML = `<span class="mark" role="img" aria-label="Warning">${window.icon("circleAlert", "ico")}</span><span class="text">${report?.error || "Setup could not be checked."}</span><button class="btn" type="button">Open Settings</button>`; status.querySelector("button").onclick = openSettings; return; }
     const missing = steps.filter((s) => s.Id in STEP_NAMES && s.State !== "ok" && s.State !== "warn").map((s) => STEP_NAMES[s.Id]);
     if (!missing.length) return;
     status.hidden = false;
     status.className = "setup-status todo";
-    status.innerHTML = `<span class="mark">✖</span><span class="text">Setup incomplete: ${missing.join(", ")}.</span><button class="btn primary" type="button">Open Settings</button>`;
+    status.innerHTML = `<span class="mark" role="img" aria-label="Failed">${window.icon("circleX", "ico")}</span><span class="text">Setup incomplete: ${missing.join(", ")}.</span><button class="btn primary" type="button">Open Settings</button>`;
     status.querySelector("button").onclick = openSettings;
     openSettings();
   }

@@ -44,9 +44,9 @@ test('normalize: bad values are refused', () => {
 });
 
 test('save/read: workspace/brands/<id>.json; brandSocial merges it over the skill file, which stays as it is', () => {
-  const dir = path.join(tmp, 'skills', 'x-skills');
-  fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
-  const file = path.join(dir, 'project', 'social.json');
+  const dir = path.join(tmp, 'skills', 'brands', 'x');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'brand.json');
   fs.writeFileSync(file, JSON.stringify(social));
   const before = fs.readFileSync(file, 'utf8');
   saveBrandOverride('x', { posts_per_day: 4, sources_disabled: ['b'] });

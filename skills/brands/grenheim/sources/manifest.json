@@ -1,0 +1,137 @@
+{
+  "note": "Tài liệu gốc (sources/, assets/), chỉ đọc. Không sửa file nguồn; bản mới lưu file/thư mục mới. Đường dẫn tính từ thư mục thương hiệu.",
+  "files": [
+    {
+      "path": "assets/logo/grenheim-logo-primary-white-2048.png",
+      "sha256": "88364EA0587A6F9A95ACCE0E4104A90CBE5CC7D41FB19D91E673111C2E73A1DE",
+      "bytes": 54592,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/logo/grenheim-logo.svg",
+      "sha256": "CD351CE304E75982095CD504AAD7F00A99C7B0D122B30266B5E186B0A54876E3",
+      "bytes": 3224,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/social/facebook/avatar.png",
+      "sha256": "35B20D87A7D16C070DF321990E38F93B2A302E7B1577B927E2529F87A748FAB3",
+      "bytes": 90129,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "assets/social/facebook/cover.png",
+      "sha256": "31E4263E6B489DB891D8C5658FEEAFD96A6DB02658451253046FB082D4B55E94",
+      "bytes": 2601857,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/brand/01-logo-vn.txt",
+      "sha256": "CDB65BA358F74B0B7AE5C2DFF8C8E00FD64CFBEB268BB523E633B725A9A442F5",
+      "bytes": 1662,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/brand/02-introduction-en.txt",
+      "sha256": "C621878E24711B5D53D9E43972F24A60E63BE562E0880B02B277BD8D67D82FBB",
+      "bytes": 1016,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/brand/02-introduction-vn.txt",
+      "sha256": "7054248ED0A34E203CFA7D78756EEF35E8AFFEF8CDDF1F93CB55F71271262333",
+      "bytes": 1506,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/brand/03-brand-story-en.txt",
+      "sha256": "C84D2F771A17827A8DF68FC3EF18121029226738F0D16B48E50396040A7FC77C",
+      "bytes": 5603,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/brand/03-brand-story-vn.txt",
+      "sha256": "F2E30D3DF157231707941C2DB5D6C52F1E73D82952F2616E124B54CEA168BCBE",
+      "bytes": 7230,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/policies/01-policies-en.md",
+      "sha256": "9D7D9C161EC5D72AFCCEC4D7CDDFFEE977891B5302ED19C03EACA082E2E72401",
+      "bytes": 6894,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website-products.json",
+      "sha256": "C53EC3B4E8DE805105D713014E72C2680834E2B7896E2F2968D461B514DBA46F",
+      "bytes": 1125373,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/home.html",
+      "sha256": "E7AA2FB4AE00286D0ACA377A9F3D0B3FFDC2F614CFBDECDA5CB2974F3D4F7C5D",
+      "bytes": 774451,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/manifest.json",
+      "sha256": "345B9D5CFF6D67223938139C8D093880D2C605FC07B4785AD556FCBC118E9CED",
+      "bytes": 2049,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/page-contact.html",
+      "sha256": "050EA2F06E5AF328E3AC2E40EFBF9428C4222B8B17D7D1EB4665AE133BA023F8",
+      "bytes": 236164,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/page-shipping-policy.html",
+      "sha256": "7A14BB09FED3F058C0BC944A915C93AD3C3835D8C43B10AFFA60030349044F7F",
+      "bytes": 239721,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/page-warranty.html",
+      "sha256": "C4D47E3EA488AF7920F3AC846BB6BC0A46503843D47081B278C0E26CBAA8E201",
+      "bytes": 238013,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/policy-contact-information.html",
+      "sha256": "D9D0479FC4741CF0B9A871CA7B69A05EA8AFABBF20BD949D19FAA959E99B226B",
+      "bytes": 232864,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/policy-legal-notice.html",
+      "sha256": "924848C78D1A1692DCB919B1B81803E2258D83E70007DDCFCB1ADDA17EDF9085",
+      "bytes": 232800,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/policy-privacy-policy.html",
+      "sha256": "CF15677D1ECBD1C7FA421282501A36518DE19D322D40FB94731EC3F7629E3C9C",
+      "bytes": 249586,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/policy-refund-policy.html",
+      "sha256": "9F9BB5FAA029A9F58B1C1344442036CBB880A0585D0E3FCDD4367309E871385B",
+      "bytes": 234809,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/policy-shipping-policy.html",
+      "sha256": "A4CFD10B314A50CF5C258A813571517669426675A4B25A099E4714620F0CA155",
+      "bytes": 235905,
+      "added": "2026-11-30"
+    },
+    {
+      "path": "sources/website/2026-11-04/policy-terms-of-service.html",
+      "sha256": "5094B28DCC5BED30E744B4B0AC145E03C45015E4B7D10BD8B88668E4A55C64A3",
+      "bytes": 237078,
+      "added": "2026-11-30"
+    }
+  ]
+}

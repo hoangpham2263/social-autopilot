@@ -5,7 +5,7 @@
 // required (src/auth.mjs): every page and API except the login page, /api/root and the one-time-token collect routes.
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, statSync, renameSync, appendFileSync, createReadStream, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, mkdirSync, openSync, readFileSync, statSync, renameSync, appendFileSync, createReadStream, rmSync, writeFileSync } from "node:fs";
 import { join, dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -14,13 +14,14 @@ import { createConfigApi } from "../core/setup/config-api.mjs";
 import { PWSH, toolEnv, psCommand, findTool, runTool } from "../core/platform.mjs";
 import { CODEX_FALLBACK, CLAUDE_GROUPS, parseCodexModels, AGY_FALLBACK, agyGroups, parseAgyModels } from "../scripts/agent-models.mjs";
 import { homedir } from "node:os";
-import { workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, linkMetricool, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
+import { withReadSnapshot, workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, linkMetricool, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
 import { summary } from "../scripts/draft-lib.mjs";
+import { sendBody, sendStatic, thumbOf, sendThumb, thumbWidth, fingerprint } from "./perf.mjs";
 import { previewOf } from "../scripts/preview.mjs";
 import { cancel } from "../scripts/finalize.mjs";
 import { readSocial, saveSocial, saveOverride } from "../scripts/social.mjs";
 import { queueReport, writtenPost } from "../scripts/queue.mjs";
-import { runProgress, progressOf } from "./run-progress.mjs";
+import { runProgress, progressOf, useQueueSource } from "./run-progress.mjs";
 import { createCaptionPump } from "./caption-pump.mjs";
 import { listItems, setItemStatus, readProgress, storeDir, storeIdeasFile, duplicatesFile, sourceAvatar, registryAll, resetRegistry } from "../scripts/store.mjs";
 import { runPromptFor as runPromptForSpec, runBrands as runBrandsOf } from "../scripts/run-prompt.mjs";
@@ -34,6 +35,7 @@ import { researchTimes, dayTimes } from "../scripts/metricool-csv.mjs";
 import { findClaude } from "../core/setup/claude-cli.mjs";
 import { localChromeProfiles, openExtensionStore, tokenProfiles, saveExtensionToken } from "../core/setup/chrome.mjs";
 import { createAgentRunner } from "../core/setup/agent-run.mjs";
+import { createSkillRoutes } from "./skill-routes.mjs";
 import { setRedo, pendingRedos, clearDoneRedos, redoPrompt, readRedo } from "../scripts/redo.mjs";
 import { agentFor } from "../scripts/agent-models.mjs";
 import { browserInfo, openLoginBrowser, cachedLoginStatus, profileLocked, profileProblem, browserSettings, PLATFORMS } from "../core/setup/own-browser.mjs";
@@ -59,12 +61,15 @@ const agentRun = createAgentRunner({ toolRoot: root, workspace, unfinished: (st)
   browserCheck: (dir) => profileProblem({ dir, exists: existsSync(dir), locked: false }),
   onEnd: (st) => {
   if (st.redo) { try { clearDoneRedos(); } catch {} } // Tạo lại: posts whose whole set was made again are cleared, the rest of a set stays pending
-  if (st.mode === "sync") return; // a brand-list refresh is not a Create/Publish run: no entry in the Log tab
+  try { skillRoutes.onRunEnd(st); } catch {} // the writing step of a skill scan: validate and make the draft
+  if (st.mode === "sync" || st.mode === "skill") return; // a brand-list refresh / skill scan is not a Create/Publish run: no entry in the Log tab
   const lastLog = listLogs({ mode: st.mode, limit: 1 })[0];
   if (lastLog && Date.parse(lastLog.ended) >= Date.parse(st.started)) return;
   const why = { failed: "run failed", stopped: "stopped by the user", timeout: "time limit reached" }[st.status] || "";
   addLog({ mode: st.mode, agent: st.backend === "antigravity" ? "Antigravity (app)" : "Claude Code (app)", brands: st.brands || [], started: st.started, reason: why ? `${why}${st.error ? ": " + st.error : ""}` : "", warning: why ? "" : "The agent did not write a run log; this one was added by the app." });
 } });
+// Per-brand "Scan latest" (src/skill-routes.mjs): crawl, agent writes a draft, check-skill, diff, Accept / Discard.
+const skillRoutes = createSkillRoutes({ agentRun, discovered: () => discovered(), clearCache: () => cache.clear(), getSettings: () => settings() });
 // Captions in parallel with the images (src/caption-pump.mjs): light caption workers start as soon as a post's cover image is registered.
 const captionPump = createCaptionPump({ agentRun, toolRoot: root, workspace, getSettings: () => settings(), findCli: () => findClaude({ settings: rawSettings() }), findAgy });
 setInterval(() => { try { captionPump.tick(); } catch {} }, 3000).unref();
@@ -92,8 +97,20 @@ const q = (p) => p.replace(/'/g, "''");
 const pwshOut = (command, timeout) => new Promise((done, fail) => execFile(PWSH, psCommand(command), { cwd: root, env: toolEnv, timeout, windowsHide: true }, (err, out) => (err ? fail(err) : done(String(out).trim()))));
 
 // ----- data for the pages (all from scripts/) -----
-function draftsData(brand, status) {
-  return listDrafts(brand || undefined).filter((d) => !status || d.status.status === status).map((d) => ({
+// lite = what the Posts list shows (the cards, the Show tabs, the redo bar): the long texts, checks and the other languages are left out
+// and `lite: true` says so; the Preview asks /api/draft?id= for the whole post when it opens. id = one post only.
+const LITE_DROP = ["captions", "review_captions", "posted_languages", "review_languages", "size_compare", "size_check", "album_scenes", "product_image", "inspiration", "metadata_clean", "watermark", "logo_check"];
+const liteDraft = (d) => {
+  const o = { ...d, lite: true };
+  for (const k of LITE_DROP) delete o[k];
+  const p = d.preview || {};
+  o.preview = { page_name: p.page_name, page_avatar: p.page_avatar, mode: p.mode, posts: arr(p.posts).slice(0, 1).map((x) => ({ network: x.network, texts: arr(x.texts).slice(0, 1) })), media: arr(p.media).slice(0, 1) };
+  if (d.brand_post) { const { metricool_history, ...bp } = d.brand_post; o.brand_post = bp; }
+  return o;
+};
+function draftsData(brand, status, id = "") {
+  if (id && !brand) brand = id.replace(/-\d{8}-\d+$/, "");
+  return listDrafts(brand || undefined).filter((d) => (!status || d.status.status === status) && (!id || d.id === id)).map((d) => ({
     ...summary(d), image_exists: existsSync(join(d.dir, "image.png")), languages: d.draft.languages, language_mode: d.draft.language_mode,
     inspiration_url: d.draft.inspiration.post_url || d.draft.inspiration.source_url, product_image: d.draft.product_image,
     created: d.draft.created, by: d.status.by || "", image_host: d.status.image_host || null, brand_post: d.status.brand_post ? { ...d.status.brand_post, ...writtenPost(d) } : null, error: d.status.error || "", metadata_clean: d.status.metadata_clean || null, watermark: d.status.watermark || null, preview: previewOf(d), redo: readRedo(d.dir),
@@ -101,13 +118,16 @@ function draftsData(brand, status) {
 }
 const arr = (v) => (Array.isArray(v) ? v : []);
 // The research store (kho) of one brand for the Nghiên cứu tab: items (newest first), counts, crawl progress, ideas.
-function storeData(brand, status, source, platform = "") {
+// limit > 0: only the newest `limit` items (+ offset) go to the page, without the fields only the crawler uses; items_total = how many match.
+const STORE_DROP = ["caption_norm", "caption_hash", "post_key", "post_ids", "image_phash", "images"];
+function storeData(brand, status, source, platform = "", limit = 0, offset = 0) {
   const r = listItems(brand, { status, source, platform });
   const dir = storeDir(brand);
   // Posts not stored because they matched an item (duplicates.json), shown in the item's preview.
   const dups = {};
   for (const x of readJson(duplicatesFile(brand), { duplicates: [] }).duplicates || []) (dups[x.matched] ||= []).push({ at: x.at || "", source: x.source || "", post_url: x.post_url || "", reason: x.reason || x.rule || "", detail: x.detail || "" });
-  const items = r.items.slice().reverse().map((i) => ({ ...i, image_paths: i.images.map((f) => join(dir, f)), duplicates: dups[i.id] || [] }));
+  const newest = r.items.slice().reverse(), items_total = newest.length;
+  const items = (limit > 0 ? newest.slice(offset, offset + limit) : newest).map((i) => { const o = { ...i, image_paths: i.images.map((f) => join(dir, f)), duplicates: dups[i.id] || [] }; if (limit > 0) for (const k of STORE_DROP) delete o[k]; return o; });
   const ideas = readJson(storeIdeasFile(brand), { ideas: [] }).ideas;
   // Each reference page's avatar (captured by research ingest), served through /file (workspace images only).
   const avatars = Object.fromEntries(r.sources.map((s) => [s, sourceAvatar(brand, s)]).filter(([, a]) => a));
@@ -118,11 +138,11 @@ function storeData(brand, status, source, platform = "") {
   // Items per platform under the current Show + Source filters (Library Platform dropdown; platform_all = its "All").
   const forPlatform = inStatus.filter((i) => !source || i.source_id === source);
   const platform_counts = Object.fromEntries(r.platforms.map((p) => [p, forPlatform.filter((i) => i.platform === p).length]));
-  return { brand, dir, counts: r.counts, sources: r.sources, source_counts, source_all: forSource.length, platforms: r.platforms, platform_counts, platform_all: forPlatform.length, progress: readProgress(brand).sources || {}, items, ideas, avatars };
+  return { brand, dir, counts: r.counts, sources: r.sources, source_counts, source_all: forSource.length, platforms: r.platforms, platform_counts, platform_all: forPlatform.length, progress: readProgress(brand).sources || {}, items, items_total, ideas, avatars };
 }
 
 // ----- HTTP -----
-const send = (res, status, data) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(JSON.stringify(data)); };
+const send = (res, status, data) => sendBody(res, status, "application/json; charset=utf-8", JSON.stringify(data), { "cache-control": "no-store" }); // gzip when accepted (src/perf.mjs)
 const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 // A request body: always a JSON object ({} when empty), else a clear message instead of a JavaScript error.
 const body = async (req, limit = 2 * 1024 * 1024) => {
@@ -171,21 +191,46 @@ function refuse(req, path) {
 // ----- short cache for the slow reads (discovery runs check-skill per brand); any write clears it -----
 const CACHE_MS = 20000;
 const cache = new Map();
-const cached = (key, fn) => {
+const cached = (key, fn, ttl = CACHE_MS) => {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  if (hit && Date.now() - hit.at < ttl) return hit.value;
   const value = fn();
   cache.set(key, { at: Date.now(), value });
   return value;
 };
+// memo: the heavy reports (queue, posts, library, logs). Served as is for 1.5 s; after that only when the fingerprint of the files they
+// read is unchanged (a few dozen stat calls), and never older than 60 s (files nobody fingerprints). Any write through this server clears it.
+const memo = (key, fp, fn) => {
+  const hit = cache.get("memo:" + key), now = Date.now();
+  if (hit && now - hit.at < 1500) return hit.value;
+  const f = fp();
+  if (hit && hit.fp === f && now - hit.born < 60000) { hit.at = now; return hit.value; }
+  const value = withReadSnapshot(fn);
+  cache.set("memo:" + key, { at: now, born: now, fp: f, value });
+  return value;
+};
+const wsPath = (...p) => join(workspace, ...p);
+const subdirs = (p) => { try { return readdirSync(p); } catch { return []; } };
+const dataFp = () => {
+  const files = [wsPath("research-log.json"), wsPath("settings.json"), wsPath("metricool-brands.json"), wsPath("logs", "runs"), wsPath("pipeline")];
+  const dirs = [wsPath("brands")];
+  for (const b of subdirs(wsPath("drafts"))) for (const id of subdirs(wsPath("drafts", b))) files.push(wsPath("drafts", b, id, "status.json"), wsPath("drafts", b, id, "draft.json"));
+  for (const b of subdirs(wsPath("posts"))) files.push(wsPath("posts", b, "catalog.json"));
+  for (const b of subdirs(wsPath("store"))) dirs.push(wsPath("store", b));
+  for (const b of subdirs(wsPath("runs"))) { // research runs: runs/<brand>/<date>/run.json (the newest day is the one the reports read)
+    const days = subdirs(wsPath("runs", b)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    files.push(wsPath("runs", b)); if (days.length) files.push(wsPath("runs", b, days.at(-1), "run.json"));
+  }
+  return fingerprint(files) + fingerprint(dirs, { depth: 1 });
+};
+const queueData = (brand = "") => memo("queue:" + brand, dataFp, () => queueReport({ brand: brand || undefined }));
+useQueueSource(() => queueData());
 const discovered = () => cached("discover", () => discoverBrands());
 const runPromptFor = (spec) => runPromptForSpec(spec, { brands: discovered().brands, toolRoot: root, workspace }); // the run text of a Run page button, built here from its options
 const ICON_PATHS = new Set(["/icon.svg", "/icon.png", "/favicon.ico", "/icon-32.png", "/icon-16.png"]); // the one tool icon: public before login
-const sendFile = (res, file, cache = "no-store") => {
-  if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "content-type": TYPES[extname(file).toLowerCase()] || "application/octet-stream", "content-length": statSync(file).size, "cache-control": cache });
-  createReadStream(file).pipe(res);
-};
+// A file with ETag / Last-Modified (304 when unchanged) and gzip for text. cache: how long the browser may reuse it without asking.
+const sendFile = (res, file, cache = "no-cache") => sendStatic(res.req, res, file, TYPES[extname(file).toLowerCase()] || "application/octet-stream", cache);
+const LONG = "public, max-age=2592000"; // fonts and versioned vendor files (basecoat-1.3.0...): never change under the same name
 // Only images of this tool's workspace (references, drafts) are served to the window.
 const allowedFile = (p) => { const full = resolve(p); return full.startsWith(workspace + sep) && IMAGE_EXT.includes(extname(full).toLowerCase()); };
 
@@ -214,7 +259,8 @@ const runScript = (script, args, timeout, { early = false } = {}) => new Promise
 const findDraftOrThrow = (id) => { if (!listDrafts().some((d) => d.id === id)) throw new Error(`Unknown post ${id}.`); };
 
 // A page's request: a function from scripts/ that may throw; its message goes back as { error }.
-const api = async (res, fn) => { try { send(res, 200, await fn()); } catch (e) { send(res, 400, { error: e.message }); } };
+// GET requests read inside one read snapshot (scripts/lib.mjs withReadSnapshot): each file is read from disk once per request.
+const api = async (res, fn) => { try { send(res, 200, await (res.req?.method === "GET" ? withReadSnapshot(fn) : fn())); } catch (e) { send(res, 400, { error: e.message }); } };
 
 // A page that does not exist (logged-in users): a small branded page with a link home.
 const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found - Social Autopilot</title><link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/icon-16.png"><link rel="apple-touch-icon" href="/icon.png"><script src="/js/boot.js"></script><link rel="stylesheet" href="/vendor/basecoat-1.3.0.min.css"><link rel="stylesheet" href="/css/hp.css"></head><body><main class="login-wrap"><div class="login-card"><div class="brand"><strong class="brand-name">Social Autopilot</strong></div><h1>Page not found</h1><p>This address does not exist in the app.</p><a class="btn" data-variant="default" href="/">Back to Social Autopilot</a></div></main></body></html>`;
@@ -222,8 +268,7 @@ const notFoundPage = (res) => { res.writeHead(404, { "content-type": TYPES[".htm
 const sendHtml = (res, file) => {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
   const html = withBoot(readFileSync(file, "utf8"));
-  res.writeHead(200, { "content-type": TYPES[".html"], "content-length": Buffer.byteLength(html), "cache-control": "no-store" });
-  res.end(html);
+  sendBody(res, 200, TYPES[".html"], html, { "cache-control": "no-store" }); // the page carries this run's session token: never cached, but gzipped
 };
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-collect-token", "access-control-allow-private-network": "true", "access-control-max-age": "600", vary: "Origin" };
@@ -283,7 +328,7 @@ async function handle(req, res) {
   const bareQuit = path === "/api/quit" && req.method === "POST" && loopback && req.headers.origin === undefined && !viaProxy(req);
   const publicStatic = path === "/login" || path === "/login.html" || ICON_PATHS.has(path) || path === "/js/login.js" || path === "/js/boot.js" || path === "/js/pw-toggle.js" || path === "/css/pw-toggle.css" || path === "/css/hp.css" || path.startsWith("/vendor/") || path.startsWith("/fonts/");
   if (!authed && !bareQuit && !publicStatic) {
-    if (path.startsWith("/api/") || path === "/avatar" || path === "/file") return send(res, 401, { error: "Login required" });
+    if (path.startsWith("/api/") || path === "/avatar" || path === "/file" || path === "/thumb") return send(res, 401, { error: "Login required" });
     res.writeHead(302, { Location: "/login" + (path === "/" || path === "/login.html" ? "" : "?next=" + encodeURIComponent(req.url)), "cache-control": "no-store" }); return res.end();
   }
   // /login is the clean address of the login page (/login.html redirects there); a signed-in user does not need it.
@@ -314,7 +359,7 @@ async function handle(req, res) {
     const b = await body(req);
     // Brand Edit saves per-brand overrides in the tool (workspace/brands/<id>.json); the skill is never changed.
     if (isObject(b.override)) return saveOverride(get("id"), b.override);
-    if (!isObject(b.social)) throw new Error("Missing override or social (override must be a JSON object; social.json itself is read-only).");
+    if (!isObject(b.social)) throw new Error("Missing override or social (override must be a JSON object; brand.json itself is read-only).");
     return saveSocial(get("id"), b.social);
   });
   // Brand Edit, a source's registry row: Recrawl = the source is treated as never crawled (status none), the next run collects it fully again. Nothing is deleted.
@@ -340,7 +385,8 @@ async function handle(req, res) {
     if (brand && !brands.some((b) => b.id === brand)) throw new Error(`Unknown brand "${brand}".`);
     if (source && !/^[a-z0-9][a-z0-9-]*$/.test(source)) throw new Error("Invalid source.");
     if (platform && !/^[a-z]+$/.test(platform)) throw new Error("Invalid platform.");
-    return { brands: brands.map((b) => ({ id: b.id, name: b.brand, counts: listItems(b.id).counts })), current: brand ? storeData(brand, status, source, platform) : null };
+    const limit = Math.min(2000, Math.max(0, Number(get("limit")) || 0)), offset = Math.max(0, Number(get("offset")) || 0);
+    return memo(`store:${brand}:${status}:${source}:${platform}:${limit}:${offset}`, dataFp, () => ({ brands: brands.map((b) => ({ id: b.id, name: b.brand, counts: listItems(b.id).counts })), current: brand ? storeData(brand, status, source, platform, limit, offset) : null }));
   });
   // "Remove" a library item (rejected: never picked for ideas, optional reason) or "Restore": store.mjs remove/restore.
   if (path === "/api/store-item" && req.method === "POST") return api(res, async () => {
@@ -354,13 +400,13 @@ async function handle(req, res) {
   // items not used yet; create = the tool's posts to review (made, waiting for Approve; failed checks included, like the
   // Posts tab); publish = the tool's approved posts not sent to Metricool yet. (Posts still needed for Plan ahead: Overview.)
   if (path === "/api/run-counts" && req.method === "GET") return api(res, () => {
-    const q = queueReport({});
+    const q = queueData();
     return { brands: Object.fromEntries(discovered().brands.map((b) => {
-      const qb = q.brands.find((x) => x.brand === b.id) || {};
+      const qb = q.brands.find((x) => x.brand === b.id) || {}, lc = listItems(b.id).counts;
       return [b.id, {
         // Research: Available library items (can still be used, used before included); used / ready (never used or cooldown over)
         // for the tooltip.
-        research: listItems(b.id).counts.new || 0, library: (({ used, ready, cooling, cooldown_days }) => ({ used, ready, cooling, cooldown_days }))(listItems(b.id).counts),
+        research: lc.new || 0, library: (({ used, ready, cooling, cooldown_days }) => ({ used, ready, cooling, cooldown_days }))(lc),
         create: listDrafts(b.id).filter((d) => !d.status.brand_post && ["ready", "check_failed", "image_failed"].includes(d.status.status)).length,
         // The same posts metricool-mcp.mjs payload sends: the tool's own approved posts with a hosted image, not sent yet
         // on the brand's channels (skill-owned catalog posts never count); a paused brand sends nothing.
@@ -382,7 +428,13 @@ async function handle(req, res) {
   });
   if (path === "/api/run-options" && req.method === "GET") return api(res, () => ({ image_engine: imageEngine(settings()), images_per_post: settings().posts?.images_per_post, album_mode: settings().posts?.album_mode || "random", ahead_days: settings().planning?.ahead_days || 7, brands: runBrandsOf(discovered().brands).map(({ skill_line, dir, skill_root, shared, ...b }) => b) }));
   // Log tab: the agent runs (scripts/runlog.mjs), newest first; one in full.
-  if (path === "/api/runlogs" && req.method === "GET") return api(res, () => ({ dried_up_runs: DRIED_UP_RUNS, logs: listLogs({ brand: get("brand"), mode: get("mode"), limit: Number(get("limit")) || 200 }) }));
+  // lite=1: the rows only (id, mode, times, headline, result, per brand name + headline); the full run comes from /api/runlog?id=. limit/offset page through the newest first; total = all matching runs.
+  if (path === "/api/runlogs" && req.method === "GET") return api(res, () => memo(`runlogs:${get("brand")}:${get("mode")}:${get("limit")}:${get("offset")}:${get("lite")}`, dataFp, () => {
+    const all = listLogs({ brand: get("brand"), mode: get("mode") }), offset = Math.max(0, Number(get("offset")) || 0), limit = Number(get("limit")) || 200;
+    const page = all.slice(offset, offset + limit);
+    const lite = (l) => ({ id: l.id, mode: l.mode, agent: l.agent, started: l.started, ended: l.ended, result: l.result, headline: l.headline, duration_s: l.duration_s, lite: true, brands: arr(l.brands).map((b) => ({ brand: b.brand, name: b.name, headline: b.headline })) });
+    return { dried_up_runs: DRIED_UP_RUNS, total: all.length, logs: get("lite") === "1" ? page.map(lite) : page };
+  }));
   if (path === "/api/runlog" && req.method === "GET") return api(res, () => showLog(get("id")));
   // Run page, Run: POST starts headless Claude (the run text is built here from the options of the page) (409 when a run is active), POST /stop kills it, GET = live status (no secrets).
   // Sync Metricool: a short Claude run (no browser) that reads the brand list through the Metricool connector and runs metricool-mcp.mjs sync-brands.
@@ -403,6 +455,8 @@ async function handle(req, res) {
     return { ok: true, run_id: r.run_id, started: r.started };
   });
   if (path === "/api/agent-run" && req.method === "GET") return api(res, () => { const st = agentRun.status(); return { ...st, progress: progressOf(st, discovered().brands.filter((b) => b.usable).map((b) => b.id)), captions: captionPump.status() }; }); // progress {done,total,label}: facts on disk, one function
+  if (await skillRoutes.handle(path, req, res, { api, body, send, get })) return;
+  if (path === "/api/agent-run" && req.method === "POST" && skillRoutes.busy()) return send(res, 409, { error: "A skill scan is running: wait for it to finish." });
   if (path === "/api/agent-run" && req.method === "POST") { const b = await body(req).catch(() => ({})); try { if (!agentRun.status().active) rmSync(join(workspace, "pipeline", "publish.json"), { force: true }); } catch {} // a send plan of an earlier run is never reused (it caused duplicate Metricool posts)
     let built = null;
     if (b.resume !== true) { try { built = runPromptFor(b); } catch (e) { built = { error: e.message }; } if (built.error) return send(res, 400, { error: built.error }); } // the run text is built here from the page's options, never sent by the page
@@ -436,8 +490,9 @@ async function handle(req, res) {
       const r = agentRun.start({ mode: "create", prompt, brands: [...new Set(items.map((x) => x.brand))].sort(), imageEngine: engine, threads: 1, redo: { items: items.map((x) => ({ id: x.id, images: x.images })), images, posts: items.length } });
       return send(res, r.status, r.ok ? { ok: true, run_id: r.run_id, mode: r.mode, started: r.started, brands: r.brands, images, posts: items.length } : { error: r.error });
     } catch (e) { return send(res, 400, { error: e.message }); } }
-  if (path === "/api/drafts") return api(res, () => ({ drafts: draftsData(get("brand"), get("status")) }));
-  if (path === "/api/queue") return api(res, () => queueReport({ brand: get("brand") || undefined }));
+  if (path === "/api/drafts") return api(res, () => memo(`drafts:${get("brand")}:${get("status")}:${get("lite")}`, dataFp, () => ({ drafts: draftsData(get("brand"), get("status")).map((d) => (get("lite") === "1" ? liteDraft(d) : d)) })));
+  if (path === "/api/draft") return api(res, () => { const d = draftsData("", "", get("id"))[0]; if (!d) throw new Error(`Unknown post ${get("id")}.`); return { draft: d }; });
+  if (path === "/api/queue") return api(res, () => queueData(get("brand")));
   // Optional "Bỏ" of a generated post before it is written into the brand (finalize.mjs cancel). Nothing waits for it.
   if (path === "/api/cancel" && req.method === "POST") return api(res, async () => {
     const b = await body(req);
@@ -525,7 +580,7 @@ async function handle(req, res) {
     if (!isObject(b.settings)) throw new Error("Missing settings (settings must be a JSON object).");
     return { settings: saveSettings(b.settings) };
   });
-  // Tổng quan, Chọn skill / Đổi skill: the skill folders found in a source folder (default the vaniecom-workspace skills).
+  // Tổng quan, Chọn skill / Đổi skill: the skill folders found in a source folder (default the tool's skills/brands folder).
   // POST (session token), so no other page can list folders on this machine.
   // Own browser (core/setup/own-browser.mjs): status, the visible login window (fixed site URLs only, refused while a headless run holds the profile),
   // and the login state per site from cookie METADATA (names/expiry of allow-listed cookies; never values, never logged). Same guards as every /api route.
@@ -548,12 +603,20 @@ async function handle(req, res) {
   });
   if (path === "/api/open-login-browser" && req.method === "POST") return api(res, async () => { const b = await body(req); const platform = String(b.platform ?? ""); if (platform && !PLATFORMS.some((x) => x.id === platform)) throw new Error("Unknown platform."); if (visitActive()) throw new Error("A login check is running: wait until it ends, then open the login window."); const r = openLoginBrowser({ platform, settings: settings(), toolRoot: root, workspace, runActive: agentRun.browserActive() }); cachedLoginStatus.cache = null; clearVisitResults(); return r; });
   // Settings, Accounts and Requirements (core/setup/accounts.mjs): names only, never a token.
-  if (path === "/api/accounts" && req.method === "GET") return api(res, () => accounts({ metricool: (() => { try { return metricoolBrands(); } catch { return {}; } })() }));
+  // Three CLI checks (~0.6 s): kept 30 s (any write through this server drops it).
+  if (path === "/api/accounts" && req.method === "GET") return api(res, () => cached("accounts", () => { const p = accounts({ metricool: (() => { try { return metricoolBrands(); } catch { return {}; } })() }); p.catch(() => cache.delete("accounts")); return p; }, 30000));
   if (path === "/api/skills" && req.method === "GET") return api(res, () => ({ default_source: defaultSource() }));
   if (path === "/api/skills/sources" && req.method === "POST") return api(res, async () => listSources(String((await body(req)).from || "").trim() || defaultSource()));
   // A brand's avatar (previews, Overview): only the avatar file inside a linked skill folder (lib.mjs brandAvatar).
-  if (path === "/avatar") { const b = discovered().brands.find((x) => x.id === get("brand")); const a = b ? brandAvatar(b.dir) : ""; return a ? sendFile(res, a) : (res.writeHead(404), res.end()); }
-  if (path === "/file") return allowedFile(get("path")) ? sendFile(res, resolve(get("path"))) : (res.writeHead(404), res.end());
+  if (path === "/avatar") { const b = discovered().brands.find((x) => x.id === get("brand")); const a = b ? brandAvatar(b.dir) : ""; if (!a) return (res.writeHead(404), res.end()); const t = IMAGE_EXT.includes(extname(a).toLowerCase()) ? await thumbOf(a, 160, join(workspace, "cache", "thumbs")).catch(() => null) : null; return t ? sendThumb(req, res, t) : sendFile(res, a, "private, no-cache"); } // avatars are shown at 20-40 px: a 160 px copy
+  if (path === "/file") return allowedFile(get("path")) ? sendFile(res, resolve(get("path")), "private, no-cache") : (res.writeHead(404), res.end());
+  // A small cached WebP of a library / post image for cards and lists (the original stays on /file for the lightbox). Same path rule as /file;
+  // w = 160..1024 (rounded up to a size we keep). Falls back to the original when the resizer is missing or the image is already small.
+  if (path === "/thumb") {
+    if (!allowedFile(get("path"))) return (res.writeHead(404), res.end());
+    const src = resolve(get("path")), t = await thumbOf(src, thumbWidth(get("w")), join(workspace, "cache", "thumbs")).catch(() => null);
+    return t ? sendThumb(req, res, t) : sendFile(res, src, "private, no-cache");
+  }
   // Cấu hình, Cập nhật, Tải lại (core/assets/hub.js). The Cấu hình page gets the session token like the main page.
   if (path === "/setup" && req.method === "GET") return sendHtml(res, join(root, "core", "setup", "page.html"));
   if (await configApi(req, res, path)) return;
@@ -583,7 +646,7 @@ async function handle(req, res) {
   const rel = path === "/" ? "index.html" : path === "/login" ? "login.html" : path.slice(1);
   const file = resolve(root, "ui", rel);
   if (!file.startsWith(resolve(root, "ui") + sep) || !existsSync(file) || !statSync(file).isFile()) return path.startsWith("/api/") ? (res.writeHead(404), res.end()) : notFoundPage(res);
-  return extname(file).toLowerCase() === ".html" ? sendHtml(res, file) : sendFile(res, file);
+  return extname(file).toLowerCase() === ".html" ? sendHtml(res, file) : sendFile(res, file, path.startsWith("/vendor/") || path.startsWith("/fonts/") ? LONG : "no-cache");
 }
 
 const server = createServer((req, res) => handle(req, res).catch((e) => send(res, 500, { error: e.message })));
@@ -609,6 +672,7 @@ function listen(attempt = 0) {
     try { const f = join(workspace, "server-address.json"), t = `${f}.${process.pid}.tmp`; mkdirSync(workspace, { recursive: true }); writeFileSync(t, JSON.stringify({ root, service: "social-autopilot", port: PORT, urls: addr.urls })); renameSync(t, f); } catch {} // Vaniecom Hub and scripts/collect-transfer.mjs read this
     console.log(`Social Autopilot: ${addr.primary || addr.local}${auth.lan ? "  (network access on, login required; --local turns it off)" : "  (this computer only)"}`);
     if (auth.lan) for (const u of addr.urls) console.log(`  ${u}`);
+    setTimeout(() => { try { discovered(); queueData(); } catch {} }, 1000).unref(); // warm the brand check and the queue report, so the first page open does not pay for them
   });
 }
 listen();

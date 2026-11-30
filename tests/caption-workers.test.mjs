@@ -22,8 +22,8 @@ const { createAgentRunner, CAPTION_NOTE } = await import('../core/setup/agent-ru
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const png = () => { const b = Buffer.alloc(3000); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(64, 16); b.writeUInt32BE(64, 20); return b; };
 const brandDir = path.join(ws, 'brand-demo');
-fs.mkdirSync(path.join(brandDir, 'project'), { recursive: true });
-fs.writeFileSync(path.join(brandDir, 'project', 'project.md'), '# Demo\n- Website: https://demo.test\n- Hashtag cố định: #DemoShop\n');
+fs.mkdirSync(brandDir, { recursive: true });
+fs.writeFileSync(path.join(brandDir, 'brief.md'), '# Demo\n- Website: https://demo.test\n- Hashtag cố định: #DemoShop\n');
 function makeDraft(id, sign) {
   const dir = path.join(ws, 'drafts', 'demo', id);
   fs.mkdirSync(dir, { recursive: true });

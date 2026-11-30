@@ -1,0 +1,5 @@
+{
+  "_help": "Luật chọn sản phẩm website làm nguồn bổ sung (scripts/skill/product-source.mjs). allow_types theo brief.md mục 5 (danh mục) và loại đã có bài; sửa ở đây, không sửa script. price_in_caption=false: giá feed không dùng cho caption.",
+  "allow_types": ["Dining Table", "Coffee Table", "Console Table", "Side Table", "Accent Table", "Bookshelf", "Desk", "Vanity", "Bathroom Cabinet", "Wine Rack", "Record Stand"],
+  "price_in_caption": false
+}

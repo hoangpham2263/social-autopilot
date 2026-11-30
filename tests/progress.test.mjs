@@ -11,18 +11,17 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-progress-test-'));
-const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'pb-skills');
+const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'brands', 'pb');
 const env = { ...process.env, SA_WORKSPACE: ws, SA_SKILLS_ROOT: skills, SA_PROGRESS: '' };
 const write = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x)); };
 const run = (script, ...args) => { const r = spawnSync(process.execPath, [path.join(tool, 'scripts', script), ...args], { env, encoding: 'utf8', windowsHide: true }); try { return JSON.parse(r.stdout); } catch { throw new Error(r.stdout + r.stderr); } };
 const states = (r) => r.steps.map((s) => s.state).join(' ');
 
-write(path.join(brandDir, 'SKILL.md'), '# pb');
-write(path.join(brandDir, 'project', 'project.md'), '# pb');
-write(path.join(brandDir, 'project', 'social.json'), { brand: 'PB', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' }, research: { sources: [{ id: 'a', name: 'A', url: 'https://x.test/a', enabled: true }] } });
-write(path.join(brandDir, 'scripts', 'check-skill.mjs'), "console.log('ok')");
-
+write(path.join(skills, '_core', 'SKILL.md'), '# pb');
+write(path.join(brandDir, 'brief.md'), '# pb');
+write(path.join(brandDir, 'brand.json'), { brand: 'PB', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'] }], cadence: { timezone: 'America/New_York' }, research: { sources: [{ id: 'a', name: 'A', url: 'https://x.test/a', enabled: true }] } });
 // The module reads SA_WORKSPACE when it loads.
 process.env.SA_WORKSPACE = ws; process.env.SA_SKILLS_ROOT = skills; delete process.env.SA_PROGRESS;
 const P = await import('../scripts/progress.mjs');

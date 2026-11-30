@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/css/hp.css">
 <link rel="stylesheet" href="/css/sa.css">
 <script src="/vendor/basecoat-all-1.3.0.min.js" defer></script>
+<script src="/js/icons-sa.js"></script>
 <script src="/js/shell.js" defer></script>
 <script src="/setup/page.js" defer></script>
 </head>
@@ -22,34 +23,34 @@
     <div class="brandwrap"><a class="brand" href="/" title="Overview"><span class="brand-tile" aria-hidden="true"><img src="/icon.svg" alt="" width="40" height="40"></span><span class="brand-text"><strong class="brand-name">Social Autopilot</strong><small class="brand-sub">Research and posts</small></span></a></div>
     <nav id="tabs" aria-label="Pages">
       <div><p class="nav-label">Workspace</p><div class="nav-list">
-        <button type="button" class="nav-link back" title="Back to the app"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-text truncate">Back to the app</span></button>
+        <button type="button" class="nav-link back" title="Back to the app"><svg data-icon="arrowLeft" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Back to the app</span></button>
       </div></div>
       <div><p class="nav-label">System</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="setup" aria-pressed="true" title="Setup"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-text truncate">Setup</span></button>
+        <button type="button" class="nav-link" data-page="setup" aria-pressed="true" title="Setup"><svg data-icon="settings" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Setup</span></button>
       </div></div>
     </nav>
   </aside>
   <div class="scrim mob-only" id="scrim" hidden></div>
   <div class="main-col">
     <header class="topbar">
-      <button class="hc mob-only" id="menu" type="button" aria-label="Open menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg></button>
-      <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+      <button class="hc mob-only" id="menu" type="button" aria-label="Open menu"><svg data-icon="menu" aria-hidden="true"></svg></button>
+      <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg data-icon="panelLeftClose" aria-hidden="true"></svg></button>
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
         <span class="status-text" data-state="waiting" id="runLockPill" hidden></span>
-        <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M22 12h-2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg data-icon="sun" aria-hidden="true"></svg></button>
         <div class="dropdown-menu" id="usermenu">
-          <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
+          <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg data-icon="user" aria-hidden="true"></svg></button>
           <div id="usermenu-popover" data-popover aria-hidden="true"><div role="menu" id="usermenu-menu" aria-labelledby="usermenu-trigger">
             <div role="heading" class="menu-head"><b>Social Autopilot</b><span>Account</span></div><hr role="separator">
-            <button type="button" role="menuitem" id="logout"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>Sign out</button>
+            <button type="button" role="menuitem" id="logout"><svg data-icon="logOut" aria-hidden="true"></svg>Sign out</button>
           </div></div>
         </div>
       </div>
     </header>
     <main class="page" id="page">
       <section class="view" id="page-setup">
-        <section class="page-header"><div><h1>Setup</h1></div><div class="actions"><button class="btn again" type="button">Re-check</button></div></section>
+        <section class="page-header"><div><h1>Setup</h1></div><div class="actions"><button class="btn again" type="button"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Re-check</button></div></section>
         <section class="card"><header><h2>AI account</h2></header><section><div class="items" id="ai"></div></section></section>
         <section class="card"><header><h2>Install</h2></header><section><div class="items" id="base"></div></section></section>
       </section>

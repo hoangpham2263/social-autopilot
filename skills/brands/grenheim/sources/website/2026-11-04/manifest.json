@@ -1,0 +1,56 @@
+{
+  "fetched": "2026-11-04",
+  "files": {
+    "home.html": {
+      "url": "https://grenheim.com/",
+      "http": 200
+    },
+    "page-contact.html": {
+      "url": "https://grenheim.com/pages/contact",
+      "http": 200
+    },
+    "page-shipping-policy.html": {
+      "url": "https://grenheim.com/pages/shipping-policy",
+      "http": 200
+    },
+    "page-warranty.html": {
+      "url": "https://grenheim.com/pages/warranty",
+      "http": 200
+    },
+    "policy-contact-information.html": {
+      "url": "https://grenheim.com/policies/contact-information",
+      "http": 200
+    },
+    "policy-legal-notice.html": {
+      "url": "https://grenheim.com/policies/legal-notice",
+      "http": 200
+    },
+    "policy-privacy-policy.html": {
+      "url": "https://grenheim.com/policies/privacy-policy",
+      "http": 200
+    },
+    "policy-terms-of-service.html": {
+      "url": "https://grenheim.com/policies/terms-of-service",
+      "http": 200
+    },
+    "policy-refund-policy.html": {
+      "url": "https://grenheim.com/policies/refund-policy",
+      "http": 200
+    },
+    "policy-shipping-policy.html": {
+      "url": "https://grenheim.com/policies/shipping-policy",
+      "http": 200
+    }
+  },
+  "findings": {
+    "footer_address": "1294 Valdosta Rd, San Jose, CA 95121, United States (footer every page, under 'Grenheim'; not labeled legal/returns/workshop)",
+    "email": "support@grenheim.com (footer, contact page, contact-information, legal-notice)",
+    "facebook": "https://www.facebook.com/grenheim/ (footer)",
+    "phone": "none shown; contact form has an optional Phone field only",
+    "legal_name": "not shown; legal notice lists only 'Brand: Grenheim'",
+    "business_hours": "not shown",
+    "shipping": "Free US shipping, all 50 states and Puerto Rico, duties paid; 24-36 business days (10-15 production + 14-21 transit)",
+    "returns": "Report manufacturing defect within 14 days; replace or refund; no return shipping",
+    "warranty": "1-year warranty against manufacturing defects (joints, structure, finish, hardware)"
+  }
+}

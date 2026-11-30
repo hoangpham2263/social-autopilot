@@ -17,7 +17,7 @@ NO LOGO: no logo of any shop or brand anywhere, and the brand's logo must never 
 
 REAL SIZE AND PROPORTIONS (the wide shot): real size {{SIZE}}; comparison object {{COMPARE}}; limits {{SIZE_LIMITS}}. Do not enlarge the product; when unsure, make it smaller. The detail shot is a close-up by design.
 
-BRAND RULES FOR THIS PRODUCT (from the brand's project.md, section 10):
+BRAND RULES FOR THIS PRODUCT (from the brand's brief.md, section 10):
 {{PRODUCT_RULES}}
 
 PHOTOREALISM (a candid real-life photo, never a staged render):

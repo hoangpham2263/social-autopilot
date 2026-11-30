@@ -10,10 +10,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'social-autopilot-mmcp-'));
 const skills = path.join(tmp, 'skills');
 const ws = path.join(tmp, 'workspace');
-const brandDir = path.join(skills, 'testbrand-skills');
+const brandDir = path.join(skills, 'brands', 'testbrand');
 // The tool's own post register (scripts/posts.mjs); the skill folder is read-only for the tool.
 const postsRoot = path.join(ws, 'posts', 'testbrand');
 const catalogFile = path.join(postsRoot, 'catalog.json');
@@ -42,9 +43,9 @@ function setup({ posts, skillPosts = [], metricool = { brand_name: 'Test Brand',
   fs.rmSync(postsRoot, { recursive: true, force: true });
   // The skill's own catalog (its private posts): never read for posting.
   if (skillPosts.length) write(path.join(brandDir, 'workspace', 'catalog.json'), JSON.stringify({ posts: skillPosts.map((p) => ({ folder: `workspace/posts/${p.id}`, captions: { en: 'content-en.txt' }, status: 'approved', ...p })) }));
-  write(path.join(brandDir, 'SKILL.md'), '# test\n');
-  write(path.join(brandDir, 'project', 'project.md'), '# Test\n\n## 1. Nhận diện\n- Tên thương hiệu (*): TestBrand\n');
-  write(path.join(brandDir, 'project', 'social.json'), JSON.stringify({
+  write(path.join(skills, '_core', 'SKILL.md'), '# test\n');
+  write(path.join(brandDir, 'brief.md'), '# Test\n\n## 1. Nhận diện\n- Tên thương hiệu (*): TestBrand\n');
+  write(path.join(brandDir, 'brand.json'), JSON.stringify({
     version: 1, brand: 'TestBrand', enabled: true, channels,
     language_policy: { mode: 'single', review_langs: ['vn'] },
     cadence: { timezone: 'America/Los_Angeles', posts_per_week: 3, slots: [] },

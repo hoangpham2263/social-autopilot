@@ -1,0 +1,195 @@
+{
+  "_help": "Khai báo social cho tool social-autopilot; giải thích từng trường ở standard/README.md (trong gốc skill) (mục Khai báo social). Không lặp dữ kiện của brief.md, không chứa token/mật khẩu. Trường bắt đầu bằng _ là ghi chú. Kiểm tra đủ cho tool: node scripts/skill/check-skill.mjs --tool-ready.",
+  "_todo": "Chờ người dùng: research.fb_account. cadence.slots trống = tool tự chọn giờ đăng (Facebook: thứ 3/4/5, 09:00-11:00 theo múi giờ Metricool). Cảnh AI bật mặc định, không bao giờ gắn nhãn AI. Cập nhật 2026-11-09.",
+  "version": 1,
+  "brand": "GRENHEIM",
+  "enabled": true,
+  "research": {
+    "fb_account": "",
+    "sources": [],
+    "discovery": {
+      "_help": "Tìm thêm bài tham khảo theo từ khoá/hashtag (EN, thị trường Mỹ), chỉ bài có đồ gỗ tự nhiên đúng loại GRENHEIM bán (brief.md mục 5, 10). Người dùng, 2026-11-10.",
+      "enabled": true,
+      "platforms": [
+        {
+          "id": "google",
+          "enabled": true,
+          "notes": "Google Images keyword search (US): solid wood furniture in real rooms from makers, retailers and interior sites; skip renders, flat-pack and epoxy-dominant tables"
+        },
+        {
+          "id": "instagram",
+          "enabled": true,
+          "notes": "hashtag pages + keyword search; makers and interior designers"
+        },
+        {
+          "id": "pinterest",
+          "enabled": true,
+          "notes": "search pins; real rooms with the piece as the subject"
+        },
+        {
+          "id": "houzz",
+          "enabled": true,
+          "notes": "photos search: real US homes, best room context for furniture"
+        },
+        {
+          "id": "facebook",
+          "enabled": true,
+          "notes": "search posts + public woodworking/interior groups; never join a group"
+        },
+        {
+          "id": "etsy",
+          "enabled": true,
+          "notes": "solid wood / live-edge table listings: product photos of the same product type (scene-swap candidates)"
+        }
+      ],
+      "keywords": [
+        "live edge dining table",
+        "solid wood dining table",
+        "walnut dining table",
+        "live edge coffee table",
+        "solid wood coffee table",
+        "live edge console table",
+        "solid wood console table",
+        "solid wood side table",
+        "solid wood bookshelf",
+        "walnut desk",
+        "solid wood bathroom vanity",
+        "wood wine rack",
+        "solid wood nightstand",
+        "handmade wood furniture",
+        "organic modern dining room"
+      ],
+      "hashtags": [
+        "liveedgetable",
+        "liveedge",
+        "slabtable",
+        "solidwoodfurniture",
+        "walnutfurniture",
+        "woodfurniture",
+        "handmadefurniture",
+        "customfurniture",
+        "diningtable",
+        "coffeetable",
+        "consoletable",
+        "organicmodern"
+      ],
+      "product_fit": {
+        "types": [
+          "dining table",
+          "coffee table",
+          "console table",
+          "side / end table",
+          "bookshelf / shelving",
+          "desk",
+          "bathroom vanity / bathroom wood furniture",
+          "wine rack / bar cabinet",
+          "nightstand",
+          "record / media cabinet",
+          "room divider"
+        ],
+        "must_have": [
+          "solid (natural) wood furniture is in the photo and is clearly the subject, one of the types above",
+          "real wood grain visible (live edge, slab or solid boards); finished piece, not the build",
+          "a home room (dining, living, entryway, bedroom, home office, bathroom) or a clean product shot"
+        ],
+        "must_not": [
+          "metal, glass, plastic or upholstered furniture as the subject (sofas, chairs alone, beds)",
+          "laminate, MDF, veneer flat-pack or painted particleboard furniture",
+          "epoxy river tables where the resin dominates",
+          "raw lumber or slabs for sale, tools, workshop process with no finished piece",
+          "restaurant, office or outdoor/patio furniture; small wood decor only (boards, bowls, signs)"
+        ]
+      }
+    }
+  },
+  "channels": [
+    {
+      "network": "facebook",
+      "account": "grenheim",
+      "url": "https://www.facebook.com/grenheim/",
+      "lang": [
+        "en"
+      ],
+      "enabled": true
+    }
+  ],
+  "language_policy": {
+    "mode": "single",
+    "review_langs": [
+      "vn"
+    ],
+    "note": "Chỉ đăng tiếng Anh. Bản tiếng Việt chỉ để người duyệt đọc, không đăng (người dùng, 2026-11-09)."
+  },
+  "product_images": {
+    "sources": [
+      {
+        "kind": "store",
+        "path": "https://grenheim.com/",
+        "note": "ảnh sản phẩm trên store"
+      },
+      {
+        "kind": "import",
+        "path": "local/import/",
+        "note": "đường dẫn tính từ gốc skill (brand-content-skills); ảnh nhập sản phẩm, chỉ ở máy"
+      },
+      {
+        "kind": "product-review",
+        "path": "C:/hoangpq/tools/product-review",
+        "note": "app Product Review (cổng 8775)"
+      },
+      {
+        "kind": "product-video",
+        "path": "C:/hoangpq/tools/product-video",
+        "note": "app Product Video (ho-so.json, quy trình G)"
+      },
+      {
+        "kind": "real-photos",
+        "path": "assets/photos/",
+        "note": "chưa có ảnh thật"
+      }
+    ],
+    "ai_scenes_allowed": true,
+    "watermark": {
+      "enabled": false,
+      "position": "bottom-right",
+      "opacity": 0.6,
+      "file": ""
+    },
+    "reference_redraw": {
+      "enabled": false,
+      "require_logo_removal": true,
+      "only_if_brand_can_produce": true,
+      "_help": "Opt-in: the social-autopilot tool may take a product photo from a research reference (competitor post) and only change the scene. User accepted the copyright/report risk. Shop logos, watermarks, size labels, phone numbers and text overlays must be removed; only designs the brand can actually produce."
+    },
+    "size_limits": {
+      "object_pct_max": null,
+      "wall_pct_max": null,
+      "frame_pct_min": 25,
+      "frame_pct_max": 60,
+      "margin_top_pct": null,
+      "_help": "Đồ nội thất đặt sàn: không so với đồ bên dưới; chiếm tối đa 60% ngang ảnh. Đồ gắn tường: dùng --frame-max và giới hạn mặc định (brief.md mục 10, Tỉ lệ trong ảnh)."
+    },
+    "custom_text": false,
+    "size_source": "trang sản phẩm trên web (kích thước inch và cm trên từng trang; product_url trong products.csv của grenheim-import; brief.md mục 5 và 10)"
+  },
+  "caption_rules": {
+    "project_md_sections": [
+      "1. Nhận diện",
+      "3. Giọng viết",
+      "7. Liên hệ và kênh",
+      "8. Content Facebook",
+      "10. Quy tắc riêng sản phẩm",
+      "11. Lưu ý riêng"
+    ]
+  },
+  "cadence": {
+    "timezone": "America/New_York",
+    "posts_per_day": 3
+  },
+  "metricool": {
+    "brand_name": "Grenheim",
+    "blog_id": "7972345",
+    "user_id": "5726530",
+    "timezone": "America/New_York"
+  }
+}

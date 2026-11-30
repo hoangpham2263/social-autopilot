@@ -74,8 +74,11 @@ export function currentItem(c, friendly = []) {
   return c.next ? `Bài ${c.next.id} · ảnh ${c.next.n}` : "";
 }
 
+// Where the queue report comes from: the server hands in its short-lived cached copy (a full report costs ~0.5 s and this is polled while a run is open).
+let queueSource = () => queueReport({});
+export const useQueueSource = (fn) => { queueSource = fn; };
 export function publishProgress(brands) {
-  const q = queueReport({});
+  const q = queueSource();
   const rows = arr(q.brands).filter((b) => !brands.length || brands.includes(b.brand));
   const scheduled = rows.reduce((a, b) => a + arr(b.on_metricool).length, 0), waiting = rows.reduce((a, b) => a + arr(b.unsent_approved).length, 0);
   return { scheduled, approved: scheduled + waiting };

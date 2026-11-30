@@ -1,4 +1,4 @@
-// Sign wording + product <-> scene context: the tool's STEP ORDER and its checkpoints. The RULES are the brand skill's: project.md,
+// Sign wording + product <-> scene context: the tool's STEP ORDER and its checkpoints. The RULES are the brand skill's: brief.md,
 // section 10, block "### Sign wording rules" (English, short, with a table). The tool only reads that block, embeds it (ideas todo
 // _context, Flow brief, [image] lines in every image prompt) and validates against it; it carries no brand rule of its own. Every
 // problem string starts with [CAUSE:<code>] so the agent sees which earlier step was skipped.
@@ -8,8 +8,8 @@
 // COLUMN HEADERS (by name, not position) decide how the sign wording is made (signMode):
 //   scene        | scene_type | sign wording that fits | allowed scene words | forbidden scene words |   NEW English wording per idea
 //   placeholder  | product (handle) | design | placeholder on sign | scene |   sign_text = the row's placeholder, exactly
-//   none         no block (or social.json product_images.sign_text_mode "none"): no sign workflow (works as before, a note only)
-// social.json product_images.sign_text_mode ("scene"|"placeholder"|"none") overrides the table; legacy custom_text: true = scene
+//   none         no block (or brand.json product_images.sign_text_mode "none"): no sign workflow (works as before, a note only)
+// brand.json product_images.sign_text_mode ("scene"|"placeholder"|"none") overrides the table; legacy custom_text: true = scene
 // when the skill has no table (the block is then required: [CAUSE:skill-missing-sign-rules]).
 //
 // The workflow (each step has a checkpoint; a later step fails when an earlier one was skipped):
@@ -49,7 +49,7 @@ export function placeholderLines(cell) {
 }
 export const signLines = (t) => String(t || '').split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
 
-// The block of project.md section 10 that starts at "### Sign wording rules" (up to the next heading). mode = what the table header says.
+// The block of brief.md section 10 that starts at "### Sign wording rules" (up to the next heading). mode = what the table header says.
 export function signRules(brand) {
   const sec = projectSection(brand.project || '', 10);
   const m = sec.match(/^###\s+Sign wording rules[^\n]*\n([\s\S]*?)(?=^#{2,3}\s|$(?![\s\S]))/im);
@@ -75,7 +75,7 @@ export function signRules(brand) {
   const clean = text.replace(/^(\d+\.\s*)\[image\]\s*/gm, '$1');
   return { text: clean, mode, header, columns: col, rows, image };
 }
-// The brand's sign mode: social.json sign_text_mode override > the table header > legacy custom_text (true = scene) > none.
+// The brand's sign mode: brand.json sign_text_mode override > the table header > legacy custom_text (true = scene) > none.
 export function signMode(brand, r) {
   const pi = brand?.social?.product_images || {}, set = String(pi.sign_text_mode || '').trim().toLowerCase();
   if (SIGN_MODES.includes(set)) return set;
@@ -91,7 +91,7 @@ export const draftSignMode = (draft = {}) => draft.sign_mode || (draft.custom_te
 export function requireSignRules(brand) {
   const r = signRules(brand), mode = signMode(brand, r);
   if (mode === 'none') return null;
-  if (!r || !r.rows.length) throw new Error(cause('skill-missing-sign-rules', `${brand.id}: project.md section 10 has no "### Sign wording rules" block with a table (sign mode ${mode}). Add it to the brand skill (not to the tool).`));
+  if (!r || !r.rows.length) throw new Error(cause('skill-missing-sign-rules', `${brand.id}: brief.md section 10 has no "### Sign wording rules" block with a table (sign mode ${mode}). Add it to the brand skill (not to the tool).`));
   if (mode === 'placeholder' && r.mode !== 'placeholder') throw new Error(cause('skill-missing-sign-rules', `${brand.id}: sign_text_mode "placeholder" but the "Sign wording rules" table has no "placeholder" column.`));
   return { ...r, mode };
 }
@@ -219,7 +219,7 @@ if (isMain(import.meta.url)) main(() => {
   let r = null, error = null, mode = 'none';
   try { r = signRules(brand); mode = signMode(brand, r); requireSignRules(brand); } catch (e) { error = e.message; }
   const rows = (r?.rows || []).map((x) => mode === 'placeholder' ? { key: x.key, sign_text: x.sign_text, lines: x.lines, allowed: x.allowed, ...(x.any_row ? { any_row: true } : {}) } : x);
-  return out({ brand: brand.id, sign_mode: mode, custom_text: mode === 'scene', found: !!r, ...(r ? { header: r.header, columns: r.columns, table_mode: r.mode, image: r.image, rows, text: r.text } : {}), ...(error ? { error } : {}), ...(mode === 'none' ? { note: r?.rows.length ? 'sign_text_mode none: no sign workflow' : 'no "### Sign wording rules" block in project.md section 10: ideas run without the product <-> scene context' } : {}) });
+  return out({ brand: brand.id, sign_mode: mode, custom_text: mode === 'scene', found: !!r, ...(r ? { header: r.header, columns: r.columns, table_mode: r.mode, image: r.image, rows, text: r.text } : {}), ...(error ? { error } : {}), ...(mode === 'none' ? { note: r?.rows.length ? 'sign_text_mode none: no sign workflow' : 'no "### Sign wording rules" block in brief.md section 10: ideas run without the product <-> scene context' } : {}) });
 });
 
 // Per-image wording (user 2026-11-20): in a custom-text SCENE album every extra image carries its OWN new sign wording that fits its

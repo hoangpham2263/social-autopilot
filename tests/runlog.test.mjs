@@ -10,16 +10,16 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-runlog-test-'));
-const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'rb-skills');
+const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace'), brandDir = path.join(skills, 'brands', 'rb');
 const env = { ...process.env, SA_WORKSPACE: ws, SA_SKILLS_ROOT: skills };
 const write = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x)); };
 const run = (...args) => { const r = spawnSync(process.execPath, [path.join(tool, 'scripts', 'runlog.mjs'), ...args], { env, encoding: 'utf8', windowsHide: true }); try { return JSON.parse(r.stdout); } catch { throw new Error(r.stdout + r.stderr); } };
 
-write(path.join(brandDir, 'SKILL.md'), '# rb');
-write(path.join(brandDir, 'project', 'project.md'), '# rb');
-write(path.join(brandDir, 'project', 'social.json'), { brand: 'RB', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'], url: 'https://www.facebook.com/rb' }], cadence: { timezone: 'America/New_York' }, research: { sources: [{ id: 'a', name: 'A', url: 'https://x.test/a', enabled: true }] } });
-write(path.join(brandDir, 'scripts', 'check-skill.mjs'), "console.log('ok')");
+write(path.join(skills, '_core', 'SKILL.md'), '# rb');
+write(path.join(brandDir, 'brief.md'), '# rb');
+write(path.join(brandDir, 'brand.json'), { brand: 'RB', enabled: true, channels: [{ network: 'facebook', enabled: true, lang: ['en'], url: 'https://www.facebook.com/rb' }], cadence: { timezone: 'America/New_York' }, research: { sources: [{ id: 'a', name: 'A', url: 'https://x.test/a', enabled: true }] } });
 write(path.join(ws, 'posts', 'rb', 'catalog.json'), { posts: [{ id: 'POST-01', source: 'social-autopilot rb-20261109-03', status: 'scheduled', metricool: { facebook: { id: '9', planner_url: 'https://app.metricool.com/planner?x=9', draft: false, publication: '2026-12-01T10:00:00', timezone: 'America/New_York', sent_at: '2099-01-01T00:00:00Z' } } }] });
 const crawl = (date, sources) => write(path.join(ws, 'runs', 'rb', date, 'run.json'), { date, started: new Date().toISOString(), status: 'done', mode: {}, sources });
 

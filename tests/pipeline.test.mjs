@@ -15,6 +15,7 @@ import { decodePng, encodePng } from '../scripts/contact-sheet.mjs';
 const png = (w, h, rgb) => { const b = Buffer.alloc(w * h * 3); for (let i = 0; i < w * h; i++) b.set(rgb, i * 3); return encodePng(w, h, b); };
 
 const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.env.SA_SKILL_SCRIPTS = path.join(tool, 'tests', 'fixtures', 'skill-scripts'); // fake check-skill / clean-image of the tests
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-pipeline-'));
 const skills = path.join(tmp, 'skills'), ws = path.join(tmp, 'workspace');
 const strip = path.join(tool, '..', 'remove-watermark-skill', 'scripts', 'strip-png-metadata.mjs');
@@ -26,14 +27,13 @@ const run = (...args) => {
 const write = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
 
 test.before(() => {
-  const dir = path.join(skills, 'fakebrand-skills');
-  write(path.join(dir, 'SKILL.md'), '# Fake brand skill\n');
-  write(path.join(dir, 'project', 'project.md'), '# Fake\n\n- Tên thương hiệu: Fake Brand\n- Website: https://fake.example\n- Hashtag cố định: #fakebrand\n\n## 10. Sản phẩm\nA wooden sign.\n');
-  write(path.join(dir, 'project', 'social.json'), JSON.stringify({ brand: 'Fake Brand', enabled: true,
+  const dir = path.join(skills, 'brands', 'fakebrand');
+  write(path.join(skills, '_core', 'SKILL.md'), '# Fake brand skill\n');
+  write(path.join(dir, 'brief.md'), '# Fake\n\n- Tên thương hiệu: Fake Brand\n- Website: https://fake.example\n- Hashtag cố định: #fakebrand\n\n## 10. Sản phẩm\nA wooden sign.\n');
+  write(path.join(dir, 'brand.json'), JSON.stringify({ brand: 'Fake Brand', enabled: true,
     channels: [{ network: 'facebook', enabled: true, account: 'Fake Brand', lang: ['en'] }],
     language_policy: { mode: 'single', review_langs: ['vn'] }, cadence: { posts_per_day: 1, timezone: 'America/New_York' },
     product_images: { ai_scenes_allowed: true, size_source: 'project.md 10' }, research: { sources: [{ id: 'shop-a', url: 'https://www.facebook.com/a', enabled: true }] } }));
-  write(path.join(dir, 'scripts', 'check-skill.mjs'), 'process.exit(0);\n');
   fs.writeFileSync(path.join(dir, 'product.png'), png(64, 64, [150, 100, 60]));
   const store = path.join(ws, 'store', 'fakebrand');
   const items = [1, 2, 3].map((n) => ({ id: `S000${n}`, source_id: 'shop-a', post_url: `https://www.facebook.com/a/posts/${n}`, posted_date: `2026-11-0${n}`, caption: `Reference caption number ${n} about a cosy cabin evening`, images: [`images/S000${n}-1.png`], status: 'new' }));
@@ -54,7 +54,7 @@ test('pipeline create: two stops (ideas, captions), images in the background, sa
   const todo = JSON.parse(fs.readFileSync(a.ideas_file, 'utf8'));
   const [first, second] = todo.ideas;
   Object.assign(first, { idea: { product_type: 'wooden sign', scene: 'cabin porch at dusk', angle: 'eye level', props: 'lantern', caption_structure: 'hook, story, CTA', hook: 'Evenings outside', why: 'warm mood' },
-    product: path.join(skills, 'fakebrand-skills', 'product.png'), size: '60 cm (24 in) wide', description: 'A light oak sign with the word "Welcome" carved in serif capitals.' });
+    product: path.join(skills, 'brands', 'fakebrand', 'product.png'), size: '60 cm (24 in) wide', description: 'A light oak sign with the word "Welcome" carved in serif capitals.' });
   second.reject = 'not our product type';
   fs.writeFileSync(a.ideas_file, JSON.stringify(todo));
   const tA = Date.now() - T;

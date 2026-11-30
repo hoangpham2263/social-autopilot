@@ -18,7 +18,7 @@
 //        product_fit, the others move to rejected[] (what ingest needs for a discovery query). A post you did NOT look at gets
 //        NO decision (it stays pending_fit); a fit:false whose reason says it was not looked at ("unreviewed", "not inspected",
 //        "budget"...) or that reuses another brand's / run's decision is REFUSED (the post stays pending, listed in `refused`).
-//        Decisions are per brand: judged against THIS brand's product_fit.types / project.md, never copied from another brand.
+//        Decisions are per brand: judged against THIS brand's product_fit.types / brief.md, never copied from another brand.
 //   node scripts/collect.mjs pending --brand <id> [--per 16]   posts of earlier runs still waiting for fit (store/<brand>/pending.json):
 //        the next batch with ONE contact sheet (numbered tiles) to judge them
 //   node scripts/collect.mjs fit --brand <id> --pending --file decisions.json   applies decisions to those pending posts
@@ -200,7 +200,7 @@ function pending(args) {
   const per = Math.max(1, Number(args.per) || Number(settings().research?.batch_size) || 16);
   const b = pendingBatch(brand.id, per);
   out({ brand: brand.id, file: path.join(storeDir(brand.id), 'pending.json'), ...b, product_fit: brandDiscovery(brand.social).product_fit,
-    next: b.batch_size ? `Read the contact sheet ONCE, judge each tile against ${brand.id}'s OWN product_fit.types / project.md (not another brand's), write [{id, fit:true, type, reason}|{id, fit:false, reason}] for the tiles you looked at, then: node scripts/collect.mjs fit --brand ${brand.id} --pending --file <decisions.json>. ${BATCH_RULE}`
+    next: b.batch_size ? `Read the contact sheet ONCE, judge each tile against ${brand.id}'s OWN product_fit.types / brief.md (not another brand's), write [{id, fit:true, type, reason}|{id, fit:false, reason}] for the tiles you looked at, then: node scripts/collect.mjs fit --brand ${brand.id} --pending --file <decisions.json>. ${BATCH_RULE}`
       : b.total ? `${b.total} pending posts have no image file left: they come back when their query / source is crawled again.` : 'Nothing pending.' });
 }
 function fitPending(args, brand) {

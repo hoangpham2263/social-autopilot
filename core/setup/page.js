@@ -15,14 +15,16 @@
   // Which section each step is in, in this order; anything else the check adds goes under Install.
   const AI = ["login"];
   const BASE = ["node", "codex"];
-  const marks = { ok: ["✔", "ok-text"], fail: ["✖", "bad-text"], warn: ["!", "warn-text"] };
+  const marks = { ok: ["circleCheck", "ok-text", "OK"], fail: ["circleX", "bad-text", "Failed"], warn: ["circleAlert", "warn-text", "Warning"] };
+  // The mark of a row: an icon (checking = circle) with a text alternative.
+  const setMark = (m, name, color, label) => { m.innerHTML = window.icon(name, "ico"); m.className = ("mark " + (color || "")).trim(); m.setAttribute("role", "img"); m.setAttribute("aria-label", label); m.title = label; };
   const items = new Map();
   const item = (id, parent) => {
-    const box = el("div", "item"), mark = el("span", "mark", "○"), body = el("div", "body"), side = el("div", "side");
+    const box = el("div", "item"), mark = el("span", "mark"), body = el("div", "body"), side = el("div", "side");
     const name = el("div", "name"), detail = el("div", "detail", "Checking…"), uses = el("div", "uses"), extra = el("div");
     const fix = el("button", "btn", ""); fix.type = "button"; fix.hidden = true;
     body.append(name, detail, uses, extra); side.append(fix);
-    box.append(mark, body, side);
+    setMark(mark, "circle", "", "Checking"); box.append(mark, body, side);
     parent.append(box);
     const row = { box, mark, name, detail, uses, extra, fix, side };
     items.set(id, row);
@@ -43,19 +45,19 @@
     if (checking) return;
     checking = true;
     $(".again").disabled = true;
-    for (const row of items.values()) { row.mark.textContent = "○"; row.mark.className = "mark"; row.detail.textContent = "Checking…"; row.fix.hidden = true; }
+    for (const row of items.values()) { setMark(row.mark, "circle", "", "Checking"); row.detail.textContent = "Checking…"; row.fix.hidden = true; }
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 60000);
     const report = await fetch("/api/setup", { method: "POST", headers, signal: abort.signal, cache: "no-store" }).then((r) => r.json())
       .catch((e) => ({ error: e.name === "AbortError" ? "The check timed out. Press Re-check." : "Lost connection to the app. Press Re-check." }));
     clearTimeout(timer);
     const steps = [].concat(report.Steps || []);
-    if (!steps.length) for (const row of items.values()) { row.mark.textContent = "!"; row.mark.className = "mark " + marks.warn[1]; row.detail.textContent = report.error || "Could not check yet. Press Re-check."; }
+    if (!steps.length) for (const row of items.values()) { setMark(row.mark, marks.warn[0], marks.warn[1], marks.warn[2]); row.detail.textContent = report.error || "Could not check yet. Press Re-check."; }
     for (const step of steps) {
       const row = items.get(step.Id) || item(step.Id, $("#base"));
       if (!NAMES[step.Id]) row.name.textContent = step.Title;
-      const [mark, color] = marks[step.State] || ["○", ""];
-      row.mark.textContent = mark; row.mark.className = "mark " + color;
+      const [mark, color, label] = marks[step.State] || ["circle", "", "Checking"];
+      setMark(row.mark, mark, color, label);
       row.detail.textContent = step.Detail || "";
       row.uses.textContent = step.Uses ? `Used for: ${step.Uses}` : "";
       if (step.Action) {
