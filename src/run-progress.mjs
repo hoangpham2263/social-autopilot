@@ -88,7 +88,7 @@ export function runProgress(st, allBrands = []) {
   const mode = st?.mode || "", started = st?.started || "", scope = scopeOf(st, allBrands);
   const out = { mode, active: !!st?.active, started };
   if (mode === "research") out.research = researchProgress(scope, started);
-  else if (mode === "create" && st?.redo) out.redo = redoProgress(st.redo, started); // Posts > Tạo lại: only the listed images of existing drafts
+  else if (mode === "create" && st?.redo) out.redo = redoProgress(st.redo, started); // Posts > Tạo lại cả bài: the whole image set of existing drafts
   else if (mode === "create") out.create = createProgress(started, st?.pipe_id || "");
   else if (mode === "publish") out.publish = publishProgress(scope);
   return out;
@@ -108,7 +108,7 @@ export function progressOf(st, allBrands = []) {
       const c = redoProgress(st.redo, started);
       if (!c.imagesTotal) return null;
       const eta = st?.active ? etaMinutes(c, started) : 0, current = st?.active ? currentItem(c, st?.friendly) : "";
-      return { done: c.imagesDone, total: c.imagesTotal, label: `Tạo lại ${c.imagesDone}/${c.imagesTotal} ảnh · ${c.drafts} bài`, eta_min: eta, current, posts: c.posts, images_run: c.imagesRun, redo: true };
+      return { done: c.imagesDone, total: c.imagesTotal, label: `Tạo lại ${c.drafts} bài · ảnh ${c.imagesDone}/${c.imagesTotal}`, eta_min: eta, current, posts: c.posts, images_run: c.imagesRun, redo: true };
     }
     if (mode === "create") {
       const c = createProgress(started, st?.pipe_id || "");

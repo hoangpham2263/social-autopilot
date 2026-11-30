@@ -45,7 +45,7 @@
 //   node scripts/draft.mjs contact-sheet [--ids a,b | --brand <id|all>] [--status needs_caption] [--per-sheet 6] [--out <dir>]
 //        one PNG of several draft images (labelled #n + draft id), so every new image is LOOKED at in one read
 //        (pure Node; JPEG/WebP via ffmpeg when present). Default: drafts with an image waiting for captions/review.
-//   node scripts/draft.mjs redo-done --id <draft>            Tạo lại (app): drop the images of redo-request.json made again since the request
+//   node scripts/draft.mjs redo-done --id <draft>            Tạo lại cả bài (app): drop the images of the set (redo-request.json) made again since the request
 //   node scripts/draft.mjs show  --id <draft>
 //   node scripts/draft.mjs list  [--brand <id>] [--status s]
 import fs from 'node:fs';

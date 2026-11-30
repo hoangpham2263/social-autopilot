@@ -66,7 +66,7 @@ Khoá khi đang chạy: khi một lần Run now của app đang active (GET /api
 - Mode 2: `metricool-mcp.mjs` (sync-brands/payload/record/status), `ideas.mjs`, `draft.mjs` (`image-batch`: ảnh song song, khe Codex chung `workspace/tmp/codex-slots/`), `image-clean.mjs`, `finalize.mjs` (approve/cancel, chỉ người dùng), `writeback.mjs` (ghi vào sổ bài của tool), `posts.mjs` (sổ bài: list/check/mark-published), `host-image.mjs` (publish/remove), `metricool-csv.mjs` (dự phòng), `queue.mjs`.
 - Đường nhanh: `pipeline.mjs` (mcp-plan / create / publish / status; trạng thái `workspace/pipeline/`), `contact-sheet.mjs` (PNG thuần Node, cho `draft.mjs contact-sheet`).
 - Khác: `brands.mjs` (`--run <mode>`: Setup, mở lượt ở Run progress), `progress.mjs` (Run progress của tab Run: `workspace/runs/current-<mode>.json`, cập nhật từ `lib.mjs` out/fail theo một bảng script → bước; `SA_PROGRESS=off` tắt), `sources.mjs`, `skills.mjs`, `social.mjs`, `prompts.mjs` (đọc `docs/scheduled-prompt.md`, điền `{{TOOL}}`, `{{BRAND}}`, `{{OPTIONS}}`), `preview.mjs`.
-- App: `src/server.mjs` (127.0.0.1, `SA_PORT` để đổi cổng) + `ui/index.html`; vỏ `core/`.
+- App: `src/server.mjs` (127.0.0.1, cổng cố định 46283, `SA_PORT` chỉ để đổi khi test; đăng nhập luôn bắt buộc, `src/auth.mjs`, mật khẩu mặc định `admin123` đổi ở Settings; `--lan`/`SA_HOST=0.0.0.0` mở mạng nội bộ, đổi mật khẩu trước) + `ui/index.html`; vỏ `core/`.
 - `workspace/` (git bỏ qua): `settings.json`, `metricool-brands.json`, `store/<brand>/`, `runs/`, `drafts/<brand>/<draft>/`, `brands/<id>.json` (chỉnh riêng trong tool), `posts/<brand>/` (sổ bài của tool: `catalog.json`, `<POST-xx>/`, `archive/`), `image-host/` (repo ảnh công khai, repo git riêng), `logs/`.
 
 <!-- app-lessons:start -->

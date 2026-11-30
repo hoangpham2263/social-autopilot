@@ -1,7 +1,11 @@
-// "Tạo lại" (Posts > Preview): the person marks images of a draft (or the whole post) to be made again, with an optional note.
-// The request lives in the draft folder (redo-request.json: { images: [n..], whole, note, notes: { n: text }, at }), n = 1 cover,
-// 2..4 extras. ONE create-mode agent run makes every pending request (server: POST /api/redo/run, prompt from redoPrompt below).
-// A request image counts as done when its file was written after the request time (register-image writes a new file and keeps the
+// "Tạo lại" (Posts > Preview): the person asks for the WHOLE image set of a draft to be made again (a post's images belong
+// together: cover + extras are one set), with an optional note for the whole set. There is no per-image redo.
+// The request lives in the draft folder (redo-request.json: { set: true, images: [n..], count, whole: true, partial, note, at }),
+// images = the images of the set still to make (n = 1 cover, 2..4 extras): every image when saved; after a run that finished
+// only part of the set, the rest (partial: true), still made as part of the same set. An OLD per-image file (no "set", from
+// before 2026-11-28) is read as a whole-post request; its per-image notes are folded into the note.
+// ONE create-mode agent run makes every pending request (server: POST /api/redo/run, prompt from redoPrompt below).
+// An image counts as done when its file was written after the request time (register-image writes a new file and keeps the
 // old one aside); draft.mjs redo-done --id <draft> and the end of the run drop the done images, the rest stays pending.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,27 +25,34 @@ export function redoBlock(d) {
   return '';
 }
 
-export function readRedo(dir) {
+// The request of one draft folder, always a whole-set request (null = none). images = the images of the set still to make.
+export function readRedo(dir, draft = null) {
   const r = readJson(path.join(dir, REDO_FILE), null);
-  if (!r || !Array.isArray(r.images) || !r.images.length) return null;
-  return { images: r.images.filter((n) => Number.isInteger(n)).sort((a, b) => a - b), whole: !!r.whole, note: String(r.note || ''), notes: r.notes && typeof r.notes === 'object' ? r.notes : {}, at: String(r.at || '') };
+  if (!r || typeof r !== 'object') return null;
+  const count = draftImages(draft || readJson(path.join(dir, 'draft.json'), {})).length;
+  const all = Array.from({ length: count }, (_, i) => i + 1);
+  if (r.set) {
+    const images = (Array.isArray(r.images) ? r.images : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= count).sort((x, y) => x - y);
+    if (!images.length) return null;
+    return { images, whole: true, partial: images.length < count, count, note: clean(r.note), at: String(r.at || '') };
+  }
+  // Old per-image file: the whole set, its per-image notes folded into the one note.
+  if (!Array.isArray(r.images) || !r.images.length) return null;
+  const per = Object.entries(r.notes && typeof r.notes === 'object' ? r.notes : {}).map(([n, t]) => clean(t) && `ảnh ${n}: ${clean(t)}`).filter(Boolean);
+  return { images: all, whole: true, partial: false, count, note: clean([clean(r.note), ...per].filter(Boolean).join('; ')), at: String(r.at || '') };
 }
 
-// Set (or clear, when no image is marked) the request of one draft. images: [n..]; whole: every image of the post.
-export function setRedo(id, { images = [], whole = false, note = '', notes = {} } = {}) {
+// Ask for the whole set of one draft to be made again (every image, one note), or clear the request: { clear: true }, or an
+// empty request (no whole, no images, no note). images[] and notes{} of older clients are ignored (they only mean "set").
+export function setRedo(id, { clear = false, images = [], whole = false, note = '' } = {}) {
   const d = findDraft(String(id || ''));
+  const file = path.join(d.dir, REDO_FILE);
+  const empty = !whole && !(Array.isArray(images) && images.length) && !clean(note);
+  if (clear === true || empty) { fs.rmSync(file, { force: true }); return { id: d.draft.id, cleared: true }; }
   const block = redoBlock(d);
   if (block) throw new Error(block);
   const count = draftImages(d.draft).length;
-  const all = Array.from({ length: count }, (_, i) => i + 1);
-  const picked = whole ? all : [...new Set((Array.isArray(images) ? images : []).map(Number))].sort((a, b) => a - b);
-  const bad = picked.filter((n) => !Number.isInteger(n) || n < 1 || n > count);
-  if (bad.length) throw new Error(`Ảnh ${bad.join(', ')} không có: bài này có ${count} ảnh (1..${count}).`);
-  const file = path.join(d.dir, REDO_FILE);
-  if (!picked.length) { fs.rmSync(file, { force: true }); return { id: d.draft.id, cleared: true }; }
-  const per = {};
-  for (const [k, v] of Object.entries(notes && typeof notes === 'object' ? notes : {})) { const n = Number(k), t = clean(v); if (picked.includes(n) && t) per[n] = t; }
-  const req = { images: picked, whole: !!whole || picked.length === count, note: clean(note), notes: per, at: stamp() };
+  const req = { set: true, images: Array.from({ length: count }, (_, i) => i + 1), count, whole: true, partial: false, note: clean(note), at: stamp() };
   writeJson(file, req);
   return { id: d.draft.id, request: req };
 }
@@ -50,7 +61,7 @@ export function setRedo(id, { images = [], whole = false, note = '', notes = {} 
 export function pendingRedos(brand) {
   const out = [];
   for (const d of listDrafts(brand || undefined)) {
-    const r = readRedo(d.dir);
+    const r = readRedo(d.dir, d.draft);
     if (!r || redoBlock(d)) continue;
     out.push({ id: d.id, brand: d.draft.brand, dir: d.dir, count: draftImages(d.draft).length, ...r });
   }
@@ -63,19 +74,20 @@ export function doneImages(dir, draft, req) {
   return req.images.filter((n) => files[n - 1] && mtime(path.join(dir, files[n - 1])) > t);
 }
 
-// Drop the done images of a draft's request; the file goes when nothing is left.
+// Drop the done images of a draft's request; the file goes when the whole set is made.
 export function redoDone(id) {
   const d = findDraft(String(id || ''));
-  const r = readRedo(d.dir);
+  const r = readRedo(d.dir, d.draft);
   if (!r) return { id: d.draft.id, pending: [], cleared: [] };
   const done = doneImages(d.dir, d.draft, r), left = r.images.filter((n) => !done.includes(n));
   const file = path.join(d.dir, REDO_FILE);
   if (!left.length) fs.rmSync(file, { force: true });
-  else if (done.length) writeJson(file, { ...readJson(file, {}), images: left, whole: false, notes: Object.fromEntries(Object.entries(r.notes).filter(([k]) => left.includes(Number(k)))) });
+  // Part of the set made: the rest stays pending, still as part of the same whole-set redo (same note, same request time).
+  else if (done.length) writeJson(file, { set: true, images: left, count: r.count, whole: true, partial: true, note: r.note, at: r.at });
   return { id: d.draft.id, cleared: done, pending: left };
 }
 
-// End of a redo run: every request whose images were made again is cleared (whatever the run status); the rest stays pending.
+// End of a redo run: every request whose set was made again is cleared (whatever the run status); the rest stays pending.
 export function clearDoneRedos(ids = null) {
   const res = [];
   for (const p of pendingRedos()) if (!ids || ids.includes(p.id)) { try { res.push(redoDone(p.id)); } catch {} }
@@ -108,10 +120,11 @@ export function browserLine(info = {}) {
   return `BROWSER: the tool's OWN already logged-in browser, no Connect step, nothing to wait for: the Playwright MCP of THIS session must be started with --browser chrome --user-data-dir ${info.profile_dir || '<tool>/workspace/browser-profile'}${info.headless === false ? '' : ' --headless'} ${info.flow_account ? ` For Google Flow use ONLY the already logged-in Google account ${info.flow_account} (docs/flow-images.md "Google account"); ` : ''}(a login wall or checkpoint: stop and report, the person re-opens Browser > Open browser to log in)`;
 }
 
-// The prompt of ONE redo run. items = pendingRedos(); engine = flow | antigravity; agent = claude | antigravity; browser = browserInfo() (Flow only).
+// The prompt of ONE redo run: every listed post gets its WHOLE image set made again as one consistent set.
+// items = pendingRedos(); engine = flow | antigravity; agent = claude | antigravity; browser = browserInfo() (Flow only).
 export function redoPrompt({ items, engine, agent = 'claude', browser = {}, brands = discoverBrands().brands }) {
-  if (!['flow', 'antigravity'].includes(engine)) throw new Error('Tạo lại cần Images = Flow hoặc Antigravity (Run tab > Images); Codex không tạo lại từng ảnh.');
-  if (!items.length) throw new Error('Không có ảnh nào chờ tạo lại.');
+  if (!['flow', 'antigravity'].includes(engine)) throw new Error('Tạo lại cần Images = Flow hoặc Antigravity (Run tab > Images); Codex không tạo lại bộ ảnh của bài có sẵn.');
+  if (!items.length) throw new Error('Không có bài nào chờ tạo lại.');
   const ids = [...new Set(items.map((x) => x.brand))].sort();
   const skills = ids.map((id) => brands.find((b) => b.id === id)).filter(Boolean).map(skillLine);
   const nImg = items.reduce((a, x) => a + x.images.length, 0);
@@ -119,17 +132,21 @@ export function redoPrompt({ items, engine, agent = 'claude', browser = {}, bran
   const flag = ENGINE_FLAG[engine];
   const name = (n) => (n === 1 ? '1 (cover)' : String(n));
   const rows = items.map((x) => {
-    const per = Object.entries(x.notes || {}).map(([n, t]) => `image ${n}: "${t}"`);
-    return `- ${x.id} · ${x.whole ? `ALL ${x.count} images (whole post)` : `image ${x.images.map(name).join(', ')}`} of ${x.count}${x.note ? ` · note: "${x.note}"` : ''}${per.length ? ` · ${per.join('; ')}` : ''}`;
+    const made = Array.from({ length: x.count }, (_, i) => i + 1).filter((n) => !x.images.includes(n));
+    const what = x.partial
+      ? `whole set of ${x.count} images, PART of it already remade in this redo (image(s) ${made.map(name).join(', ')}: keep them, they are the new set) · still to make: image(s) ${x.images.map(name).join(', ')}, matched to the remade images`
+      : `whole set: ALL ${x.count} images (cover first, then the extras)`;
+    return `- ${x.id} · ${what}${x.note ? ` · note for the whole set: "${x.note}"` : ''}`;
   });
   let images = imagesText(engine);
   if (engine === 'flow' && agent === 'antigravity') images += '\n  REGISTER: Flow is driven by Antigravity: add --engine antigravity-flow to every register-image command.';
   return [
-    `TASK: Redo ${nImg} image(s) of ${items.length} existing draft(s) — brand: ${ids.join(', ')} — agent: ${who}. NO new posts, no pipeline.mjs create / publish, and NO Metricool at all (no Metricool MCP tools, no publish.json, no createScheduledPost, no Metricool drafts).`,
-    'WHY: the person reviewed these drafts in the app (Posts > Preview > Tạo lại) and asked for exactly these images to be made again. The note (the person\'s words, often Vietnamese) says what was wrong or what to change; follow it within the skill rules.',
-    'REDO (draft · images · note):',
+    `TASK: Redo the WHOLE image set of ${items.length} existing post(s), ${nImg} image(s) in all — brand: ${ids.join(', ')} — agent: ${who}. NO new posts, no pipeline.mjs create / publish, and NO Metricool at all (no Metricool MCP tools, no publish.json, no createScheduledPost, no Metricool drafts).`,
+    "WHY: the person reviewed these drafts in the app (Posts > Preview > Tạo lại cả bài) and asked for the whole image set of each post to be made again. A post's images belong together: cover and extras are ONE set. The note (the person's words, often Vietnamese) says what was wrong or what to change, for the whole set; follow it within the skill rules.",
+    'REDO (post · set · note):',
     ...rows,
-    `DRAFTS: folder ${path.join(workspace, 'drafts', '<brand>', '<draft id>')}. Keep each draft's idea, scene, product, album type and image count.`,
+    `DRAFTS: folder ${path.join(workspace, 'drafts', '<brand>', '<draft id>')}. Keep each draft's idea, product, album type and image count.`,
+    'ONE SET: every image of a post is made again together as one consistent set: the same scene, lighting, colour palette and photo style across the cover and the extras, the same product, and the same sign wording on every image. A post marked PART already remade: the remade images are the new set, match the rest to them (above all to the cover).',
     `TOOL: ${toolRoot}`,
     ...(engine === 'flow' ? [browserLine(browser)] : []),
     ...skills,
@@ -137,11 +154,11 @@ export function redoPrompt({ items, engine, agent = 'claude', browser = {}, bran
     'NOTE ON THE IMAGES LINES: they describe a normal Create run. Here there is no pipeline: ignore every "pipeline.mjs create --resume" and "waiting for ... images" part. flow-queue does NOT list these images (their old files still exist): take them from the REDO list above.',
     'STEPS:',
     `1. cd ${toolRoot}; read AGENTS.md, RUNBOOK.md "Rules for every run" and 2.3a (sign mode checklist)${engine === 'flow' ? ', docs/flow-images.md, docs/flow-ui-notes.md, workspace/flow-ui-lessons.md' : ''}; read what the SKILL line(s) name (only these brands).`,
-    '2. Per draft: read draft.json and brief.md, LOOK at the current images to redo and read the note. Keep the sign wording (draft.json sign_text) unless the note asks for other wording or it breaks the skill\'s sign rules; to change it: node scripts/draft.mjs reprompt --id <draft> --sign-text "<wording>" (a [CAUSE:..] error = fix that step), then node scripts/draft.mjs check-prompt --id <draft>. If the COVER\'s wording changes, the other images of that post must show the same wording: redo them too.',
-    `3. Make ONLY the listed images again, a cover before its extras: node scripts/draft.mjs flow-brief --id <draft> --n <k>${flag} prints the prompt, reference and register command of each one; add the note as a short English change to that prompt (never against the skill rules). The IMAGES rules above apply (pacing, gate, stop rules). register-image keeps the old file aside by itself. LOOK at each picture; run sign-check / size-check when draft.mjs asks; at most one redo for a wrong sign.`,
-    '4. Captions: ONLY when the cover\'s wording changed, rewrite that draft\'s captions (the files named in draft.json captions, per the skill) so they match; otherwise do not touch them. Then node scripts/draft.mjs check --id <draft> until it passes (status ready), then node scripts/draft.mjs redo-done --id <draft>. Never approve.',
-    '5. Report in Vietnamese: per draft the images redone, the sign wording, the check result; anything skipped and why.',
-    'STATUS LINES: one short Vietnamese sentence per step, post and image first (e.g. "Bài signlurex-20261122-01 ảnh 2: ảnh đạt, chữ Lily"). No English, no CLI names.',
-    'NEVER: Metricool tools, approve posts, pipeline.mjs, write into a skill or brand folder, put logos on products, add AI labels, use a placeholder or the reference wording, touch drafts or images that are not in the REDO list (except the cover-wording rule of step 2).',
+    `2. Per post: read draft.json and brief.md, LOOK at the current images (the old set) and read the note. Keep the sign wording (draft.json sign_text) unless the note asks for other wording or it breaks the skill's sign rules; to change it: node scripts/draft.mjs reprompt --id <draft> --sign-text "<wording>" (a [CAUSE:..] error = fix that step), then node scripts/draft.mjs check-prompt --id <draft>. A post marked PART keeps the wording of its remade images.`,
+    `3. Make the set, one post at a time: the COVER first (n 1, unless it is already remade), LOOK at it, then each extra matched to the new cover (same scene, light, palette, style, product, wording). node scripts/draft.mjs flow-brief --id <draft> --n <k>${flag} prints the prompt, reference and register command of each image; add the note as a short English change to the prompt of EVERY image of the set (never against the skill rules). The IMAGES rules above apply (pacing, gate, stop rules). register-image keeps the old file aside by itself. LOOK at each picture; run sign-check / size-check when draft.mjs asks; at most one redo for a wrong sign.`,
+    "4. Captions: ONLY when the wording changed, rewrite that draft's captions (the files named in draft.json captions, per the skill) so they match; otherwise do not touch them. Then node scripts/draft.mjs check --id <draft> until it passes (status ready), then node scripts/draft.mjs redo-done --id <draft>. Never approve.",
+    '5. Report in Vietnamese: per post the set remade (how many images), the sign wording, the check result; anything skipped and why.',
+    'STATUS LINES: one short Vietnamese sentence per step, post and image first (e.g. "Bài signlurex-20261122-01 ảnh 2: ảnh đạt, khớp ảnh bìa mới, chữ Lily"). No English, no CLI names.',
+    'NEVER: Metricool tools, approve posts, pipeline.mjs, write into a skill or brand folder, put logos on products, add AI labels, use a placeholder or the reference wording, touch drafts that are not in the REDO list, remake only part of a set (a partial post: only its images still to make).',
   ].join('\n');
 }

@@ -16,6 +16,12 @@ const base = `http://127.0.0.1:${port}`;
 let server, token;
 // Every non-GET carries this run's session token and a JSON body type, as the page's call() does.
 const hdr = () => ({ 'content-type': 'application/json', 'x-sa-token': token });
+// The login is always required: sign in with the first-run password (a fresh workspace seeds it) and send the cookie on every request.
+let cookie = "";
+const realFetch = globalThis.fetch;
+globalThis.fetch = (u, o = {}) => realFetch(u, cookie ? { ...o, headers: { cookie, ...(o.headers || {}) } } : o);
+const signIn = async (t) => { const r = await realFetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json", "x-sa-token": t }, body: JSON.stringify({ password: "admin123" }) }); cookie = String(r.headers.get("set-cookie") || "").split(";")[0]; };
+
 
 test.before(async () => {
   fs.mkdirSync(path.join(tmp, 'skills'), { recursive: true });
@@ -32,7 +38,7 @@ test.before(async () => {
   for (let i = 0; i < 50; i++) {
     let up = false;
     try { up = (await fetch(`${base}/api/root`)).ok; } catch {}
-    if (up) { token = /name="sa-token" content="([0-9a-f]+)"/.exec(await (await fetch(base + '/')).text())[1]; return; }
+    if (up) { token = /name="sa-token" content="([0-9a-f]+)"/.exec(await (await fetch(base + '/')).text())[1]; await signIn(token); return; }
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error('server did not start');

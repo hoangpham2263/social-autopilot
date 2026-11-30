@@ -573,8 +573,8 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
     const { limitMin, maxTurns } = limitsFor(mode, s, flow);
     const nThreads = usesFlow(mode, s, imageEngine) || (agy && mode === "research") ? 1 : threadsFor(mode, threads); // Create and Research (classification) only; Flow runs, Publish and Sync always 1
     // Caption workers (Create): the Run tab Threads value as chosen, never cut by Flow (they use no browser; Flow stays one sequential agent).
-    // A redo run (Posts > Tạo lại: redo = { items: [{ id, images }], images }) is a Create run on existing drafts only: no caption workers (it rewrites a caption only when the cover wording changed).
-    redo = mode === "create" && redo && Array.isArray(redo.items) && redo.items.length ? { items: redo.items.slice(0, 200).map((x) => ({ id: String(x.id), images: (Array.isArray(x.images) ? x.images : []).map(Number).filter(Number.isInteger) })), images: Number(redo.images) || 0 } : null;
+    // A redo run (Posts > Tạo lại cả bài: redo = { items: [{ id, images }], images, posts }, the whole image set of each post) is a Create run on existing drafts only: no caption workers (it rewrites a caption only when the cover wording changed).
+    redo = mode === "create" && redo && Array.isArray(redo.items) && redo.items.length ? { items: redo.items.slice(0, 200).map((x) => ({ id: String(x.id), images: (Array.isArray(x.images) ? x.images : []).map(Number).filter(Number.isInteger) })), images: Number(redo.images) || 0, posts: Number(redo.posts) || redo.items.length } : null;
     const captionWorkers = mode === "create" && !redo, captionThreads = captionWorkers ? threadsFor(mode, threads) : 0;
     const runId = `${new Date(now()).toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`;
     const pipeId = resumedPipe || runId; // the pipeline folder of this run (a resumed run keeps the one of the run it continues)
@@ -629,7 +629,7 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
       try { writeFileSync(logFile, ""); } catch {}
       run.friendly = [];
       { const ml = agy ? agyModelLine(choice.id, choice.effort, fastDefault) : modelLine(choice.id, choice.effort); addLine(run, ml); say(run, ml); }
-      say(run, `Bắt đầu chạy: ${redo ? `Tạo lại ${redo.images} ảnh` : MODE_VI[mode] || mode}`);
+      say(run, `Bắt đầu chạy: ${redo ? `Tạo lại ${redo.posts} bài (${redo.images} ảnh)` : MODE_VI[mode] || mode}`);
       addLine(run, `start: ${mode} run ${runId}`);
     }
     saveState(run.state);

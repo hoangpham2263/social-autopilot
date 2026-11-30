@@ -5,496 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Social Autopilot</title>
 <link rel="icon" href="/icon.svg">
-<link rel="stylesheet" href="/core/assets/tool.css">
+<meta name="nav-key" content="sa.nav">
+<script src="/js/boot.js"></script>
+<link rel="stylesheet" href="/vendor/basecoat-1.3.0.min.css">
+<link rel="stylesheet" href="/css/hp.css">
+<link rel="stylesheet" href="/css/sa.css">
+<link rel="stylesheet" href="/css/pw-toggle.css">
 <script src="/core/assets/hub.js" defer></script>
-<style>
-/* Thin management layer over scripts/: every value shown or saved goes through the same functions the scheduled agent
-   runs. Text weight 400 everywhere; states by border colour only, no shadows. Controls (inputs, selects, buttons, tabs)
-   all take the one size defined in core/assets/tool.css (--ctl-h, --ctl-pad, --ctl-border, --ctl-font).
-   Layout: the window is one flex column (header, tabs, the page); the page fills the rest of the height and scrolls
-   inside, so there is no dead space below the content. */
-* { font-weight: 400; }
-b, strong, h1, h2, h3, th { font-weight: 400; }
-a { color: #0b57d0; }
-html, body { height: 100%; }
-main { height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; }
-main > header { flex: 0 0 auto; }
-/* The setup banner floats over the page: it appears after a slow check and must never push the tabs or content down. */
-main > .setup-status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; max-width: min(720px, calc(100vw - 32px)); margin: 0; }
-.page { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.page[hidden] { display: none; }
-.page:not([hidden]) { display: flex; flex-direction: column; }
-.page > /* Log: one compact row per run; the detail opens in the overlay. */
-.log-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); margin-bottom: -1px; cursor: pointer; min-width: 0; }
-.log-row:hover { border-color: #0078d7; position: relative; }
-.log-row .when { flex: 0 0 140px; white-space: nowrap; }
-.log-row .what { flex: 0 0 auto; white-space: nowrap; color: var(--muted); }
-.log-row .head { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dry { color: #b06000; }
-.dot-amber { background: #b06000; }
-.lb .log-detail { flex: 1 1 auto; overflow: auto; padding: 16px; background: #fff; display: grid; gap: 12px; align-content: start; }
-.field[hidden] { display: none; }
-.app-foot { margin-top: auto; }
-h3 .dot.after { margin: 0 0 0 8px; }
-/* Log: one compact row per run; the detail opens in the overlay. */
-.log-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); margin-bottom: -1px; cursor: pointer; min-width: 0; }
-.log-row:hover { border-color: #0078d7; position: relative; }
-.log-row .when { flex: 0 0 140px; white-space: nowrap; }
-.log-row .what { flex: 0 0 auto; white-space: nowrap; color: var(--muted); }
-.log-row .head { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dry { color: #b06000; }
-.dot-amber { background: #b06000; }
-.lb .log-detail { flex: 1 1 auto; overflow: auto; padding: 16px; background: #fff; display: grid; gap: 12px; align-content: start; }
-.app-foot { flex: 0 0 auto; padding: 16px 0 4px; text-align: center; font-size: 10px; color: var(--muted); }
-nav.tabs { display: flex; margin: 0 0 12px; }
-nav.tabs button { height: var(--ctl-h); padding: var(--ctl-pad); font: inherit; font-size: var(--ctl-font); background: #e1e1e1; border: var(--ctl-border); margin-right: -1px; cursor: default; }
-nav.tabs button:hover { border-color: #0078d7; position: relative; }
-nav.tabs button[aria-pressed="true"] { background: #fff; border-color: var(--accent); position: relative; }
-.cards { display: grid; gap: 10px; }
-.card { background: #fff; border: 1px solid var(--line); padding: 10px 12px; }
-.card.ok { border-color: var(--accent); }
-.card.todo { border-color: #b06000; }
-.card .card-msg:empty { display: none; }
-.plats { margin: 0 0 24px; }
-.plat-row { display: flex; flex-wrap: wrap; gap: 12px; min-height: 80px; }
-.plat { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 8px; border: 1px solid var(--line); background: #fff; }
-.plat-name { font-size: 11px; color: var(--muted); }
-.plat.blocked .plat-logo { opacity: .35; }
-.unlinked { margin-top: 24px; }
-.unlinked .row { display: flex; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.unlinked .row .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card h3 { margin: 0 0 4px; font-size: 14px; }
-.meta { color: var(--muted); font-size: 11px; }
-.muted { color: var(--muted); }
-.missing { margin: 4px 0 0; padding-left: 18px; color: #b06000; font-size: 11px; }
-.ok-text { color: #006400; } .bad-text { color: rgb(176, 0, 0); } .warn-text { color: #b06000; }
-.status-tag { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); font-size: 11px; }
-.status-tag.c-green { border-color: var(--accent); } .status-tag.c-amber { border-color: #b06000; } .status-tag.c-red { border-color: rgb(176, 0, 0); }
-.card .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.picker { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.picker .found label { display: flex; gap: 6px; align-items: center; margin: 0; padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; flex: 0 0 auto; } .dot-green { background: #006400; } .dot-red { background: rgb(176, 0, 0); } .dot-grey { background: var(--line); }
-.row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-/* Browser card: fields in two equal columns (labels above), one column on narrow windows. */
-.bgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-top: 12px; align-items: end; }
-.bgrid .f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.bgrid select, .bgrid .btn { width: 100%; min-width: 0; box-sizing: border-box; }
-@media (max-width: 700px) { .bgrid { grid-template-columns: 1fr; } }
-.row-actions + :not(.msg):not([hidden]) { margin-top: 16px; }
-/* Page header row (brand edit): back button and title. */
-.page-head { display: flex; gap: 12px; align-items: center; margin: 0 0 24px; }
-.page-head h2 { margin: 0; font-size: 15px; }
-#brandForm .field.wide { max-width: 720px; }
-#brandForm .brand-note { margin-bottom: 12px; }
-.missing.flush { margin: 0; }
-.tiles.spaced { margin-top: 8px; }
-fieldset.spaced { margin-top: 24px; }
-/* Cách chạy + Model: every AI choice in one place; fields fill the row in equal halves and stack under 600px. */
-.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
-.fgrid .full { grid-column: 1 / -1; }
-.fgrid .fld[hidden] { display: none; }
-.fld { min-width: 0; }
-.fld > label { display: block; margin: 0 0 4px; }
-.fld select, .fld input { width: 100%; box-sizing: border-box; min-width: 0; }
-.sub-title { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
-#page-settings legend .meta { margin-left: 8px; }
-#prChrome[data-flow="0"] .flow-only { display: none; }
-@media (max-width: 600px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
-.placeholder-media { aspect-ratio: 1 / 1; background: #e4e6eb; }
-fieldset { border: 1px solid var(--line); background: #fff; padding: 10px 12px; margin: 0 0 12px; min-width: 0; }
-legend { padding: 0 4px; color: var(--ink); }
-table.edit { width: 100%; border-collapse: collapse; }
-table.edit th { text-align: left; color: var(--muted); font-size: 11px; padding: 4px; }
-table.edit td { padding: 3px 4px; vertical-align: middle; }
-.table-wrap { overflow-x: auto; }
-.inline { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.inline label { display: flex; gap: 6px; align-items: center; margin: 0; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
-.msg { white-space: pre-wrap; }
-.msg:empty { display: none; }
-textarea.prompt { min-height: 0; font: 11.5px/1.5 Consolas, ui-monospace, monospace; }
-details > summary { cursor: default; color: var(--muted); font-size: 11px; }
-details[open] > summary { margin-bottom: 6px; }
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
-.kv dt { color: var(--muted); } .kv dd { margin: 0; }
-/* Lists inside a field (posting times, sources): one row per entry, controls at the shared height. */
-.slot { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
-.slot select { width: 120px; } .slot input[type=time], .slot input.time { width: 100px; }
-.slot input[type=text], .src-url { flex: 1 1 auto; min-width: 0; }
-.card .head-row { display: flex; align-items: center; gap: 8px; } .card .head-row h3 { flex: 1 1 auto; margin: 0 0 4px; }
-/* Prompt: one options row, then Copy / Edit / Reset, then the prompt filling the rest of the window. */
-#page-prompt:not([hidden]) { display: flex; flex-direction: column; overflow: auto; }
-#page-prompt > * { flex: 0 0 auto; }
-#page-prompt > #prTextBox, #page-prompt > #prAgentRun { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; }
-#page-prompt > [hidden] { display: none; }
-.pr-text-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
-#page-prompt .field:has(#prStart) { width: 220px; }
-#page-prompt .fields { gap: 16px 8px; }
-#page-prompt .fields > .field:not(.auto):not(:has(#prStart)) { width: 146px; flex: 0 1 146px; }
-/* Images per post: the select keeps a readable width ("Random 1 to 4", "Album 2 to 4", "Custom..."); in Custom mode the cell grows to hold min and max. */
-#page-prompt .fields > #prModelField { width: auto !important; flex: 1 1 160px !important; min-width: 0; }
-#prModelLine { display: block; height: var(--ctl-h); line-height: var(--ctl-h); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#prThreads:focus-visible, #prCount:focus-visible, #prMax:focus-visible { outline: none; border-color: var(--accent); }
-#prMode { flex-wrap: wrap; max-width: 100%; } #prMode .btn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: center; }
-#page-prompt .fields > .field:has(#prThreads) { width: 96px !important; flex: 0 0 96px !important; }
-#page-prompt .fields > .field:has(#prImgMin) { width: auto !important; flex: 0 0 auto !important; min-width: 0; } /* sized by its content, so the row wraps to a new line instead of scrolling sideways */
-#page-prompt { overflow-x: hidden; }
-#page-prompt .imgrow { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
-#page-prompt .pair { display: flex; gap: 6px; align-items: center; } #page-prompt .pair input { width: 4.5rem; flex: 0 0 4.5rem; min-width: 0; text-align: center; }
-#page-prompt .pair .meta { font-size: 11px; }
-/* Research Sources: a select-like dropdown; the panel floats over the page (no layout jump). */
-#prSrcField, #prPlatField, #prAlbField { position: relative; }
-#prSrcBox > summary, #prPlatBox > summary, #prAlbBox > summary { display: flex; align-items: center; height: var(--ctl-h); box-sizing: border-box; padding: var(--ctl-pad); font-size: var(--ctl-font); color: var(--ink); background: #fff; border: var(--ctl-border); border-radius: var(--r); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; list-style: none; }
-#prPlatSum { gap: 8px; }
-#prPlatSum .plat-ico { display: inline-flex; align-items: center; flex: none; }
-#prSrcBox > summary::-webkit-details-marker,#prPlatBox > summary::-webkit-details-marker, #prAlbBox > summary::-webkit-details-marker { display: none; }
-#prSrcBox > summary::after, #prPlatBox > summary::after, #prAlbBox > summary::after { content: ""; margin-left: auto; border: 4px solid transparent; border-top-color: var(--muted); border-bottom-width: 0; }
-#prSrcBox > summary:hover, #prSrcBox[open] > summary, #prPlatBox > summary:hover, #prPlatBox[open] > summary, #prAlbBox > summary:hover, #prAlbBox[open] > summary { border-color: var(--accent); }
-#prSrcBox[open] > summary, #prPlatBox[open] > summary, #prAlbBox[open] > summary { margin: 0; }
-#prSrc, #prPlat, #prAlb { position: absolute; left: 0; top: calc(100% + 2px); z-index: 12; box-sizing: border-box; min-width: 100%; width: max-content; max-width: min(520px, calc(100vw - 32px)); max-height: 320px; overflow: auto; padding: 6px; background: #fff; border: 1px solid var(--accent); border-radius: var(--r); display: grid; gap: 2px; }
-#prSrc .opt-group, #prPlat .opt-group, #prAlb .opt-group { padding: 6px 6px 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
-#prSrc label, #prPlat label, #prAlb label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
-#prSrc label:hover, #prPlat label:hover, #prAlb label:hover { background: var(--soft-hover); }
-#prSrc .meta, #prPlat .meta, #prAlb .meta { font-size: 11px; }
-/* Brand picker (tick one or more brands; none ticked = All) */
-#prBrandField { position: relative; }
-#prBrandField { min-width: 210px; }
-#prBrandSum .bs-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#prBrandSum::after { flex: none; margin-left: 8px; }
-#prBrandBox > summary { display: flex; align-items: center; height: var(--ctl-h); box-sizing: border-box; padding: var(--ctl-pad); font-size: var(--ctl-font); color: var(--ink); background: #fff; border: var(--ctl-border); border-radius: var(--r); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; list-style: none; }
-#prBrandBox > summary::-webkit-details-marker { display: none; }
-#prBrandBox > summary::after { content: ""; margin-left: auto; border: 4px solid transparent; border-top-color: var(--muted); border-bottom-width: 0; }
-#prBrandBox > summary:hover, #prBrandBox[open] > summary { border-color: var(--accent); }
-#prBrandBox[open] > summary { margin: 0; }
-#prBrandList { position: absolute; left: 0; top: calc(100% + 2px); z-index: 12; box-sizing: border-box; min-width: 100%; width: max-content; max-width: min(520px, calc(100vw - 32px)); max-height: 320px; overflow: auto; padding: 6px; background: #fff; border: 1px solid var(--accent); border-radius: var(--r); display: grid; gap: 2px; }
-#prBrandList .opt-group { padding: 6px 6px 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
-#prBrandList label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
-#prBrandList label:hover { background: var(--soft-hover); }
-#prBrandList .meta { font-size: 11px; }
-#prBrandField { position: relative; }
-.sug-tag { font-size: 10px; line-height: 16px; padding: 0 5px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; }
-#prText { display: block; flex: 1 1 auto; height: 100%; min-height: 0; width: 100%; box-sizing: border-box; resize: none; overflow: auto; }
-#prMsg.copied { color: var(--ink); }
-#prExtHint[data-fold="1"] { display: none; }
-#prText[readonly] { background: #fafafa; }
-/* Prompt, Run progress: the fixed steps of the mode (numbered like the prompt), one dot each; the current step framed. */
-#page-prompt .run-panel { flex: 0 0 auto; margin: 0 0 12px; display: grid; gap: 8px; }
-#page-prompt .run-panel[hidden] { display: none; }
-.run-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.run-steps li { display: flex; align-items: center; padding: 2px 8px; border: 1px solid transparent; font-size: 11.5px; white-space: nowrap; }
-.run-steps li .dot { margin-right: 6px; width: 8px; height: 8px; }
-.run-steps li.now { border-color: var(--accent); }
-.run-steps li.skipped, .run-steps li.pending { color: var(--muted); }
-#page-prompt .ar-panel { gap: 8px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); background: #fff; box-sizing: border-box; }
-#page-prompt > #prAgentRun { flex: 0 0 auto; min-height: 0; max-height: none; margin-bottom: 12px; overflow: visible; }
-#page-prompt > #prAgentRun.has-log { min-height: 0; }
-#prAgentRun > * { min-width: 0; }
-.ar-resline { margin: 0 0 6px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; } .ar-resline.ok { color: #2e8b57; } .ar-resline.warn { color: #b06000; } .ar-resline.bad { color: rgb(176, 0, 0); } /* same colours as the bar and the chip */
-.ar-result { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; line-height: 1.45; }
-.ar-result:empty { display: none; }
-.ar-result .md-h { font-weight: 600; margin: 8px 0 2px; } .ar-result .md-h:first-child { margin-top: 0; }
-.ar-result .md-p { margin: 0 0 6px; } .ar-result .md-gap { height: 6px; }
-.ar-result ul { margin: 0 0 6px; padding-left: 20px; } .ar-result li { margin: 1px 0; }
-.ar-result b { font-weight: 600; }
-.ar-result code { background: #eef2f7; border-radius: 4px; padding: 0 4px; font-size: 11px; }
-.ar-resbar { display: flex; justify-content: flex-end; }
-.ar-resbar[hidden] { display: none; }
-.ar-resbar .btn { padding: 1px 10px; font-size: 11px; }
-.ar-logbox > .label { font-size: 11px; color: var(--muted); }
-.ar-logbox[hidden] { display: none; }
-.ar-logbox { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; } .ar-line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; } .ar-last { overflow-wrap: anywhere; }
-.ar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 22px; }
-.ar-count { flex: 1 1 100%; font-size: 11px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ar-count[hidden] { display: none; }
-.ar-bar[hidden] { display: none; }
-.ar-track { position: relative; flex: 1 1 auto; height: 10px; border-radius: 999px; background: #e4e6eb; overflow: hidden; }
-.ar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: var(--accent); transition: width .4s ease; }
-.ar-seg { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.65) 50%, rgba(255,255,255,0) 100%); background-size: 200% 100%; animation: arShimmer 1.4s linear infinite; }
-.ar-seg[hidden] { display: none; }
-.ar-track.indet .ar-fill { width: 100%; background: linear-gradient(90deg, #cfe2fd 0%, var(--accent) 50%, #cfe2fd 100%); background-size: 200% 100%; animation: arShimmer 1.4s linear infinite; }
-.ar-track.ok .ar-fill { background: #2e8b57; } .ar-track.bad .ar-fill { background: rgb(176, 0, 0); } .ar-track.warn .ar-fill { background: #b06000; }
-.ar-barmeta { flex: 0 1 auto; min-width: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-/* Current item + one row per post of the run (from facts on disk): icon, post id, images done/total, caption. States by border colour only. */
-.ar-cur { font-size: 12px; overflow-wrap: anywhere; }
-.ar-cur[hidden], .ar-postsbox[hidden] { display: none; }
-.ar-postsbox { display: flex; flex-direction: column; gap: 4px; }
-.ar-postsbox > .label { font-size: 11px; color: var(--muted); }
-.ar-posts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 4px; }
-.ar-posts li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 8px; border: 1px solid var(--line); background: #fff; font-size: 12px; }
-.ar-posts li.done { border-color: #2e8b57; } .ar-posts li.partial { border-color: var(--accent); } .ar-posts li.failed { border-color: rgb(176, 0, 0); }
-.ar-posts .ic { flex: 0 0 auto; width: 1em; text-align: center; } .ar-posts li.done .ic { color: #2e8b57; } .ar-posts li.failed .ic { color: rgb(176, 0, 0); } .ar-posts li.todo .ic { color: var(--muted); }
-.ar-posts .id { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ar-posts .nm { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-@keyframes arShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-/* While a run is active the bar visibly MOVES: diagonal stripes run along the filled part and the next segment, so it never looks frozen. */
-.ar-track.run:not(.indet) .ar-fill { background-color: var(--accent); background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.30) 0 10px, rgba(255,255,255,0) 10px 20px); background-size: 28px 28px; animation: arStripe .7s linear infinite; }
-.ar-track.run .ar-seg { background-color: rgba(24,119,242,.35); background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 10px, rgba(255,255,255,0) 10px 20px); background-size: 28px 28px; animation: arStripe .7s linear infinite; }
-@keyframes arStripe { from { background-position: 0 0; } to { background-position: 28px 0; } }
-@media (prefers-reduced-motion: reduce) { .ar-track.run:not(.indet) .ar-fill, .ar-track.run .ar-seg { animation-duration: 2.4s; } .ar-seg { animation: none; background: rgba(255,255,255,.35); } .ar-track.indet .ar-fill { animation: none; background: var(--accent); opacity: .45; } .ar-fill { transition: none; } }
-.ar-feed { margin: 0; padding: 8px; min-height: 4.5em; max-height: 40vh; border: 1px solid var(--line); background: #fafafa; overflow: auto; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
-.ar-feed .ar-fl { overflow-wrap: anywhere; } .ar-feed .ar-ft { color: var(--muted); font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums; } .ar-feed .ar-fn { color: var(--muted); }
-.ar-tech { font-size: 11px; } .ar-tech > summary { color: var(--muted); cursor: default; width: max-content; } .ar-tech > .ar-log { margin-top: 4px; }
-.ar-log { margin: 0; flex: 0 1 auto; min-height: 4.5em; max-height: 40vh; padding: 8px; border: 1px solid var(--line); background: #fafafa; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
-.dot-run { background: var(--accent); }
-.run-sum { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.run-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run-detail:empty { display: none; }
-pre { white-space: pre-wrap; word-break: break-word; font: 11.5px/1.45 var(--font); margin: 4px 0 0; max-height: 220px; overflow: auto; }
-/* Library */
-/* One card template (tile()) for every card grid: square image; title row (1 line) with an optional status at its
-   end; bottom row pinned to the card's bottom with the brand/page name (left) and small action buttons (right). */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.tile { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid var(--line); padding: 8px; min-width: 0; cursor: pointer; }
-.tile:hover { border-color: #0078d7; } .tile:focus { outline: 1px solid #0078d7; outline-offset: -1px; }
-.tile .tile-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: var(--control); border: 1px solid var(--line); box-sizing: border-box; }
-.tile .tile-img.none { display: grid; place-items: center; color: var(--muted); font-size: 11px; border-style: dashed; }
-.tile .tile-title { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.tile .tile-title .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tile .tile-title .status-tag { flex: 0 0 auto; }
-.tile .tile-sub { color: var(--muted); font-size: 11px; display: flex; justify-content: space-between; gap: 8px; }
-.tile .tile-sub .ts-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .tile .tile-sub .ts-r { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
-.tile .tile-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; }
-.tile .tile-foot .who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
-.tile .tile-foot .btn { height: 24px; padding: 0 8px 2px; font-size: 11px; flex: 0 0 auto; }
-.tile .msg:empty { display: none; }
-.av-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: #fff; }
-.brand-av { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 8px; border: 1px solid var(--line); background: #fff; }
-.pv .globe { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-left: 2px; }
-/* A click on a card (not on its buttons, links or Caption) opens it in the overlay; Enter too. */
-.card.open-card { cursor: pointer; }
-.card.open-card:hover { border-color: #0078d7; }
-.card.open-card:focus { outline: 1px solid #0078d7; outline-offset: -1px; }
-.host { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 11.5px; }
-.reject-box { display: flex; gap: 6px; align-items: center; } .reject-box input { flex: 1 1 auto; min-width: 0; width: auto; }
-/* Post id / image tag ("<draft>#<n>") with a small copy button; Tạo lại (redo request) controls. Border-only states, no shadows. */
-.idrow { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--muted); }
-.idrow code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1.4 Consolas, ui-monospace, monospace; color: var(--ink); }
-.idrow .btn, .redo-img .btn, .redo-post .btn { height: 22px; padding: 0 8px 2px; font-size: 11px; }
-.redo .btn[aria-pressed="true"] { background: #fff; border-color: #b06000; color: #b06000; }
-.redo { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.redo > .label { font-size: 11px; color: var(--muted); }
-.redo-img { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 6px; border: 1px solid var(--line); background: #fff; }
-.redo-img.on { border-color: #b06000; }
-.redo-img img { width: 56px; height: 56px; object-fit: cover; border: 1px solid var(--line); grid-row: span 2; }
-.redo-img .f, .redo-post .f { display: grid; gap: 4px; min-width: 0; }
-.redo-img .f > label, .redo-post .f > label { font-size: 11px; color: var(--muted); margin: 0; }
-.redo-img .f[hidden], .redo-post .f[hidden] { display: none; }
-.redo-post { display: grid; gap: 6px; }
-.redo .row-actions { margin-top: 0; }
-.redo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin: 0 0 12px; border: 1px solid #b06000; background: #fff; font-size: 12px; }
-.redo-bar[hidden] { display: none; }
-.redo-bar .grow { flex: 1 1 auto; min-width: 0; }
-.ar-posts .btn { height: 20px; padding: 0 6px 2px; font-size: 11px; }
-/* Preview: static mocks of a Facebook feed post and an Instagram post (no external calls). */
-.pv { width: 360px; max-width: 100%; background: #fff; border: 1px solid #dadde1; border-radius: 8px; font: 14px/1.34 "Segoe UI", Helvetica, Arial, sans-serif; color: #050505; overflow: hidden; }
-.pv .pv-tag { font-size: 10px; color: #65676b; padding: 6px 12px 0; }
-.pv .pv-head { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
-.pv .av { width: 36px; height: 36px; border-radius: 50%; background: #1b74e4; color: #fff; display: grid; place-items: center; font-size: 14px; flex: 0 0 auto; }
-.pv .who { display: grid; } .pv .who b { font-size: 14px; } .pv .who span { font-size: 11px; color: #65676b; }
-.pv .txt { padding: 0 12px 10px; white-space: pre-wrap; word-break: break-word; }
-.pv .more { display: inline; padding: 0; color: #65676b; background: none; border: 0; font: inherit; cursor: pointer; }
-.pv .more:hover { text-decoration: underline; }
-.pv .pv-ro { color: #b06000; }
-.pv.review { border-color: #b06000; }
-.pv .media { display: grid; gap: 2px; background: #fff; }
-.pv .media.n2 { grid-template-columns: 1fr 1fr; } .pv .media.n3, .pv .media.n4 { grid-template-columns: 1fr 1fr; }
-.pv .media img { width: 100%; display: block; object-fit: cover; }
-.pv .media.n1 img { aspect-ratio: auto; max-height: 420px; } .pv .media:not(.n1) img { aspect-ratio: 1 / 1; }
-.pv .video { aspect-ratio: 16 / 9; background: #18191a; display: grid; place-items: center; }
-.pv .video::after { content: ""; border-left: 22px solid #fff; border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
-.pv .bar { display: flex; justify-content: space-around; border-top: 1px solid #ced0d4; margin: 0 12px; padding: 6px 0; color: #65676b; font-size: 12px; }
-.pv.ig { border-radius: 0; border-color: #dbdbdb; }
-.pv.ig .av { background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); width: 32px; height: 32px; font-size: 12px; }
-.pv.ig .media img { aspect-ratio: 1 / 1; max-height: none; }
-.pv.ig .txt { padding: 8px 12px 10px; }
-/* Thumbnails open the card's preview (never a new window). */
-.thumb { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; }
-/* Overlay: a near-fullscreen window (95vw x 92vh) holding the lightbox (image/video, prev/next) or the Preview panel.
-   Its header carries the title, channel tabs and ✕ Close; Esc or a click on the backdrop also closes. */
-.lb { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .75); display: grid; place-items: center; }
-.lb[hidden] { display: none; }
-.lb .lb-win { width: 95vw; height: 92vh; background: var(--control); border: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.lb .lb-head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #fff; }
-.lb .lb-title { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lb .lb-extra:empty { display: none; }
-.lb .lb-extra { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.lb .lb-extra .item-nav { flex: 0 0 auto; white-space: nowrap; }
-.lb .lb-head nav.tabs { margin: 0; flex-wrap: wrap; }
-.lb .lb-close { margin-left: auto; }
-.lb .lb-body { flex: 1 1 auto; min-height: 0; display: flex; }
-.lb .lb-stage { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 0; padding: 12px; background: #111; }
-.lb .lb-stage img, .lb .lb-stage video { max-width: calc(95vw - 140px); max-height: calc(92vh - 90px); object-fit: contain; min-width: 0; }
-.lb .lb-nav { font-size: 18px; }
-/* Preview: the post at Facebook's feed width on the left, the post's facts on the right (below when narrow). */
-.lb .pv-layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
-.lb .pv-stage { overflow: auto; background: #f0f2f5; padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
-.lb .pv-col { width: 540px; max-width: 100%; flex: 0 0 auto; display: grid; gap: 10px; align-content: start; }
-.lb .pv-langs { margin: 0; }
-.lb .pv-langs .meta { margin-left: 4px; }
-.lb .pv-stage .pv { width: 100%; font-size: 14px; }
-.lb .pv-stage .pv .media.n1 img { max-height: none; height: auto; object-fit: contain; background: #f0f2f5; }
-.pv .txt a { color: #385898; text-decoration: none; } .pv .txt a:hover { text-decoration: underline; }
-.pv .txt .tag { color: #385898; }
-/* Several images of a library post: one at a time at full width, ‹ › and n/m over it (like a carousel). */
-.pv .car { position: relative; background: #f0f2f5; }
-.pv .car img { width: 100%; height: auto; display: block; cursor: zoom-in; }
-.pv .car .car-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ced0d4; background: #fff; font-size: 18px; line-height: 1; cursor: pointer; color: #050505; }
-.pv .car .car-nav.prev { left: 8px; } .pv .car .car-nav.next { right: 8px; }
-.pv .car .car-count { position: absolute; right: 8px; top: 8px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
-.lb .pv-side { overflow: auto; padding: 12px; border-left: 1px solid var(--line); background: #fff; display: grid; gap: 10px; align-content: start; }
-.lb .pv-side .kv dd { overflow-wrap: anywhere; }
-.lb .pv-side pre { max-height: none; }
-.lb .pv-side .row-actions { margin-top: 0; }
-.lb .item-nav { display: flex; align-items: center; gap: 6px; }
-.lb .sp-layout { grid-template-columns: minmax(0, 1fr) 380px; }
-.lb .sp-dups { margin: 0; padding-left: 18px; font-size: 11px; }
-.lb .sp-dups a { overflow-wrap: anywhere; }
-@media (max-width: 900px) {
-  .lb .pv-layout { grid-template-columns: 1fr; overflow: auto; }
-  .lb .pv-stage { overflow: visible; }
-  .lb .pv-side { border-left: 0; border-top: 1px solid var(--line); }
-}
-.pv [data-pv] { cursor: zoom-in; }
-/* Settings: short labels in a fixed column, compact rows, a 2-column form. */
-#page-settings .kv { grid-template-columns: 160px minmax(0, 1fr); align-items: center; }
-#page-settings .kv dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#page-settings .kv dd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: var(--ctl-h); }
-#page-settings details > summary { margin: 0 0 16px; }
-#page-settings legend .btn { margin-left: 8px; height: 24px; }
-/* Collapsible section (Prompt: Chrome connection, Settings: Advanced): one bordered box, summary line = title + one status. */
-details.sec { border: 1px solid var(--line); background: #fff; padding: 8px 12px; margin: 0 0 12px; min-width: 0; }
-details.sec > summary { color: var(--ink); font-size: inherit; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
-details.sec[open] > summary { margin-bottom: 12px; }
-#page-settings details.sec > summary { margin: 0; } #page-settings details.sec[open] > summary { margin-bottom: 12px; }
-#page-prompt details.sec { flex: 0 0 auto; }
-#page-prompt #prChrome { margin: 0 0 12px; box-sizing: border-box; width: 100%; }
-#prBrowser { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
-#prBrowser .row-actions, #prBrowser .meta { margin: 0; }
-#prBrowser .row-actions { align-items: flex-start; }
-#prBrowser .row-actions + :not(.msg):not([hidden]) { margin-top: 0; }
-#prBrowserStatus { color: var(--muted); }
-#prLogins { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; box-sizing: border-box; min-height: 150px; display: flex; flex-direction: column; gap: 8px; }
-#prLogins[hidden] { display: none; }
-#prLogins > .meta { margin: 0; }
-#prLogins .bl-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 28px; }
-#prLogins .bl-head b { font-weight: 600; margin-right: auto; }
-#prLogins .bl-head .btn { padding: 2px 10px; }
-#prLogins .bl-list { min-height: 72px; flex: 1 1 auto; }
-#prLogins .bl-row { display: flex; align-items: center; gap: 8px 12px; min-height: 34px; flex-wrap: nowrap; }
-#prLogins .bl-name { flex: 0 0 8rem; width: 8rem; display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#prLogins .bl-row > .meta { flex: 0 1 auto; white-space: nowrap; }
-#prLogins .bl-req { font-size: 10px; letter-spacing: .04em; color: #0b4fb3; background: #e7f0fe; border: 1px solid #8ab4f8; border-radius: 10px; padding: 0 7px; }
-#prLogins .btn { background: #e7f0fe; border-color: #8ab4f8; color: #0b4fb3; border-radius: 8px; }
-#prLogins .btn:hover:not(:disabled) { background: #d2e3fc; border-color: var(--accent); }
-#prLogins .btn:disabled { background: var(--line); border-color: var(--line); color: #6b7280; cursor: not-allowed; }
-#prLogins .bl-row .btn { margin-left: auto; padding: 2px 10px; }
-.bl-lk { display: inline-flex; vertical-align: middle; margin-left: 4px; color: #b45309; cursor: help; }
-.bl-lk:empty { display: none; }
-#prLoginHint { min-height: 0; margin: 8px 0; color: #b45309; }
-/* Flow profile/account check: one line by the pickers (#prFlowCheck) and the same line above Run now (#prFlowRunHint). Warn = amber, block = red. */
-#prFlowRunHint { margin: 8px 0; }
-.flow-check { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.flow-check.is-warn { color: #b45309; } .flow-check.is-block { color: rgb(176, 0, 0); }
-.flow-check .status-tag { flex: 0 0 auto; color: inherit; }
-/* Playwright token: label above, input + Save + Clear in one row, status below; always usable (also when a token is saved). */
-#prTokenRow:not([hidden]) { display: flex; flex-direction: column; gap: 4px; }
-.flow-check[hidden] { display: none; }
-#prTokenRow .tok-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-#prTokenRow .tok-row input { flex: 1 1 260px; min-width: 0; }
-.sec .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; } .sec .chips:empty { display: none; }
-/* Quiet action: text link in a row of secondary actions. */
-.row-actions .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: 11px; color: var(--accent); text-decoration: underline; cursor: default; }
-.row-actions .linkbtn:hover { color: var(--accent-dark); }
-.row-actions.quiet { margin-top: 12px; gap: 16px; }
-@media (max-width: 600px) {
-  #page-settings .kv { grid-template-columns: 1fr; }
-}
-/* Soft corners: a small, uniform radius on controls and boxes. */
-:root { --r: 6px; }
-/* Everything clickable shows the pointer. */
-button:not(:disabled), .btn:not(:disabled), a[href], select:not(:disabled), summary, label[for], input[type=checkbox]:not(:disabled), input[type=radio]:not(:disabled), [data-act], [data-card], [data-page], .open-card, .linkbtn, [role=button] { cursor: pointer; }
-button:disabled, .btn:disabled { cursor: default; }
-/* Run lock: while a run started from the app is active, controls that could disturb it are disabled (setRunLock in the script). */
-.run-locked, .run-locked * { cursor: not-allowed !important; }
-button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textarea.run-locked, details.run-locked { opacity: .55; }
-.run-lock-bar { margin: 0 0 10px; padding: 6px 10px; border: 1px solid #b06000; background: #fff4e0; color: #7a4b00; font-size: 12px; border-radius: var(--r); }
-#runLockPill { margin-left: 10px; align-self: center; }
-.home { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-.home h1 { margin: 0; }
-/* Library, Posts and Log: the filter bar stays at the top while the list scrolls. */
-#page-store > .fields, #page-posts > .fields, #page-log > .fields { position: sticky; top: 0; z-index: 5; background: var(--control); padding: 0 0 12px; margin-bottom: 0; }
-#page-store > .fields + *, #page-posts > .fields + *, #page-log > .fields + * { margin-top: 2px; }
-.seg { gap: 6px; } .seg .btn { margin-right: 0; }
-/* hoanhoi.com palette: blue #1877f2 on cool grey #f0f2f5, white cards, 10px controls / 14px cards, states shown by border colour. */
-:root { --control: #f0f2f5; --line: #dadde1; --ctl-border: 1px solid #ccd0d5; --accent: #1877f2; --accent-dark: #1565c0; --r: 10px; --soft: #fff; --soft-hover: #f5f8ff; --soft-on: #e7f0fe; }
-.btn, nav.tabs button, select { background-color: var(--soft); border-color: #ccd0d5; color: #1c1e21; }
-.btn:hover, nav.tabs button:hover, select:hover { background-color: var(--soft-hover); border-color: var(--accent); }
-.btn:active { background: var(--soft-on); border-color: var(--accent-dark); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-.btn[aria-pressed="true"], nav.tabs button[aria-pressed="true"] { background: var(--soft-on); border-color: var(--accent); color: #0b4fb3; }
-input:not([type=checkbox]):not([type=radio]), textarea { border-color: #ccd0d5; }
-input:hover, textarea:hover { border-color: #8a8d91; } input:focus, textarea:focus, select:focus { border-color: var(--accent); outline: 0; }
-.card, fieldset, .plat, .log-row, .setup-status { border-color: var(--line); }
-.card, fieldset { border-radius: 14px; }
-.btn:disabled { background: #e4e6eb; border-color: #dadde1; color: #bcc0c4; }
-a, .linkbtn { color: var(--accent); }
-/* Buttons coloured by what they do: green = confirm/save, red = remove/stop, amber = undo, blue = run/copy, plain = the rest. */
-.btn[data-act=approve], .btn[data-restore], .btn[data-install], .btn[data-link], .btn[data-make], #settingsSave, #brandSave, #addSrc { background: #e6f4ea; border-color: #34a853; color: #14532d; }
-.btn[data-act=approve]:hover, .btn[data-restore]:hover, .btn[data-install]:hover, .btn[data-link]:hover, .btn[data-make]:hover, #settingsSave:hover, #brandSave:hover, #addSrc:hover { background: #d3ecdb; border-color: #1e7e34; }
-.btn[data-reject], .btn[data-act=drop], .btn[data-act=cancel], .btn[data-act=cancel-go], .btn[data-confirm], .btn[data-rmsrc], .btn[data-unlink], #prStop { background: #fdecea; border-color: #e5857c; color: #8a1c13; }
-.btn[data-reject]:hover, .btn[data-act=drop]:hover, .btn[data-act=cancel]:hover, .btn[data-act=cancel-go]:hover, .btn[data-confirm]:hover, .btn[data-rmsrc]:hover, .btn[data-unlink]:hover, #prStop:hover { background: #fadad6; border-color: #d93025; }
-.btn[data-act=unreview], #prItemClear { background: #fff4e0; border-color: #e0a63a; color: #7a4b00; }
-.btn[data-act=unreview]:hover, #prItemClear:hover { background: #ffe9c2; border-color: #c98a0a; }
-.btn.primary, #prRunNow, #prCopy { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.primary:hover, #prRunNow:hover, #prCopy:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-#prCopy:disabled, #prRunNow:disabled { background: var(--line); border-color: var(--line); color: #6b7280; cursor: not-allowed; }
-.btn[data-edit], .btn[data-pick], #settingsEdit, .btn[data-find], .btn[data-copy], header .reload, header .config { background: #e7f0fe; border-color: #8ab4f8; color: #0b4fb3; }
-.btn[data-edit]:hover, .btn[data-pick]:hover, #settingsEdit:hover, .btn[data-find]:hover, .btn[data-copy]:hover, header .reload:hover, header .config:hover { background: #d2e3fc; border-color: var(--accent); }
-/* green wins over the generic blue primary */
-main .btn[data-act=approve], main .btn[data-link], main .btn[data-install], main .btn[data-make], main #settingsSave, main #brandSave { background: #e6f4ea; border-color: #34a853; color: #14532d; }
-main .btn[data-act=approve]:hover, main .btn[data-link]:hover, main .btn[data-install]:hover, main .btn[data-make]:hover, main #settingsSave:hover, main #brandSave:hover { background: #d3ecdb; border-color: #1e7e34; }
-/* Toast: action errors appear here, the click itself never waits. */
-#toasts { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
-.toast { padding: 10px 14px; border-radius: 10px; border: 1px solid #e5857c; background: #fdecea; color: #8a1c13; font-size: 12px; line-height: 1.35; cursor: pointer; }
-.toast.ok { border-color: #34a853; background: #e6f4ea; color: #14532d; }
-nav.tabs button { margin-right: 0; }
-.log-row { margin-bottom: 6px; }
-nav.tabs { gap: 6px; margin: 0 0 0 20px; }
-main > header { border-bottom: 1px solid var(--line); margin-bottom: 14px; height: 60px; }
-header + * { margin-top: 0; }
-@media (max-width: 800px) { main > header { height: auto; min-height: 60px; flex-wrap: wrap; padding: 6px 0; gap: 6px 0; } nav.tabs { margin-left: 8px; flex-wrap: wrap; } }
-#page-prompt:not([hidden]) { padding-right: 8px; box-sizing: border-box; }
-.fields { margin-bottom: 14px; }
-.btn, a.btn, button.btn, nav.tabs button, input:not([type=checkbox]):not([type=radio]), select, textarea, .card, fieldset, .plat, .status-tag, .setup-status, .reject-box, .ar-panel, .run-panel { border-radius: var(--r); }
-.status-tag { border-radius: 999px; }
-.pv:not(.ig) { border-radius: 8px; }
-  .chan, .checks label:has(.fChan) { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; }
-  .chan .ico, .checks label:has(.fChan) .ico { flex: none; }
-</style>
+<script src="/vendor/basecoat-all-1.3.0.min.js" defer></script>
+<script src="/js/shell.js" defer></script>
+<script src="/js/pw-toggle.js" defer></script>
 </head>
 <body>
-<main>
-  <header><a class="home" href="#" id="home" title="Overview"><img src="/icon.svg" alt=""><h1>Social Autopilot</h1></a>
-    <nav class="tabs" id="tabs">
-      <button type="button" data-page="overview">Overview</button>
-      <button type="button" data-page="store">Library</button>
-      <button type="button" data-page="posts">Posts</button>
-      <button type="button" data-page="prompt">Run</button>
-      <button type="button" data-page="log">Log</button>
-      <button type="button" data-page="settings">Settings</button>
+<div class="shell">
+  <aside class="hp-sidebar" id="sidebar">
+    <div class="brandwrap"><a class="brand" href="#" id="home" title="Overview"><span class="brand-tile" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 18l-2 4 6-4"/><path d="M8 11h8"/></svg></span><span class="brand-text"><strong class="brand-name">Social Autopilot</strong><small class="brand-sub">Research and posts</small></span></a></div>
+    <nav id="tabs" aria-label="Pages">
+      <div><p class="nav-label">Workspace</p><div class="nav-list">
+        <button type="button" class="nav-link" data-page="overview" title="Overview"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span class="nav-text truncate">Overview</span></button>
+        <button type="button" class="nav-link" data-page="store" title="Library"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></svg><span class="nav-text truncate">Library</span></button>
+        <button type="button" class="nav-link" data-page="posts" title="Posts"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span class="nav-text truncate">Posts</span></button>
+      </div></div>
+      <div><p class="nav-label">Run</p><div class="nav-list">
+        <button type="button" class="nav-link" data-page="prompt" title="Run"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><polygon points="6 3 20 12 6 21 6 3"/></svg><span class="nav-text truncate">Run</span></button>
+        <button type="button" class="nav-link" data-page="log" title="Log"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg><span class="nav-text truncate">Log</span></button>
+      </div></div>
+      <div><p class="nav-label">System</p><div class="nav-list">
+        <button type="button" class="nav-link" data-page="settings" title="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-text truncate">Settings</span></button>
+      </div></div>
     </nav>
-    <span class="status-tag c-amber" id="runLockPill" hidden></span>
-  </header>
-  <div id="setupStatus" class="setup-status" hidden></div>
-
-  <section class="page" id="page-overview" hidden>
-    <fieldset class="plats"><legend>Research</legend><div class="plat-row" id="ovPlat"></div></fieldset>
+  </aside>
+  <div class="scrim mob-only" id="scrim" hidden></div>
+  <div class="main-col">
+    <header class="topbar">
+      <button class="hc mob-only" id="menu" type="button" aria-label="Open menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg></button>
+      <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+      <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+      <div class="controls">
+        <span class="status-tag c-amber" id="runLockPill" hidden></span>
+        <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M22 12h-2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <div class="dropdown-menu" id="usermenu">
+          <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
+          <div id="usermenu-popover" data-popover aria-hidden="true"><div role="menu" id="usermenu-menu" aria-labelledby="usermenu-trigger">
+            <div role="heading" class="menu-head"><b>Social Autopilot</b><span>Account</span></div><hr role="separator">
+            <button type="button" role="menuitem" id="logout"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>Sign out</button>
+          </div></div>
+        </div>
+      </div>
+    </header>
+    <div id="setupStatus" class="setup-status" hidden></div>
+    <main class="page" id="page">
+  <section class="view" id="page-overview" hidden>
+    <section class="page-header"><div><h1>Overview</h1></div></section>
+    <section class="card plats"><header><h2>Research</h2></header><section><div class="plat-row" id="ovPlat"></div></section></section>
     <div class="row-actions"><button class="btn" type="button" id="ovSync" title="Reads the brand list from Metricool (names, time zones, connected networks) with a short Claude run; read only. A Create run also does this at its start.">Sync Metricool</button><span class="meta" id="ovSyncMsg" role="status"></span></div>
     <div class="cards" id="ovList"><div class="meta">Loading…</div></div>
   </section>
 
-  <section class="page" id="page-store" hidden>
+  <section class="view" id="page-store" hidden>
+    <section class="page-header"><div><h1>Library</h1></div></section>
     <div class="fields">
       <div class="field"><label for="resBrand">Brand</label><select id="resBrand"></select></div>
       <div class="field auto"><span class="label">Show</span><span class="seg" id="resStatus" role="group" aria-label="Show"></span></div>
@@ -504,7 +73,8 @@ header + * { margin-top: 0; }
     <div id="resBody" class="meta">Pick a brand.</div>
   </section>
 
-  <section class="page" id="page-posts" hidden>
+  <section class="view" id="page-posts" hidden>
+    <section class="page-header"><div><h1>Posts</h1></div></section>
     <div class="fields">
       <div class="field"><label for="drBrand">Brand</label><select id="drBrand"><option value="">All</option></select></div>
       <div class="field auto"><span class="label">Show</span><span class="seg" id="drState" role="group" aria-label="Show"></span></div>
@@ -515,7 +85,8 @@ header + * { margin-top: 0; }
     <div id="draftList"></div>
   </section>
 
-  <section class="page" id="page-log" hidden>
+  <section class="view" id="page-log" hidden>
+    <section class="page-header"><div><h1>Log</h1></div></section>
     <div class="fields">
       <div class="field"><label for="lgBrand">Brand</label><select id="lgBrand"><option value="">All</option></select></div>
       <div class="field auto"><span class="label">Mode</span><span class="seg" id="lgMode" role="group" aria-label="Mode"></span></div>
@@ -523,7 +94,8 @@ header + * { margin-top: 0; }
     <div id="lgList"><div class="meta">Loading…</div></div>
   </section>
 
-  <section class="page" id="page-prompt" hidden>
+  <section class="view" id="page-prompt" hidden>
+    <section class="page-header"><div><h1>Run</h1></div></section>
     <div class="run-lock-bar" id="runLockBar" role="status" hidden></div>
     <!-- Row 1: Mode. Row 2: Agent, Brand, then the options of the chosen mode (same-width fields). Row 3:
          Copy prompt and the hint. Then the prompt. -->
@@ -552,7 +124,7 @@ header + * { margin-top: 0; }
     <div class="actions">
       <button class="btn primary" type="button" id="prCopy">Copy prompt</button>
       <button class="btn primary" type="button" id="prRunNow" title="Starts the chosen Agent with this prompt (headless), no pasting">Run now</button>
-      <button class="btn" type="button" id="prResume" disabled>Chạy tiếp lượt trước</button>
+      <button class="btn" type="button" id="prResume" disabled>Resume last run</button>
       <button class="btn" type="button" id="prStop" title="Stops the run started from this app" hidden>Stop</button>
       <span class="meta" id="prMsg">Paste into Claude Code / Codex opened in the tool folder</span>
       <span class="meta" id="prExtHint" hidden></span>
@@ -564,12 +136,12 @@ header + * { margin-top: 0; }
     <div class="ar-panel" id="prAgentRun" hidden>
       <div class="ar-bar" id="arBar" hidden><div class="ar-track" id="arTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="ar-fill" id="arFill"></div><div class="ar-seg" id="arSeg" hidden></div></div><span class="ar-barmeta" id="arBarMeta"></span><span class="ar-count" id="arCount" hidden></span></div>
       <div class="ar-cur" id="arCur" hidden></div>
-      <div class="ar-postsbox" id="arPostsBox" hidden><span class="label">Bài trong lượt</span><ul class="ar-posts" id="arPosts"></ul></div>
+      <div class="ar-postsbox" id="arPostsBox" hidden><span class="label">Posts in this run</span><ul class="ar-posts" id="arPosts"></ul></div>
       <div class="ar-line"><span class="status-tag" id="arChip"></span> <span class="meta" id="arElapsed"></span></div>
       <div class="ar-resline" id="arResLine" role="status" hidden></div>
       <div id="arLast" class="ar-last ar-result"></div>
       <div class="ar-resbar" id="arResBar" hidden><button class="btn" type="button" id="arCopyRes">Copy report</button></div>
-      <div class="ar-logbox" id="arLogBox"><span class="label">Live log</span><div class="ar-feed" id="arFeed" aria-live="polite"></div><details class="ar-tech"><summary>Chi tiết kỹ thuật</summary><pre class="ar-log" id="arLog"></pre></details></div>
+      <div class="ar-logbox" id="arLogBox"><span class="label">Live log</span><div class="ar-feed" id="arFeed" aria-live="polite"></div><details class="ar-tech"><summary>Technical details</summary><pre class="ar-log" id="arLog"></pre></details></div>
     </div>
     <!-- Browser: the tool's own Chrome profile (log in once, runs are headless in the background). Status from GET /api/browser. -->
     <details class="sec" id="prChrome" data-flow="0">
@@ -578,25 +150,25 @@ header + * { margin-top: 0; }
         <div class="bgrid">
           <div class="f"><label for="prBrowserMode">Browser for runs</label><select id="prBrowserMode"><option value="own">Tool's own Chrome (separate profile)</option><option value="extension">My everyday Chrome (Playwright extension, click Connect)</option></select></div>
           <div class="f"><label for="prChromeProfile">Chrome profile (everyday Chrome)</label><select id="prChromeProfile"></select></div>
-          <div class="f flow-only"><label for="prFlowAccount">Tài khoản Google cho Flow (để trống = Flow tự chọn)</label><select id="prFlowAccount"><option value="">Tự chọn (Flow tự mở tài khoản đầu tiên)</option></select><button class="btn" type="button" id="prFlowAccountSave" hidden>Lưu</button></div>
+          <div class="f flow-only"><label for="prFlowAccount">Google account for Flow (empty = Flow chooses)</label><select id="prFlowAccount"><option value="">Automatic (Flow opens the first account)</option></select><button class="btn" type="button" id="prFlowAccountSave" hidden>Save</button></div>
           <div class="f"><button class="btn" type="button" id="prBrowserLogin" title="Own Chrome mode: opens the tool's separate profile. Everyday Chrome mode: opens the Chrome profile chosen above (with the login sites as tabs). Opens a visible Chrome window on the own profile with the sites below: log in by hand, then close the window. The tool never sees your passwords.">Open browser to log in</button></div>
         </div>
         <div class="meta flow-check flow-only" id="prFlowCheck" role="status" hidden></div>
-        <div class="f" id="prTokenRow" hidden><label for="prChromeToken">Token Playwright (tùy chọn)</label><div class="tok-row"><input id="prChromeToken" type="password" autocomplete="off" placeholder="Dán token của extension trong profile này"><button class="btn" type="button" id="prTokenSave">Lưu token</button><button class="btn" type="button" id="prTokenClear">Xoá token</button></div><span class="meta" id="prTokenMsg" role="status"></span></div>
-        <div class="row-actions"><button class="btn" type="button" id="prChromeInstall" hidden>Cài extension vào profile này</button></div>
+        <div class="f" id="prTokenRow" hidden><label for="prChromeToken">Playwright token (optional)</label><div class="tok-row"><input id="prChromeToken" type="password" autocomplete="off" placeholder="Paste the extension token of this profile"><button class="btn" type="button" id="prTokenSave">Save token</button><button class="btn" type="button" id="prTokenClear">Remove token</button></div><span class="meta" id="prTokenMsg" role="status"></span></div>
+        <div class="row-actions"><button class="btn" type="button" id="prChromeInstall" hidden>Install the extension in this profile</button></div>
         <div class="meta" id="prChromeProfileMsg" role="status">Profiles found on this machine. Only profiles with the Playwright extension can be driven; the Chrome window of that profile must be open and you click Connect once per run.</div>
         <div class="meta" id="prBrowserStatus" role="status"></div>
-        <div class="meta flow-only" id="prFlowAccountMsg" role="status">Danh sách là các tài khoản Google đã đăng nhập trong Chrome riêng của tool. Flow hay mở tài khoản đầu tiên: chọn tài khoản còn credit để agent dùng đúng tài khoản đó (không đăng xuất, không xoá tài khoản nào).</div>
+        <div class="meta flow-only" id="prFlowAccountMsg" role="status">These are the Google accounts signed in to the tool's own Chrome. Flow often opens the first account: choose the account that still has credit so the agent uses exactly that one (no account is signed out or removed).</div>
         <div id="prLogins"></div>
         <div class="meta">Runs use this profile in the background (headless). Facebook may show a checkpoint for automated browsers; if a site blocks headless runs, switch browser.headless off in Settings. Sites you log in to: Facebook, Instagram, Pinterest, Etsy, Houzz, Google (Flow).</div>
       </div>
     </details>
     <!-- Run progress of the selected mode (scripts/progress.mjs, GET /api/progress): steps, counter, time, last message. -->
-    <fieldset class="run-panel" id="prRun"><legend>Run progress</legend>
+    <section class="card" id="prRun"><header><h2>Run progress</h2></header><section class="run-panel">
       <div class="run-sum" id="prRunSum"><span class="meta">Loading…</span></div>
       <ol class="run-steps" id="prRunSteps"></ol>
       <div class="meta run-detail" id="prRunDetail"></div>
-    </fieldset>
+    </section></section>
     <!-- The full prompt: always visible, takes the leftover height of the page. -->
     <div id="prTextBox">
       <div class="pr-text-head"><span class="label">Prompt</span><span id="prTextCount" class="meta"></span></div>
@@ -604,44 +176,49 @@ header + * { margin-top: 0; }
     </div>
   </section>
 
-  <section class="page" id="page-settings" hidden>
-    <fieldset><legend>Model Claude<span class="meta" id="aiMsg" role="status"></span></legend>
-      <div class="fgrid"><div class="fld"><label for="aiClModel">Model</label><select id="aiClModel"></select></div><div class="fld"><label for="aiClEffort">Mức suy nghĩ</label><select id="aiClEffort"></select></div><div class="fld full" id="aiClOtherBox" hidden><label for="aiClOther">Mã model</label><input type="text" id="aiClOther" maxlength="60" placeholder="claude-opus-5-5" spellcheck="false"></div></div>
-    </fieldset>
-    <fieldset><legend>Model Codex</legend>
-      <div class="fgrid"><div class="fld"><label for="aiCxModel">Model</label><select id="aiCxModel"></select></div><div class="fld"><label for="aiCxEffort">Mức suy nghĩ</label><select id="aiCxEffort"></select></div></div>
-    </fieldset>
-    <fieldset><legend>Model Antigravity</legend>
-      <div class="fgrid"><div class="fld"><label for="aiAgModel">Model</label><select id="aiAgModel"></select></div><div class="fld"><label for="aiAgEffort">Mức suy nghĩ</label><select id="aiAgEffort"></select></div></div>
-    </fieldset>
-    <fieldset><legend>Accounts</legend>
+  <section class="view" id="page-settings" hidden>
+    <section class="page-header"><div><h1>Settings</h1></div></section>
+    <section class="card"><header><h2>Model Claude<span class="meta" id="aiMsg" role="status"></span></h2></header><section>
+      <div class="fgrid"><div class="fld"><label for="aiClModel">Model</label><select id="aiClModel"></select></div><div class="fld"><label for="aiClEffort">Reasoning effort</label><select id="aiClEffort"></select></div><div class="fld full" id="aiClOtherBox" hidden><label for="aiClOther">Model ID</label><input type="text" id="aiClOther" maxlength="60" placeholder="claude-opus-5-5" spellcheck="false"></div></div>
+    </section></section>
+    <section class="card"><header><h2>Model Codex</h2></header><section>
+      <div class="fgrid"><div class="fld"><label for="aiCxModel">Model</label><select id="aiCxModel"></select></div><div class="fld"><label for="aiCxEffort">Reasoning effort</label><select id="aiCxEffort"></select></div></div>
+    </section></section>
+    <section class="card"><header><h2>Model Antigravity</h2></header><section>
+      <div class="fgrid"><div class="fld"><label for="aiAgModel">Model</label><select id="aiAgModel"></select></div><div class="fld"><label for="aiAgEffort">Reasoning effort</label><select id="aiAgEffort"></select></div></div>
+    </section></section>
+    <section class="card"><header><h2>Accounts</h2></header><section>
       <dl class="kv" id="setAccounts"><dt>Codex (ChatGPT)</dt><dd class="meta">Checking…</dd></dl>
       <div class="msg" id="setLoginMsg"></div>
-    </fieldset>
-    <fieldset><legend>Requirements<button class="btn" type="button" id="setRecheck">Re-check</button></legend>
+    </section></section>
+    <section class="card"><header><h2>Requirements</h2><div class="card-actions"><button class="btn" type="button" id="setRecheck">Re-check</button></div></header><section>
       <dl class="kv" id="setReqs"><dt>Node.js</dt><dd class="meta">Checking…</dd></dl>
-    </fieldset>
-    <fieldset><legend>Tool settings</legend>
+    </section></section>
+    <section class="card"><header><h2>Tool settings</h2></header><section>
       <div id="settingsView"></div>
       <div class="row-actions"><button class="btn" type="button" id="settingsEdit">Edit</button></div>
       <div id="settingsEditor" hidden>
         <form id="settingsForm"></form>
-        <div class="row-actions"><button class="btn primary" type="button" id="settingsSave" title="Saved to this machine's workspace/settings.json">Save</button></div>
+        <div class="row-actions"><button class="btn" type="button" id="settingsSave" title="Saved to this machine's workspace/settings.json">Save</button></div>
       </div>
       <div class="msg" id="settingsMsg"></div>
-    </fieldset>
+    </section></section>
+    <section class="card" id="saNetwork"><header><h2>Network access</h2></header><section class="flush" id="saNetworkBody"></section></section>
+    <section class="card" id="saPassword"><header><h2>Password</h2></header><section class="flush" id="saPasswordBody"></section></section>
   </section>
 
-  <section class="page" id="page-brand" hidden>
+  <section class="view" id="page-brand" hidden>
     <div class="page-head"><button class="btn" type="button" id="brandBack">← Overview</button><h2 id="brandTitle"></h2></div>
-    <fieldset><legend id="brandLegend">Brand settings</legend>
+    <section class="card"><header><h2 id="brandLegend">Brand settings</h2></header><section>
       <div id="brandForm"></div>
-      <div class="row-actions"><button class="btn primary" type="button" id="brandSave" title="Saved in the tool (workspace/brands/&lt;id&gt;.json) — the skill is not changed">Save</button></div>
+      <div class="row-actions"><button class="btn" type="button" id="brandSave" title="Saved in the tool (workspace/brands/&lt;id&gt;.json) — the skill is not changed">Save</button></div>
       <div class="msg" id="brandMsg"></div>
-    </fieldset>
+    </section></section>
   </section>
   <footer class="app-foot" id="appFoot">© 2026 Social Autopilot</footer>
-</main>
+    </main>
+  </div>
+</div>
 <script>
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -709,7 +286,7 @@ header + * { margin-top: 0; }
     panel.hidden = false;
     if (!skillSource) { const r = await getJson("/api/skills").catch(() => ({})); skillSource = r.default_source || ""; }
     panel.innerHTML = `<div class="fields"><div class="field wide"><label>Skills folder</label><div class="inline-control"><input data-from value="${esc(skillSource)}" title="The folder that holds the skill (vaniecom-workspace: brand-content-skills / &lt;brand&gt;, brand folders in brand-content-skills/brands/&lt;brand&gt;), or the path of one brand folder"><button class="btn" type="button" data-find>Find</button></div></div></div>
-      <div class="found"></div><div class="row-actions" data-go-row hidden><button class="btn primary" type="button" data-link>Link</button></div><div class="msg"></div>`;
+      <div class="found"></div><div class="row-actions" data-go-row hidden><button class="btn" type="button" data-link>Link</button></div><div class="msg"></div>`;
     const msg = panel.querySelector(".msg");
     panel.querySelector("[data-find]").onclick = async () => {
       skillSource = panel.querySelector("[data-from]").value.trim();
@@ -858,7 +435,7 @@ header + * { margin-top: 0; }
     const acc = b.metricool || {};
     const synced = acc.never_synced ? `<div class="meta">Run Create &amp; publish once to load the Metricool brands (it refreshes them from Metricool first).</div>` : `<div class="meta">Metricool brands updated ${esc(new Date(acc.updated_at).toLocaleString())}</div>`;
     const free = mcBrands.filter((m) => !skills[m.skill_id || ""]);
-    const unlinked = loose.length ? `<fieldset class="unlinked"><legend>Unlinked skills</legend>${loose.map((x) => `<div class="row" data-card="skill:${esc(x.id)}"><span class="name">${esc(x.brand || x.id)} <span class="meta">${esc(x.id)}</span></span>${btn("data-edit", x.id, "Edit")}${free.length ? btn("data-connect", x.dir, "Link", "Link this skill to a Metricool brand") : ""}<div class="picker" data-panel hidden></div></div>`).join("")}</fieldset>` : "";
+    const unlinked = loose.length ? `<section class="card unlinked"><header><h2>Unlinked skills</h2></header><section>${loose.map((x) => `<div class="row" data-card="skill:${esc(x.id)}"><span class="name">${esc(x.brand || x.id)} <span class="meta">${esc(x.id)}</span></span>${btn("data-edit", x.id, "Edit")}${free.length ? btn("data-connect", x.dir, "Link", "Link this skill to a Metricool brand") : ""}<div class="picker" data-panel hidden></div></div>`).join("")}</section></section>` : "";
     $("#ovList").innerHTML = synced + (mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`) + unlinked;
     pendingMsg = null;
     for (const b2 of $$("#ovList [data-edit]")) b2.onclick = () => openBrand(b2.dataset.edit);
@@ -936,7 +513,7 @@ header + * { margin-top: 0; }
       </div>
       <div class="fields">
         <div class="field wide"><span class="label">Sources</span><div id="fSources">${rows.join("") || `<div class="meta">No sources yet. Add a page link below (name optional), Save, then tick it in the Run tab.</div>`}</div>
-          <div class="slot"><input type="text" id="fNewName" placeholder="Name (optional)" style="flex: 0 1 200px"><input type="text" id="fNewSrc" placeholder="Page URL (https://...)"><button class="btn" type="button" id="addSrc">Add</button></div></div>
+          <div class="slot"><input type="text" id="fNewName" placeholder="Name (optional)"><input type="text" id="fNewSrc" placeholder="Page URL (https://...)"><button class="btn" type="button" id="addSrc">Add</button></div></div>
       </div>${sugs.length ? `
       <div class="fields">
         <div class="field wide"><span class="label" title="New pages the agent found outside your list. Add makes one an ordinary source; Dismiss means it is never suggested again.">Suggested sources</span><div id="fSuggested">${sugs.map((x) => `<div class="slot" data-sug="${esc(x.id)}"><span class="src-url" title="${esc(x.url)}">${esc(x.name || x.id)}</span><span class="meta">${esc([x.platform, x.reason].filter(Boolean).join(" · "))}</span><button class="btn" type="button" data-sug-act="accept">Add</button><button class="btn" type="button" data-sug-act="dismiss">Dismiss</button></div>`).join("")}</div></div>
@@ -1128,7 +705,7 @@ header + * { margin-top: 0; }
           ${usesN(it) ? `<dt>Used for</dt><dd><ul class="sp-dups">${arr(it.uses).map((u) => `<li>${esc(u.draft || u.idea || "?")}${u.scene ? ` · ${esc(u.scene)}` : ""}${u.sign_text ? ` · "${esc(u.sign_text)}"` : ""}${u.image_mode === "scene-swap" ? " · scene-swap" : ""} · ${esc(String(u.at || "").slice(0, 10))}</li>`).join("")}</ul></dd>` : ""}
         </dl>
         <div><div class="meta">Duplicates</div>${dups.length || merged > 1 ? `<ul class="sp-dups">${merged > 1 ? `<li>One post, ${merged} links (merged when captured)</li>` : ""}${dups.map((x) => `<li>${esc(x.reason)}${x.detail ? ` (${esc(x.detail)})` : ""} · ${esc(x.source)} · ${esc(String(x.at).slice(0, 10))}${x.post_url ? ` · ${link(x.post_url, "duplicate")}` : ""}</li>`).join("")}</ul>` : `<div class="meta">No duplicates.</div>`}</div>
-        <div class="row-actions">${it.status === "rejected" ? `<button class="btn" type="button" data-restore>Restore</button>` : it.status === "new" ? `<button class="btn primary" type="button" data-make title="Run tab: Create & publish, this brand, 1 post from this item (--items ${esc(it.id)})">Make a post from this</button><button class="btn" type="button" data-reject title="Not used anymore (not suitable, or used enough); Restore brings it back">Remove</button>` : ""}</div>
+        <div class="row-actions">${it.status === "rejected" ? `<button class="btn" type="button" data-restore>Restore</button>` : it.status === "new" ? `<button class="btn" type="button" data-make title="Run tab: Create & publish, this brand, 1 post from this item (--items ${esc(it.id)})">Make a post from this</button><button class="btn" type="button" data-reject title="Not used anymore (not suitable, or used enough); Restore brings it back">Remove</button>` : ""}</div>
         <div class="reject-box" data-box="rejected" hidden><input type="text" placeholder="Reason (optional, e.g. used enough)"><button class="btn" type="button" data-confirm>Confirm remove</button></div>
         <div class="msg">${msg}</div>`;
       openOverlay(`Library ${esc(brand)} · ${esc(it.id)}`, `<div class="pv-layout sp-layout">${stage}<div class="pv-side">${side}</div></div>`,
@@ -1350,8 +927,8 @@ header + * { margin-top: 0; }
   function drawSources() {
     const brands = srcBrands(), single = brandPick.length === 1;
     // Rows show only the name (a suggested page also a small "suggested" tag and a tooltip with platform, reason and URL); fully crawled sources are hidden for good.
-    const row = (b, s) => { const info = arr(b.sources_info).find((x) => x.id === s), v = `${b.id}:${s}`, pOff = platOff.has(srcPlat(b, s)); return `<label title="${esc(info?.url || s)}${pOff ? " (platform unticked)" : ""}"${pOff ? ` style="opacity:.5"` : ""}><input type="checkbox" value="${esc(v)}"${srcOff.has(v) || pOff ? "" : " checked"}${pOff ? " disabled" : ""}><span>${esc(info?.name || s)}</span><span class="bl-lk" data-p="${esc(srcPlat(b, s))}"></span></label>`; };
-    const sugRow = (b, x) => { const v = `${b.id}:${x.id}`, pOff = platOff.has(sugPlat(b, x.id)), tip = [sugPlat(b, x.id), x.reason, x.url].filter(Boolean).join(" · "); return `<label title="${esc(tip)}${pOff ? " (platform unticked)" : ""}"${pOff ? ` style="opacity:.5"` : ""}><input type="checkbox" data-sug="1" value="${esc(v)}"${sugOn.has(v) && !pOff ? " checked" : ""}${pOff ? " disabled" : ""}><span>${esc(x.name || x.id)}</span><span class="sug-tag">suggested</span><span class="bl-lk" data-p="${esc(sugPlat(b, x.id))}"></span></label>`; };
+    const row = (b, s) => { const info = arr(b.sources_info).find((x) => x.id === s), v = `${b.id}:${s}`, pOff = platOff.has(srcPlat(b, s)); return `<label title="${esc(info?.url || s)}${pOff ? " (platform unticked)" : ""}"${pOff ? ` class="plat-off"` : ""}><input type="checkbox" value="${esc(v)}"${srcOff.has(v) || pOff ? "" : " checked"}${pOff ? " disabled" : ""}><span>${esc(info?.name || s)}</span><span class="bl-lk" data-p="${esc(srcPlat(b, s))}"></span></label>`; };
+    const sugRow = (b, x) => { const v = `${b.id}:${x.id}`, pOff = platOff.has(sugPlat(b, x.id)), tip = [sugPlat(b, x.id), x.reason, x.url].filter(Boolean).join(" · "); return `<label title="${esc(tip)}${pOff ? " (platform unticked)" : ""}"${pOff ? ` class="plat-off"` : ""}><input type="checkbox" data-sug="1" value="${esc(v)}"${sugOn.has(v) && !pOff ? " checked" : ""}${pOff ? " disabled" : ""}><span>${esc(x.name || x.id)}</span><span class="sug-tag">suggested</span><span class="bl-lk" data-p="${esc(sugPlat(b, x.id))}"></span></label>`; };
     let shown = 0;
     const rows = (b) => [...arr(b.sources).filter((s) => !srcDone(b, s)).map((s) => row(b, s)), ...sugList(b).map((x) => sugRow(b, x))].map((h) => (shown++, h));
     const body = brands.map((b) => { const r = rows(b).join(""); return r ? `${single ? "" : `<div class="opt-group">${esc(b.name || b.id)}</div>`}${r}` : ""; }).join("");
@@ -1448,7 +1025,7 @@ header + * { margin-top: 0; }
         const tip = [name + " - " + t, p.note, p.checked ? "Checked " + p.checked : "", ...Object.keys(names).map((id) => names[id] + ": " + (on.includes(id) ? "on" : "off"))].filter(Boolean).join("\n");
         return '<div class="plat' + (p.status === "broken" ? " blocked" : "") + '" title="' + esc(tip) + '">' + platLogo(p.id, name) + '<span class="plat-name"><span class="dot ' + DOT_OF[c] + '" title="' + esc(t) + '"></span>' + esc(name) + '</span></div>';
       }).join("");
-      box.closest("fieldset").style.visibility = list.length ? "" : "hidden";
+      box.closest(".plats").style.visibility = list.length ? "" : "hidden";
     } catch { /* quiet */ }
   }
 
@@ -1546,8 +1123,8 @@ header + * { margin-top: 0; }
     const avail = ids.reduce((a, id) => a + (k === "publish" ? modeCounts[id].publish || 0 : modeCounts[id].library?.ready || 0), 0);
     const n = parseInt($("#prCount").value, 10), req = n > 0 ? n : 0;
     if (k === "create" && prItem) return { msg: "", zero: false, avail };
-    if (!avail) return { msg: k === "publish" ? "Hết stock: không còn bài đã duyệt chưa gửi" : "Hết stock: Library không còn bài khả dụng", zero: true, avail };
-    if (req && avail < req) return { msg: k === "publish" ? `Hết stock: chỉ còn ${avail} bài đã duyệt (bạn chọn ${req})` : `Hết stock: chỉ còn ${avail} bài khả dụng trong Library (bạn chọn ${req})`, zero: false, avail };
+    if (!avail) return { msg: k === "publish" ? "Out of stock: no approved posts left to send" : "Out of stock: no usable posts left in Library", zero: true, avail };
+    if (req && avail < req) return { msg: k === "publish" ? `Out of stock: only ${avail} approved posts left (you chose ${req})` : `Out of stock: only ${avail} usable posts left in Library (you chose ${req})`, zero: false, avail };
     return { msg: "", zero: false, avail };
   }
   function showModeCounts() {
@@ -1712,17 +1289,17 @@ header + * { margin-top: 0; }
   function flowCheck(bi = browserState) {
     if (!bi || bi.error || bi.mode !== "extension") return null;
     const acc = arr(bi.profile_accounts).map((x) => String(x).toLowerCase()), want = String(bi.flow_account || "").toLowerCase(), prof = bi.chrome_profile || "Profile";
-    if (!acc.length) return { level: "warn", text: `Không đọc được tài khoản Google trong ${prof}: không kiểm tra được tài khoản Flow.` };
+    if (!acc.length) return { level: "warn", text: `Could not read the Google accounts in ${prof}: the Flow account cannot be checked.` };
     const parts = []; let level = "ok";
-    if (want && !acc.includes(want)) { level = "block"; parts.push(`Tài khoản Flow ${want} không đăng nhập trong ${prof} (có: ${acc.join(", ")}). Sửa: chọn tài khoản có trong profile ở ô Tài khoản Google cho Flow, đăng nhập ${want} vào profile này, hoặc chọn profile khác.`); }
-    if (acc.length > 1) { if (level === "ok") level = "warn"; parts.push(`Profile này có ${acc.length} tài khoản: Google có thể khoá cả profile; nên dùng profile chỉ 1 tài khoản cho Flow.` + (want ? "" : " Chưa chọn tài khoản Flow: Flow tự mở tài khoản đầu tiên.")); }
-    if (level === "ok") parts.push(`${prof} có 1 tài khoản: Flow dùng ${want || acc[0]}.`);
+    if (want && !acc.includes(want)) { level = "block"; parts.push(`Flow account ${want} is not signed in to ${prof} (found: ${acc.join(", ")}). Fix: choose an account of this profile in the Google account for Flow field, sign ${want} in to this profile, or choose another profile.`); }
+    if (acc.length > 1) { if (level === "ok") level = "warn"; parts.push(`This profile has ${acc.length} accounts: Google may lock the whole profile; use a profile with a single account for Flow.` + (want ? "" : " No Flow account chosen: Flow opens the first account.")); }
+    if (level === "ok") parts.push(`${prof} has 1 account: Flow uses ${want || acc[0]}.`);
     return { level, text: parts.join(" ") };
   }
   // This Run now / the stopped run to continue makes images in Google Flow.
   const flowRunNow = () => modeKey(prMode) === "create" && chosenEngine() === "flow";
   const flowResume = (rs) => !!rs?.available && rs.mode === "create" && (rs.image_engine === "flow" || (!rs.image_engine && promptData?.image_engine === "flow"));
-  const FC_TAG = { ok: ["c-green", "OK"], warn: ["c-amber", "Cảnh báo"], block: ["c-red", "Chặn chạy Flow"] };
+  const FC_TAG = { ok: ["c-green", "OK"], warn: ["c-amber", "Warning"], block: ["c-red", "Flow run blocked"] };
   function flowCheckDraw() {
     const c = flowCheck(), put = (el, show) => { if (!el) return; const sig = show ? c.level + "|" + c.text : ""; if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !show; el.classList.toggle("is-warn", !!show && c.level === "warn"); el.classList.toggle("is-block", !!show && c.level === "block"); el.innerHTML = show ? `<span class="status-tag ${FC_TAG[c.level][0]}">${FC_TAG[c.level][1]}</span><span>${esc(c.text)}</span>` : ""; };
     put($("#prFlowCheck"), !!c);
@@ -1764,7 +1341,7 @@ header + * { margin-top: 0; }
     setDisabled($("#prCopy"), !!prBlock, prBlock);
     // Continue the previous run (GET /api/agent-run resume): enabled only when the last run stopped / failed midway; same inputs, only the missing work.
     { const rs = r?.resume, ok = !!rs?.available && !busy && !noCli && claude, btn = $("#prResume");
-      const what = rs?.available ? rs.redo ? `Tạo lại ${rs.redo.images || ""} ảnh · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : `${{ research: "Research", create: "Create & publish", publish: "Publish approved" }[rs.mode] || rs.mode}${rs.brands?.length ? " · " + rs.brands.join(", ") : ""} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : "";
+      const what = rs?.available ? rs.redo ? `${redoRunName(rs.redo)} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : `${{ research: "Research", create: "Create & publish", publish: "Publish approved" }[rs.mode] || rs.mode}${rs.brands?.length ? " · " + rs.brands.join(", ") : ""} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : "";
       setDisabled(btn, !ok, busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : rs?.available ? (noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : "Choose the Claude Code or Antigravity Agent") : "No stopped run to continue: the last run finished or none was started from the app");
       if (ok) btn.title = `Continues the previous run with the same options, without redoing finished work: ${what}`; }
     { const st = stockInfo(); if (st.zero) { setDisabled($("#prRunNow"), true, st.msg); setDisabled($("#prCopy"), true, st.msg); } }
@@ -1786,7 +1363,7 @@ header + * { margin-top: 0; }
     const [txt, cls] = AR_CHIP[r.status] || [r.status, ""];
     $("#arChip").hidden = false; $("#arChip").className = "status-tag " + cls; $("#arChip").textContent = txt;
     // Elapsed and the step live in the progress bar only; here just the mode, the limit and the turns (the current action is in the live log).
-    $("#arElapsed").textContent = [r.redo ? `Tạo lại ${r.redo.images || ""} ảnh${r.flow ? " (Flow)" : ""}` : `${r.mode}${r.flow ? " (Flow)" : ""}`, r.model && r.model !== "default" ? r.model : "", r.limit_min ? `limit ${r.limit_min} min` : "", r.turns ? `${r.turns} turns` : ""].filter(Boolean).join(" · ");
+    $("#arElapsed").textContent = [r.redo ? `${redoRunName(r.redo)}${r.flow ? " (Flow)" : ""}` : `${r.mode}${r.flow ? " (Flow)" : ""}`, r.model && r.model !== "default" ? r.model : "", r.limit_min ? `limit ${r.limit_min} min` : "", r.turns ? `${r.turns} turns` : ""].filter(Boolean).join(" · ");
     const startMsg = r.mode === "research" ? `Starting… ${appAgent()} works in the browser.` : r.mode === "create" ? (chosenEngine() === "antigravity" ? "Starting… Antigravity makes the images and writes drafts." : chosenEngine() === "flow" ? `Starting… ${appAgent() === "Antigravity" ? "Antigravity makes" : "images are made"} the images in Google Flow, drafts are written.` : "Starting… image generation uses the Codex quota and writes drafts.") : "Starting…";
     // A recognised problem (not logged in, Metricool, Chrome not connected) is shown as the headline, also while the run is still going.
     { const bad = !!r.problem || !!(r.error && r.status !== "running"), full = !bad && !busy && typeof r.report === "string" && r.report.trim() ? r.report : ""; arSetResult(r.problem?.message || (bad ? r.error : busy ? (arr(r.friendly).length ? "" : startMsg) : full || r.last_text || ""), !bad && !busy && !!(full || r.last_text), !!full); } // while running the raw assistant text stays out (live log has the friendly lines)
@@ -1799,8 +1376,8 @@ header + * { margin-top: 0; }
   const AR_POST_IC = { done: "✔", partial: "◔", failed: "✖", todo: "○" };
   function arPostsDraw(r) {
     const p = r.progress || {}, posts = arr(p.posts), cur = r.active && p.current ? String(p.current) : "";
-    $("#arCur").hidden = !cur; $("#arCur").textContent = cur ? "Đang làm: " + cur : "";
-    const box = $("#arPostsBox"), html = posts.map((x) => `<li class="${esc(x.state)}" title="${esc(x.id)}"><span class="ic">${AR_POST_IC[x.state] || "○"}</span><span class="id">${esc(x.id)}</span><span class="nm">${p.redo ? `tạo lại ${Number(x.images) || 0}/${Number(x.total) || 0} ảnh` : `ảnh ${Number(x.images) || 0}/${Number(x.total) || 0} · caption ${x.caption ? "✔" : "–"}`}</span><button class="btn copy-id" type="button" data-copy="${esc(x.id)}" title="Copy ${esc(x.id)}">Copy</button></li>`).join("");
+    $("#arCur").hidden = !cur; $("#arCur").textContent = cur ? "Working on: " + cur : "";
+    const box = $("#arPostsBox"), html = posts.map((x) => `<li class="${esc(x.state)}" title="${esc(x.id)}"><span class="ic">${AR_POST_IC[x.state] || "○"}</span><span class="id">${esc(x.id)}</span><span class="nm">${p.redo ? `whole post redo · image ${Number(x.images) || 0}/${Number(x.total) || 0}` : `image ${Number(x.images) || 0}/${Number(x.total) || 0} · caption ${x.caption ? "✔" : "–"}`}</span><button class="btn copy-id" type="button" data-copy="${esc(x.id)}" title="Copy ${esc(x.id)}">Copy</button></li>`).join("");
     box.hidden = !posts.length;
     if ($("#arPosts").dataset.sig !== html) { $("#arPosts").innerHTML = html; $("#arPosts").dataset.sig = html; }
   }
@@ -1850,7 +1427,7 @@ header + * { margin-top: 0; }
     const html = list.map((f) => `<div class="ar-fl"><span class="ar-ft">${f.t ? esc(hms(f.t)) : ""}</span>${esc(f.text)}${f.n > 1 ? ` <span class="ar-fn">×${f.n}</span>` : ""}</div>`).join("");
     if (feed.dataset.sig === html) return;
     const atEnd = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 8;
-    feed.innerHTML = html || `<span class="meta">Chưa có hoạt động.</span>`; feed.dataset.sig = html;
+    feed.innerHTML = html || `<span class="meta">No activity yet.</span>`; feed.dataset.sig = html;
     if (atEnd) feed.scrollTop = feed.scrollHeight;
   }
   const arMmss = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
@@ -1864,7 +1441,7 @@ header + * { margin-top: 0; }
     const text = (e) => {
       // Create: the server's estimate from the pace of the images finished in this run (eta_min); other modes: done units so far.
       const left = !busy || !p ? 0 : p.eta_min !== undefined ? p.eta_min : p.done >= 3 && p.done < p.total && e > 0 ? Math.max(1, Math.round((e / p.done) * (p.total - p.done) / 60)) : 0;
-      return [p ? p.label : busy ? "Đang chuẩn bị…" : "", `${arMmss(e)}`, left ? `còn ~${left} phút` : "", !busy && r.quota ? `hết hạn mức ảnh${r.quota.at ? ", hồi lúc " + r.quota.at : ""} · chọn Antigravity (Flow) hoặc Codex` : ""].filter(Boolean).join(" · ");
+      return [p ? p.label : busy ? "Preparing…" : "", `${arMmss(e)}`, left ? `~${left} min left` : "", !busy && r.quota ? `image quota used up${r.quota.at ? ", resets at " + r.quota.at : ""} · choose Antigravity (Flow) or Codex` : ""].filter(Boolean).join(" · ");
     };
     const elapsed = busy && r.started ? Math.max(0, Math.round((Date.now() - Date.parse(r.started)) / 1000)) : r.elapsed_s || 0;
     let pct = p ? Math.round((p.done / p.total) * 100) : st === "done" ? 100 : 0;
@@ -1890,7 +1467,7 @@ header + * { margin-top: 0; }
       if (!rows.length) return "";
       return rows.map((x) => `${names(x.brand)} ${x.kept}${x.target ? "/" + x.target : ""}`).join(" · ") + (rows.length > 1 ? ` · total ${p.research.kept}${p.research.target ? "/" + p.research.target : ""}` : "") + " new posts";
     }
-    if (p.redo) return `tạo lại ${p.redo.imagesDone}/${p.redo.imagesTotal} ảnh`;
+    if (p.redo) return `redo ${p.redo.drafts} posts · image ${p.redo.imagesDone}/${p.redo.imagesTotal}`;
     if (p.create) return `drafts ${p.create.drafts}${p.create.requested ? "/" + p.create.requested : ""} · images ${p.create.images}/${p.create.drafts}`;
     if (p.publish) return `scheduled ${p.publish.scheduled}/${p.publish.approved} approved`;
     return "";
@@ -1968,7 +1545,7 @@ header + * { margin-top: 0; }
     if (e.target.closest?.("[data-page], #home")) setTimeout(runLockBanner, 0);
   }, true);
   function arEnded(r) {
-    const mins = arClock(r.elapsed_s || 0), what = r.redo ? `Tạo lại ${r.redo.images || ""} ảnh` : { research: "Research", create: "Create & publish", publish: "Publish approved" }[r.mode] || r.mode;
+    const mins = arClock(r.elapsed_s || 0), what = r.redo ? redoRunName(r.redo) : { research: "Research", create: "Create & publish", publish: "Publish approved" }[r.mode] || r.mode;
     if (r.problem && !arToldProblem.has(r.started + r.problem.kind)) arToldProblem.add(r.started + r.problem.kind);
     if (r.status === "done" && !r.problem) toast(`${what} finished (${mins}${r.turns ? `, ${r.turns} turns` : ""}). Results are in Posts, Library and Log.`, "ok");
     else if (r.status === "done") toast(`${what} ended: ${r.problem.message}`);
@@ -2115,7 +1692,7 @@ header + * { margin-top: 0; }
     { const fa = $("#prFlowAccount");
       if (fa && !bi.error && document.activeElement !== fa && fa.dataset.dirty !== "1") {
         const list = [...new Set([...((bi.mode === "extension" && Array.isArray(bi.profile_accounts) && bi.profile_accounts.length) ? bi.profile_accounts : (bi.google_accounts || [])), ...(bi.flow_account ? [bi.flow_account.toLowerCase()] : [])])];
-        fa.innerHTML = '<option value="">Tự chọn (Flow tự mở tài khoản đầu tiên)</option>' + list.map((e) => '<option value="' + esc(e) + '">' + esc(e) + '</option>').join("") + '<option value="__other">Khác (nhập email)…</option>';
+        fa.innerHTML = '<option value="">Automatic (Flow opens the first account)</option>' + list.map((e) => '<option value="' + esc(e) + '">' + esc(e) + '</option>').join("") + '<option value="__other">Other (enter email)…</option>';
         fa.value = (bi.flow_account || "").toLowerCase();
       } }
     try { flowCheckDraw(); } catch {}
@@ -2133,17 +1710,17 @@ header + * { margin-top: 0; }
   const flowAccountFor = (prof, cur = "") => {
     const a = arr(prof?.accounts).map((x) => String(x).toLowerCase()), c = String(cur || "").toLowerCase();
     if (!a.length) return { acc: c, note: "" };
-    if (a.length === 1) return { acc: a[0], note: a[0] === c ? "" : `Tài khoản Flow theo profile ${prof.folder}: ${a[0]} (tài khoản duy nhất của profile).` };
-    if (a.includes(c)) return { acc: c, note: `${prof.folder} có ${a.length} tài khoản: giữ ${c} cho Flow (nên dùng profile chỉ 1 tài khoản cho Flow).` };
-    return { acc: "", note: `${prof.folder} có ${a.length} tài khoản: chưa chọn tài khoản Flow, chọn ở ô Tài khoản Google cho Flow (nên dùng profile chỉ 1 tài khoản cho Flow).` };
+    if (a.length === 1) return { acc: a[0], note: a[0] === c ? "" : `Flow account from profile ${prof.folder}: ${a[0]} (the only account of the profile).` };
+    if (a.includes(c)) return { acc: c, note: `${prof.folder} has ${a.length} accounts: keeping ${c} for Flow (use a profile with a single account for Flow).` };
+    return { acc: "", note: `${prof.folder} has ${a.length} accounts: no Flow account chosen yet, choose one in the Google account for Flow field (use a profile with a single account for Flow).` };
   };
   // Saves browser.flow_account only (the rest of the settings unchanged). Returns the error text or "".
   const saveFlowAccount = async (email) => {
     const cur = await getJson("/api/settings").catch(() => offline);
-    if (cur.error) return "Không đọc được cài đặt: " + cur.error;
+    if (cur.error) return "Could not read the settings: " + cur.error;
     const s = cur.settings || {};
     const r = await postJson("/api/settings", { settings: { ...s, browser: { ...(s.browser || {}), flow_account: email } } }).catch(() => offline);
-    return r.error ? "Không lưu được: " + r.error : "";
+    return r.error ? "Could not save: " + r.error : "";
   };
   { const bm = $("#prBrowserMode"), cp = $("#prChromeProfile"), msg = $("#prChromeProfileMsg"), inst = $("#prChromeInstall"), fa = $("#prFlowAccount"), fm = $("#prFlowAccountMsg"); let savedProfile = "", savedMode = "", noExt = new Set(), profileList = [];
     const autoFixed = new Set();
@@ -2151,7 +1728,7 @@ header + * { margin-top: 0; }
       const r = await getJson("/api/chrome-profiles").catch(() => offline);
       if (r.error) { msg.textContent = "Could not read Chrome profiles: " + r.error; return; }
       bm.value = r.mode || "own";
-      cp.innerHTML = (r.profiles || []).map((p) => '<option value="' + esc(p.folder) + '">' + esc((p.name || p.folder) + (p.email ? " · " + p.email : "") + " (" + p.folder + ")" + (p.playwright_extension ? "" : " · no Playwright extension") + (arr(p.accounts).length > 1 ? " · " + p.accounts.length + " tài khoản" : "")) + '</option>').join("") || '<option value="">No Chrome profile found</option>';
+      cp.innerHTML = (r.profiles || []).map((p) => '<option value="' + esc(p.folder) + '">' + esc((p.name || p.folder) + (p.email ? " · " + p.email : "") + " (" + p.folder + ")" + (p.playwright_extension ? "" : " · no Playwright extension") + (arr(p.accounts).length > 1 ? " · " + p.accounts.length + " accounts" : "")) + '</option>').join("") || '<option value="">No Chrome profile found</option>';
       profileList = r.profiles || []; savedProfile = r.selected || ""; savedMode = r.mode || "own"; noExt = new Set((r.profiles || []).filter((p) => !p.playwright_extension).map((p) => p.folder));
       cp.value = savedProfile;
       cp.disabled = bm.value !== "extension";
@@ -2159,9 +1736,9 @@ header + * { margin-top: 0; }
       // Token: always usable (Save / Clear / overwrite) for the chosen profile, also when one is saved: the extension can reset its token.
       { const row = $("#prTokenRow"), tm = $("#prTokenMsg"), inp = $("#prChromeToken"), prof = profileList.find((x) => x.folder === cp.value);
         row.hidden = bm.value !== "extension" || !cp.value;
-        inp.placeholder = prof?.token_saved ? "Đã lưu token: dán token mới để ghi đè" : "Dán token của extension trong profile này";
-        tm.textContent = prof?.token_saved ? "Đã lưu token cho " + cp.value + ": chạy không cần bấm Connect. Extension đổi token thì dán token mới rồi Lưu token, hoặc Xoá token." : "Chưa có token cho " + cp.value + ": mỗi lượt bấm Connect (như bình thường)."; }
-      if (!inst.hidden) msg.textContent = "Profile này chưa có extension Playwright: tool sẽ không chạy cho tới khi bạn cài (nút bên trên) hoặc chọn profile khác.";
+        inp.placeholder = prof?.token_saved ? "Token saved: paste a new token to replace it" : "Paste the extension token of this profile";
+        tm.textContent = prof?.token_saved ? "Token saved for " + cp.value + ": runs need no Connect click. If the extension changes its token, paste the new one and press Save token, or Remove token." : "No token for " + cp.value + ": click Connect on every run (as usual)."; }
+      if (!inst.hidden) msg.textContent = "This profile has no Playwright extension: the tool will not run until you install it (button above) or choose another profile.";
       // On load: the saved Flow account is not signed in to the saved profile -> follow the profile (once per profile/account pair).
       { const prof = profileList.find((x) => x.folder === savedProfile), want = String(r.flow_account || "").toLowerCase(), key = savedProfile + "|" + want;
         if (bm.value === "extension" && prof && arr(prof.accounts).length && want && !prof.accounts.includes(want) && !autoFixed.has(key)) {
@@ -2169,7 +1746,7 @@ header + * { margin-top: 0; }
           const { acc, note } = flowAccountFor(prof, want);
           const err = await saveFlowAccount(acc);
           fa.dataset.dirty = ""; browserState = null; try { loadBrowser(); } catch {}
-          fm.textContent = err || `${want} không đăng nhập trong ${prof.folder}. ` + (note || (acc ? "Flow dùng " + acc + "." : "Đã bỏ chọn tài khoản Flow."));
+          fm.textContent = err || `${want} is not signed in to ${prof.folder}. ` + (note || (acc ? "Flow uses " + acc + "." : "Flow account cleared."));
         } }
     };
     const save = async () => {
@@ -2193,20 +1770,20 @@ header + * { margin-top: 0; }
       $("#prChromeToken").value = "";
       if (r.error) { $("#prTokenMsg").textContent = r.error; return; }
       await loadProfiles();
-      $("#prTokenMsg").textContent = (r.token_saved ? "Đã lưu token cho " + cp.value + ": chạy không cần bấm Connect." : "Đã xoá token của " + cp.value + ": mỗi lượt bấm Connect.") + " Có thể ghi đè hoặc xoá bất cứ lúc nào.";
+      $("#prTokenMsg").textContent = (r.token_saved ? "Token saved for " + cp.value + ": runs need no Connect click." : "Token removed for " + cp.value + ": click Connect on every run.") + " You can replace or remove it at any time.";
     };
-    const tokSubmit = () => { const t = $("#prChromeToken").value.trim(); if (t) tokSave(t); else { $("#prTokenMsg").textContent = "Dán token (trang Playwright MCP Bridge của profile này) rồi bấm Lưu token."; $("#prChromeToken").focus(); } };
+    const tokSubmit = () => { const t = $("#prChromeToken").value.trim(); if (t) tokSave(t); else { $("#prTokenMsg").textContent = "Paste the token (from the Playwright MCP Bridge page of this profile), then press Save token."; $("#prChromeToken").focus(); } };
     $("#prTokenSave").addEventListener("click", tokSubmit);
     $("#prChromeToken").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); tokSubmit(); } });
-    $("#prTokenClear").addEventListener("click", () => { if (confirm("Xoá token của " + cp.value + "? Các lượt sau sẽ cần bấm Connect.")) tokSave(""); });
-    inst.addEventListener("click", async () => { const r = await postJson("/api/chrome-extension-install", { profile: cp.value }).catch(() => offline); msg.textContent = r.error ? "Không mở được: " + r.error : "Đã mở trang cài extension trong profile " + cp.value + ": bấm Thêm vào Chrome, rồi quay lại đây."; });
+    $("#prTokenClear").addEventListener("click", () => { if (confirm("Remove the token of " + cp.value + "? Later runs will need a Connect click.")) tokSave(""); });
+    inst.addEventListener("click", async () => { const r = await postJson("/api/chrome-extension-install", { profile: cp.value }).catch(() => offline); msg.textContent = r.error ? "Could not open: " + r.error : "Opened the extension install page in profile " + cp.value + ": click Add to Chrome, then come back here."; });
     loadProfiles();
   }
   // Flow account picked by hand (any time after the automatic pick): one of the profile's accounts, none, or a custom email.
   { const fa = $("#prFlowAccount"), fs = $("#prFlowAccountSave"), fm = $("#prFlowAccountMsg");
     fa.addEventListener("change", () => {
       if (fa.value === "__other") {
-        const e = (prompt("Email tài khoản Google cho Flow (phải đã đăng nhập trong profile Chrome đã chọn):", "") || "").trim().toLowerCase();
+        const e = (prompt("Google account email for Flow (must already be signed in to the chosen Chrome profile):", "") || "").trim().toLowerCase();
         if (!e) { fa.value = String(browserState?.flow_account || "").toLowerCase(); fa.dataset.dirty = ""; return; }
         if (![...fa.options].some((o) => o.value === e)) fa.add(new Option(e, e), fa.options.length - 1);
         fa.value = e;
@@ -2218,7 +1795,7 @@ header + * { margin-top: 0; }
       const err = await saveFlowAccount(email);
       if (err) { fm.textContent = err; return; }
       fa.dataset.dirty = ""; browserState = null; try { loadBrowser(); } catch {}
-      fm.textContent = email ? "Đã lưu: Flow sẽ dùng " + email + "." : "Đã xoá: Flow tự chọn tài khoản.";
+      fm.textContent = email ? "Saved: Flow will use " + email + "." : "Cleared: Flow chooses the account.";
     });
   }
   $("#prBrowserLogin").onclick = async () => {
@@ -2358,7 +1935,7 @@ header + * { margin-top: 0; }
   // What the user sees: To review (passed checks, waiting for Approve/Drop), Approved (waiting to send: no live Metricool
   // id; the next Publish approved sends it), Scheduled (on Metricool: a live id, never sent again), Posted (published). Failed posts stay in their state with a red dot and a short reason;
   // drafts still being made and dropped posts are not shown (only "N in progress").
-  const failedOf = (d) => (["check_failed", "image_failed"].includes(d.status) ? (arr(d.problems)[0] || d.error || "Failed checks") : MC(d) === "error" ? "Metricool error" : unhosted(d) ? "Ảnh chưa lên repo" + (d.brand_post.host_error ? ": " + d.brand_post.host_error : "") : "");
+  const failedOf = (d) => (["check_failed", "image_failed"].includes(d.status) ? (arr(d.problems)[0] || d.error || "Failed checks") : MC(d) === "error" ? "Metricool error" : unhosted(d) ? "Image not in repo" + (d.brand_post.host_error ? ": " + d.brand_post.host_error : "") : "");
   // Approved / Scheduled post whose image is not at the image repo (no media_url): the red dot means exactly this. Hosting still running (pending) is not an error.
   const unhosted = (d) => !!d.brand_post && !!d.brand_post.host_error;
   const stateOf = (d) => {
@@ -2382,7 +1959,7 @@ header + * { margin-top: 0; }
     let okN = 0; const bad = [];
     const names = hostBrands(all, brand);
     for (let i = 0; i < names.length; i++) {
-      hostBar(`Đang kiểm tra ảnh${names.length > 1 ? ` (${names[i]})` : ""}…`);
+      hostBar(`Checking images${names.length > 1 ? ` (${names[i]})` : ""}…`);
       const r = await postJson("/api/host-check", { brand: names[i], ...(only ? { posts: only.filter((id) => all.some((d) => d.id === id && d.brand === names[i])) } : {}) }).catch(() => offline);
       if (r.error) { bad.push({ id: "", title: names[i], why: r.error }); continue; }
       okN += r.ok_count || 0;
@@ -2392,20 +1969,20 @@ header + * { margin-top: 0; }
   }
   const hostResult = (all, brand, { okN, bad }) => {
     const fixable = bad.filter((b) => b.id);
-    toast(`${okN} ảnh OK, ${bad.length} lỗi`, bad.length ? "error" : "ok");
-    hostBar(`<span class="${bad.length ? "count-bad" : "ok-text"}">${okN} ảnh OK, ${bad.length} lỗi</span>` + bad.map((b) => `<div class="bad-text">${esc(b.title)}: ${esc(b.why)}</div>`).join("") + (fixable.length ? `<button class="btn primary" type="button" id="drFixBad">Gửi lại ${fixable.length} ảnh lỗi</button>` : ""));
+    toast(`${okN} images OK, ${bad.length} failed`, bad.length ? "error" : "ok");
+    hostBar(`<span class="${bad.length ? "count-bad" : "ok-text"}">${okN} images OK, ${bad.length} failed</span>` + bad.map((b) => `<div class="bad-text">${esc(b.title)}: ${esc(b.why)}</div>`).join("") + (fixable.length ? `<button class="btn" data-variant="soft" type="button" id="drFixBad">Resend ${fixable.length} failed images</button>` : ""));
     if ($("#drFixBad")) $("#drFixBad").onclick = async (e) => {
       if (runGuard()) return;
       const btn = e.currentTarget, ids = fixable.map((b) => b.id), failedNow = [];
       let last = "";
       for (let i = 0; i < ids.length; i++) {
-        btn.disabled = true; btn.textContent = `Đang gửi ${i + 1}/${ids.length}…`;
+        btn.disabled = true; btn.textContent = `Sending ${i + 1}/${ids.length}…`;
         const r = await postJson("/api/host-retry", { id: ids[i] }).catch(() => offline);
         if (r.error) { failedNow.push(fixable[i].title + ": " + r.error); if (r.error === last) break; last = r.error; } else last = "";
       }
-      hostBar("Đang kiểm tra lại…");
+      hostBar("Checking again…");
       const again = await checkImages(all, brand, ids);
-      for (const m of failedNow) again.bad.push({ id: "", title: "Gửi lại", why: m });
+      for (const m of failedNow) again.bad.push({ id: "", title: "Resend", why: m });
       hostResult(all, brand, { okN: again.okN, bad: again.bad });
       loadDrafts();
     };
@@ -2428,7 +2005,7 @@ header + * { margin-top: 0; }
     for (const b of $$("#drState button")) b.onclick = () => { drState = b.dataset.state; store.set("drState", drState); loadDrafts(); };
     const making = drafts.filter((d) => !stateOf(d) && d.status !== "rejected").length, failed = drafts.filter((d) => stateOf(d) && failedOf(d)).length;
     const lacking = drafts.filter((d) => ["approved", "scheduled"].includes(stateOf(d)) && unhosted(d));
-    $("#drExtra").innerHTML = [failed ? `<span class="count-bad">${failed} failed</span>` : "", making ? `${making} in progress` : "", lacking.length ? `<button class="btn" type="button" id="drRehostAll">Gửi lại tất cả (${lacking.length})</button>` : "", drafts.some((d) => ["approved", "scheduled"].includes(stateOf(d))) ? `<button class="btn" type="button" id="drCheckImg">Kiểm tra ảnh</button>` : ""].filter(Boolean).join(" · ");
+    $("#drExtra").innerHTML = [failed ? `<span class="count-bad">${failed} failed</span>` : "", making ? `${making} in progress` : "", lacking.length ? `<button class="btn" type="button" id="drRehostAll">Resend all (${lacking.length})</button>` : "", drafts.some((d) => ["approved", "scheduled"].includes(stateOf(d))) ? `<button class="btn" type="button" id="drCheckImg">Check images</button>` : ""].filter(Boolean).join(" · ");
     if ($("#drCheckImg")) $("#drCheckImg").onclick = async (e) => {
       if (runGuard()) return;
       const btn = e.currentTarget; btn.disabled = true;
@@ -2441,7 +2018,7 @@ header + * { margin-top: 0; }
       const btn = e.currentTarget, failedList = [];
       let last = "", stopped = false;
       for (let i = 0; i < lacking.length; i++) {
-        btn.disabled = true; btn.textContent = `Đang gửi ${i + 1}/${lacking.length}…`;
+        btn.disabled = true; btn.textContent = `Sending ${i + 1}/${lacking.length}…`;
         const r = await postJson("/api/host-retry", { id: lacking[i].id }).catch(() => offline);
         if (r.error) {
           failedList.push(`${titleOf(lacking[i])}: ${r.error}`);
@@ -2449,7 +2026,7 @@ header + * { margin-top: 0; }
           last = r.error;
         } else last = "";
       }
-      toast(failedList.length ? `Gửi lại ảnh: ${failedList.length} lỗi${stopped ? " (dừng vì lỗi lặp lại)" : ""}. ` + failedList.join(" | ") : `Đã gửi lại ảnh cho ${lacking.length} bài.`, failedList.length ? "error" : "ok");
+      toast(failedList.length ? `Resend images: ${failedList.length} failed${stopped ? " (stopped after repeated errors)" : ""}. ` + failedList.join(" | ") : `Images resent for ${lacking.length} posts.`, failedList.length ? "error" : "ok");
       loadDrafts();
     };
     redoBarDraw(everyDraft);
@@ -2458,14 +2035,14 @@ header + * { margin-top: 0; }
     $("#draftList").innerHTML = list.length ? `<div class="tiles">${list.map((d) => {
       const fail = failedOf(d), review = drState === "review" && !fail, live = liveIds(d.brand_post)[0];
       // Scheduled: "On Metricool" + its time (VN first, ET in brackets); Approved: "Waiting to send".
-      const bad = unhosted(d), hostTag = bad ? `<span class="status-tag c-red" title="${esc(d.brand_post.host_error)}">Ảnh chưa lên repo</span>` : "";
+      const bad = unhosted(d), hostTag = bad ? `<span class="status-tag c-red" title="${esc(d.brand_post.host_error)}">Image not in repo</span>` : "";
       const badge = hostTag + (drState === "scheduled" ? `<span class="status-tag c-green" title="Scheduled on Metricool (id ${esc(live?.id || "-")}); never sent again">On Metricool</span>` : drState === "approved" ? `<span class="status-tag c-amber" title="Approved, not on Metricool yet: the next Publish approved sends it">Waiting to send</span>` : "");
       const posted = drState === "posted" && liveIds(d.brand_post)[0];
       const when = live && drState === "scheduled" ? vnEt(live.publication, live.timezone) : posted ? `Posted ${vnEt(posted.publication, posted.timezone)}` : drState === "approved" ? "Not on Metricool yet" : "";
       return tile({ id: d.id, img: draftThumb(d), title: titleOf(d), idHtml: idRow(d.id),
         status: redoTag(d) + (fail ?`<span class="dot ${["approved", "scheduled"].includes(drState) && !bad ? "dot-amber" : "dot-red"}" title="${esc(fail)}"></span>` : "") + badge,
         sub: bad ? d.brand_post.host_error : when, subRight: String(d.created || "").slice(0, 10), subRightTip: d.created ? `Created ${String(d.created).slice(0, 16).replace("T", " ")}` : "", who: d.preview?.page_name || d.brand, whoTip: [d.brand, fail || (drState === "approved" ? "the next Publish approved sends it" : "")].filter(Boolean).join(" · "),
-        actions: review ? `<button class="btn primary" type="button" data-act="approve">Approve</button><button class="btn" type="button" data-act="drop">Drop</button>` : ["approved", "scheduled"].includes(drState) && d.brand_post && MC(d) !== "published" ? `${bad ? '<button class="btn" type="button" data-act="rehost">Gửi lại ảnh</button>' : ""}<button class="btn" type="button" data-act="unreview">Back to review</button>` : "" });
+        actions: review ? `<button class="btn" type="button" data-act="approve">Approve</button><button class="btn" type="button" data-act="drop">Drop</button>` : ["approved", "scheduled"].includes(drState) && d.brand_post && MC(d) !== "published" ? `${bad ? '<button class="btn" type="button" data-act="rehost">Resend images</button>' : ""}<button class="btn" type="button" data-act="unreview">Back to review</button>` : "" });
     }).join("")}</div>` : `<div class="meta">Nothing here.</div>`;
     // A tile is tied to its post by id (never by its position): tiles can be removed from the page at once and the list can change.
     wireTiles($("#draftList"), (i, card) => { const j = list.findIndex((x) => x.id === card?.dataset.id); if (j >= 0) openPreview(list[j], { list, i: j }); });
@@ -2476,9 +2053,9 @@ header + * { margin-top: 0; }
         if (runGuard()) return; 
         if (btn.dataset.act === "drop" && !confirm("Drop this post? It will not be used.")) return;
         if (btn.dataset.act === "rehost") {
-          btn.disabled = true; btn.textContent = "Đang gửi…"; msg.textContent = "";
+          btn.disabled = true; btn.textContent = "Sending…"; msg.textContent = "";
           const r = await postJson("/api/host-retry", { id: d.id }).catch(() => offline);
-          if (r.error) { toast("Gửi lại ảnh lỗi: " + r.error); } else toast("Ảnh đã lên repo: " + titleOf(d), "ok");
+          if (r.error) { toast("Resend failed: " + r.error); } else toast("Image is in the repo: " + titleOf(d), "ok");
           loadDrafts(); return;
         }
         if (btn.dataset.act === "unreview") {
@@ -2508,77 +2085,57 @@ header + * { margin-top: 0; }
     const t = b.textContent, ok = await copyText(b.dataset.copy || "");
     b.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { b.textContent = t; }, 1500);
   }, true);
-  // ----- Tạo lại: redo requests (draft folder redo-request.json through POST /api/redo), one run for all (POST /api/redo/run) -----
-  const redoTag = (d) => (d.redo && canRedo(d) ? `<span class="status-tag c-amber" title="Chờ tạo lại: ${d.redo.whole ? "cả bài" : "ảnh " + arr(d.redo.images).join(", ")}${d.redo.note ? " · " + esc(d.redo.note) : ""}">Tạo lại ${arr(d.redo.images).length}</span>` : "");
+  // ----- Tạo lại cả bài: a post's images are ONE set, so a redo request always remakes the whole set (draft folder
+  // redo-request.json through POST /api/redo { id, note } / { id, clear: true }); one run for all pending posts (POST /api/redo/run) -----
+  // Run tab name of a redo run (redo = { items, images, posts }): "Tạo lại 3 bài (12 ảnh)".
+  function redoRunName(x) { const n = Number(x?.posts) || arr(x?.items).length; return `Redo ${n} posts${x?.images ? ` (${x.images} images)` : ""}`; }
+  const redoLeft = (r) => (r.partial ? ` (${arr(r.images).length} images left)` : "");
+  const redoTag = (d) => (d.redo && canRedo(d) ? `<span class="status-tag c-amber" title="Waiting for whole-post redo${redoLeft(d.redo)}${d.redo.note ? " · " + esc(d.redo.note) : ""}">Whole-post redo</span>` : "");
   const canRedo = (d) => !d.brand_post && d.status !== "rejected";
   function redoBarDraw(all) {
-    const bar = $("#drRedoBar"), items = arr(all).filter((d) => d.redo && canRedo(d)), n = items.reduce((a, d) => a + arr(d.redo.images).length, 0);
+    const bar = $("#drRedoBar"), items = arr(all).filter((d) => d.redo && canRedo(d)), n = items.length, imgs = items.reduce((a, d) => a + arr(d.redo.images).length, 0);
     bar.hidden = !n;
     if (!n) { bar.innerHTML = ""; return; }
-    bar.innerHTML = `<span class="grow">Chờ tạo lại: <b>${n} ảnh</b> trong ${items.length} bài <span class="meta">(${items.map((d) => esc(d.id)).join(", ")})</span></span><button class="btn primary" type="button" id="drRedoRun" data-runlock>Chạy tạo lại (${n} ảnh)</button>`;
+    const label = `Run redo (${n} posts)`;
+    bar.innerHTML = `<span class="grow">Waiting for redo: <b>${n} posts</b> (${imgs} images) <span class="meta">(${items.map((d) => esc(d.id)).join(", ")})</span></span><button class="btn primary" type="button" id="drRedoRun" data-runlock>${label}</button>`;
     $("#drRedoRun").onclick = async (e) => {
       if (runGuard()) return;
-      if (!confirm(`Chạy tạo lại ${n} ảnh (${items.length} bài)? Một lượt Create chỉ làm lại các ảnh đã đánh dấu, không duyệt, không gửi Metricool.`)) return;
+      if (!confirm(`Redo the whole image set of ${n} posts (${imgs} images)? One Create run remakes all images of the marked posts; nothing is approved or sent to Metricool.`)) return;
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Starting…";
       const r = await postJson("/api/redo/run", {}).catch(() => offline);
-      if (r.error) { toast(r.error); btn.disabled = false; btn.textContent = `Chạy tạo lại (${n} ảnh)`; return; }
-      toast(`Đã bắt đầu tạo lại ${r.images} ảnh. Theo dõi ở tab Run.`, "ok");
+      if (r.error) { toast(r.error); btn.disabled = false; btn.textContent = label; return; }
+      toast(`Redo started for ${r.posts || n} posts (${r.images} images). Follow it on the Run tab.`, "ok");
       await loadAgentRun(); show("prompt");
     };
   }
-  // Preview side panel block: the post id, then one row per image (tag + Copy, Tạo lại toggle, note), "Tạo lại cả bài" + note, Save.
+  // Preview side panel block: the post id, the images (thumb opens it, tag + Copy), then ONE post-level control:
+  // note + "Tạo lại cả bài", or, when a request is pending, its state + "Bỏ yêu cầu".
   function redoBlock(d) {
-    const files = arr(d.images).length ? d.images : d.image_exists ? [d.image] : [], r = d.redo || { images: [], notes: {}, note: "", whole: false }, on = new Set(arr(r.images)), can = canRedo(d);
-    const rows = files.map((p, i) => { const n = i + 1, sel = on.has(n) && !r.whole, note = (r.notes || {})[n] || "";
-      return `<div class="redo-img${on.has(n) ? " on" : ""}" data-n="${n}"><img src="${img(p)}" alt="" data-rv="${i}">${idRow(imgTag(d.id, n))}
-        <div class="f">${can ? `<div class="row-actions"><button class="btn" type="button" data-redo-img="${n}" aria-pressed="${sel}">Tạo lại${n === 1 ? " (ảnh bìa)" : ""}</button></div>
-        <div class="f" ${sel ? "" : "hidden"}><label>Lý do / muốn sửa gì (ảnh ${n})</label><input class="redo-note" data-n="${n}" maxlength="300" value="${esc(note)}" placeholder="Không bắt buộc"></div>` : `<span class="meta">${n === 1 ? "Ảnh bìa" : `Ảnh ${n}`}</span>`}</div></div>`; }).join("");
-    const post = can ? `<div class="redo-post"><div class="row-actions"><button class="btn" type="button" data-redo-all aria-pressed="${!!r.whole}">Tạo lại cả bài</button></div>
-      <div class="f" ${r.whole || on.size ? "" : "hidden"}><label>Lý do / muốn sửa gì (cả bài)</label><input class="redo-note-all" maxlength="300" value="${esc(r.note || "")}" placeholder="Không bắt buộc"></div>
-      <div class="row-actions"><button class="btn primary" type="button" data-redo-save data-runlock>Lưu yêu cầu tạo lại</button>${r.at ? `<span class="meta">Đã lưu ${esc(when(r.at))}</span>` : ""}</div><div class="msg redo-msg"></div></div>` : `<div class="meta">${d.brand_post ? "Đã duyệt: Back to review trước khi tạo lại." : "Bài đã bỏ."}</div>`;
-    return `<div class="redo"><span class="label">Mã bài</span>${idRow(d.id)}${files.length ? `<span class="label">Ảnh (mã để copy · Tạo lại)</span>${rows}` : ""}${files.length ? post : ""}</div>`;
+    const files = arr(d.images).length ? d.images : d.image_exists ? [d.image] : [], r = d.redo, can = canRedo(d);
+    const rows = files.map((p, i) => `<div class="redo-img"><img src="${img(p)}" alt="${i ? `Image ${i + 1}` : "Cover image"}" title="Open image" data-rv="${i}">${idRow(imgTag(d.id, i + 1))}</div>`).join("");
+    const post = !can ? `<div class="meta">${d.brand_post ? "Approved: use Back to review before a redo." : "Post dropped."}</div>`
+      : r ? `<div class="redo-post"><div class="redo-wait">Waiting for whole-post redo${redoLeft(r)}${r.at ? ` · Saved ${esc(when(r.at))}` : ""}${r.note ? `<div class="meta">${esc(r.note)}</div>` : ""}</div>
+        <div class="row-actions"><button class="btn" type="button" data-redo-clear data-runlock>Cancel request</button></div><div class="msg redo-msg"></div></div>`
+      : `<div class="redo-post"><div class="f"><label for="redoNote-${esc(d.id)}">Reason / what to change (whole post)</label><input class="redo-note-all" id="redoNote-${esc(d.id)}" maxlength="300" placeholder="Optional"></div>
+        <div class="row-actions"><button class="btn primary" type="button" data-redo-save data-runlock>Redo whole post</button></div><div class="msg redo-msg"></div></div>`;
+    return `<div class="redo"><span class="label">Post ID</span>${idRow(d.id)}${files.length ? `<span class="label">Post images (IDs to copy)</span>${rows}${post}` : ""}</div>`;
   }
   function redoWire(box, d, reopen) {
-    const sync = () => {
-      const all = $("[data-redo-all]", box)?.getAttribute("aria-pressed") === "true";
-      for (const row of $$(".redo-img", box)) { const b = $("[data-redo-img]", row), sel = b?.getAttribute("aria-pressed") === "true"; row.classList.toggle("on", all || sel); const f = $(".redo-note", row)?.closest(".f"); if (f) f.hidden = !sel || all; }
-      const any = all || $$("[data-redo-img][aria-pressed=true]", box).length > 0, fa = $(".redo-note-all", box)?.closest(".f"); if (fa) fa.hidden = !any;
-    };
-    for (const b of $$("[data-redo-img]", box)) b.onclick = () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); $("[data-redo-all]", box)?.setAttribute("aria-pressed", "false"); sync(); };
-    const ab = $("[data-redo-all]", box); if (ab) ab.onclick = () => { const v = ab.getAttribute("aria-pressed") !== "true"; ab.setAttribute("aria-pressed", String(v)); if (v) for (const b of $$("[data-redo-img]", box)) b.setAttribute("aria-pressed", "false"); sync(); };
     for (const m of $$("[data-rv]", box)) m.onclick = () => reopen(Number(m.dataset.rv));
-    const save = $("[data-redo-save]", box); if (!save) return;
-    save.onclick = async () => {
+    const send = async (btn, payload) => {
       if (runGuard()) return;
-      const whole = $("[data-redo-all]", box)?.getAttribute("aria-pressed") === "true";
-      const images = whole ? [] : $$("[data-redo-img][aria-pressed=true]", box).map((b) => Number(b.dataset.redoImg));
-      const notes = Object.fromEntries($$(".redo-note", box).filter((i) => images.includes(Number(i.dataset.n)) && i.value.trim()).map((i) => [i.dataset.n, i.value.trim()]));
-      save.disabled = true;
-      const r = await postJson("/api/redo", { id: d.id, whole, images, note: $(".redo-note-all", box)?.value.trim() || "", notes }).catch(() => offline);
-      save.disabled = false;
-      const msg = $(".redo-msg", box);
-      if (r.error) { msg.innerHTML = errLine(r.error); return; }
+      btn.disabled = true;
+      const r = await postJson("/api/redo", { id: d.id, ...payload }).catch(() => offline);
+      btn.disabled = false;
+      if (r.error) { $(".redo-msg", box).innerHTML = errLine(r.error); return; }
       d.redo = r.cleared ? null : r.request; const i = drList.findIndex((x) => x.id === d.id); if (i >= 0) drList[i] = d;
-      toast(r.cleared ? `Đã bỏ yêu cầu tạo lại: ${d.id}` : `Đã lưu: tạo lại ${r.request.whole ? "cả bài" : "ảnh " + r.request.images.join(", ")} (${d.id})`, "ok");
-      msg.textContent = r.cleared ? "Không còn ảnh nào chờ tạo lại." : `Chờ tạo lại ${r.request.images.length} ảnh. Bấm "Chạy tạo lại" ở đầu trang Posts.`;
+      toast(r.cleared ? `Redo request cancelled: ${d.id}` : `Saved: whole-post redo ${d.id} (${arr(r.request.images).length} images). Press "Run redo" at the top of Posts.`, "ok");
+      const el = $(".redo", box); if (el) { el.outerHTML = redoBlock(d); redoWire(box, d, reopen); }
       loadDrafts();
     };
+    const save = $("[data-redo-save]", box); if (save) save.onclick = () => send(save, { whole: true, note: $(".redo-note-all", box)?.value.trim() || "" });
+    const clear = $("[data-redo-clear]", box); if (clear) clear.onclick = () => send(clear, { clear: true });
   }
-  // The card's ONE label: the latest step reached (Making → To review → Approved · waiting to send → Scheduled →
-  // Posted), Dropped, or Failed in red. A post recorded earlier as a Metricool draft (old) counts as approved and
-  // waiting: the next Create & publish run sends it as a scheduled post.
-  function stepOf(d) {
-    const bp = d.brand_post, mc = bp?.metricool;
-    if (d.status === "rejected") return ["Dropped", ""];
-    if (["check_failed", "image_failed"].includes(d.status)) return ["Failed", "c-red"];
-    if (mc === "error") return ["Failed (Metricool)", "c-red"];
-    if (mc === "published") return ["Posted", "c-green"];
-    if (mc === "scheduled") return ["Scheduled", "c-green"];
-    if (bp) return ["Approved · waiting to send", "c-amber"];
-    if (d.status === "ready") return ["To review", "c-amber"];
-    return ["Making", ""];
-  }
-  const stepTag = (d) => { const [t, c] = stepOf(d); return `<span class="status-tag ${c}">${esc(t)}</span>`; };
   // All steps (preview panel): checks, hosted image and Metricool once the post is written into the brand.
   // Size check of the draft image (draft.mjs size-check): measured proportions vs the limits.
 function sizeLine(d) {
@@ -2645,7 +2202,7 @@ function draftTags(d) {
       const media = m.type === "video" ? `<video src="${img(m.path)}" controls autoplay></video>` : `<img src="${img(m.path)}" alt="${esc(m.label)}">`;
       openOverlay(`${esc(m.label)}${items.length > 1 ? ` · ${i + 1}/${items.length}` : ""}${m.copy ? ` · <code>${esc(m.copy)}</code>` : ""}`,
         `<div class="lb-stage">${items.length > 1 ? `<button class="btn lb-nav" type="button" data-step="-1" aria-label="Previous">‹</button>` : ""}${media}${items.length > 1 ? `<button class="btn lb-nav" type="button" data-step="1" aria-label="Next">›</button>` : ""}</div>`,
-        (step) => { i = (i + step + items.length) % items.length; draw(); }, m.copy ? `<button class="btn copy-id" type="button" data-copy="${esc(m.copy)}" title="Copy ${esc(m.copy)}">Copy mã ảnh</button>` : "");
+        (step) => { i = (i + step + items.length) % items.length; draw(); }, m.copy ? `<button class="btn copy-id" type="button" data-copy="${esc(m.copy)}" title="Copy ${esc(m.copy)}">Copy image ID</button>` : "");
       for (const b of $$(".lb-nav", overlay)) b.onclick = (e) => { e.stopPropagation(); lbKeys(Number(b.dataset.step)); };
     };
     draw();
@@ -2719,7 +2276,7 @@ function draftTags(d) {
       <div class="meta">${d.inspiration_url ? `<a href="${esc(d.inspiration_url)}" target="_blank" rel="noopener">Reference post</a> · ` : ""}${d.metadata_clean ? `metadata removed${d.metadata_clean.pixels_identical ? "" : " (pixels CHANGED)"}` : "metadata not cleaned"}${d.watermark ? ` · watermark ${esc(d.watermark.position)}` : ""}${swap ? ` · ${d.logo_check ? "logo-free confirmed" : "logo-free not confirmed"}` : ""}</div>
       <div class="meta">${sizeLine(d)}</div>
       ${swap && d.reference_image ? `<div class="row-actions"><button class="btn" type="button" data-orig>Shop's original</button></div>` : ""}
-      ${canCancel ? `<div class="row-actions">${d.status === "ready" ? `<button class="btn primary" type="button" data-act="approve" title="Save to the brand and host the image; the next Create &amp; publish run schedules it in Metricool">Approve</button>` : ""}<button class="btn" type="button" data-act="cancel" title="Only before the post is approved">Drop</button></div>
+      ${canCancel ? `<div class="row-actions">${d.status === "ready" ? `<button class="btn" type="button" data-act="approve" title="Save to the brand and host the image; the next Create &amp; publish run schedules it in Metricool">Approve</button>` : ""}<button class="btn" type="button" data-act="cancel" title="Only before the post is approved">Drop</button></div>
         <div class="reject-box" hidden><input class="note" placeholder="Reason (optional)"><button class="btn" type="button" data-act="cancel-go">Confirm drop</button></div>` : ""}
       ${canUnreview ? `<div class="row-actions"><button class="btn" type="button" data-act="unreview" title="Undo the approval: the post goes back to To review and its hosted image is removed">Back to review</button></div>` : ""}
       ${redoBlock(d)}
@@ -2840,7 +2397,7 @@ function draftTags(d) {
       + dotRow(g.signed_in, "GitHub (image host)", g.signed_in ? esc(g.login) : g.installed ? "Not signed in (gh auth login)" : "gh CLI not installed")
       + dotRow(m.user_id ? true : null, "Metricool", `${m.user_id ? `account ${esc(m.user_id)} · ` : ""}${arr(m.brands).length} brands <span class="meta">via the Claude/ChatGPT connector</span>`);
     $("#setReqs").innerHTML = a.requirements.map((r) => dotRow(r.ok, r.name, r.ok ? `v${esc(r.version || "?")}` : "Not installed",
-      r.action === "install" ? `<button class="btn primary" type="button" data-install>Install</button>` : "")).join("");
+      r.action === "install" ? `<button class="btn" type="button" data-install>Install</button>` : "")).join("");
     if ($("#setLogin")) $("#setLogin").onclick = () => setupStep("login");
     for (const b of $$("#setReqs [data-install]")) b.onclick = () => setupStep("install");
   });
@@ -2849,7 +2406,7 @@ function draftTags(d) {
   let loginTimer = 0;
   async function setupStep(step) {
     const msg = $("#setLoginMsg");
-    for (const b of $$("#page-settings fieldset .btn")) b.disabled = true;
+    for (const b of $$("#page-settings .card .btn")) b.disabled = true;
     msg.innerHTML = `<span class="meta">${step === "login" ? "Opening the ChatGPT sign-in page in Chrome…" : "Installing Codex CLI…"}</span>`;
     if (step === "login") loginTimer = setInterval(async () => {
       const { code } = await getJson("/api/setup-login").catch(() => ({}));
@@ -2859,7 +2416,7 @@ function draftTags(d) {
     }, 1000);
     const r = await postJson("/api/setup-step", { step }).catch(() => offline);
     clearInterval(loginTimer); delete msg.dataset.code;
-    for (const b of $$("#page-settings fieldset .btn")) b.disabled = false;
+    for (const b of $$("#page-settings .card .btn")) b.disabled = false;
     applyRunLock(); // a run may have started meanwhile: the lock wins
     if (r.superseded) return;
     msg.innerHTML = r.error ? errLine(r.error) : `<span class="ok-text">${step === "login" ? "Signed in." : "Installed."}</span>`;
@@ -2867,23 +2424,23 @@ function draftTags(d) {
   }
   $("#setRecheck").onclick = () => loadAccounts();
   // Cách chạy + Model: every AI choice; each change saves at once (Đã lưu) and the Run tab summary follows.
-  const AI_EFFORTS = [["", "Mặc định"], ["low", "Thấp"], ["medium", "Vừa"], ["high", "Cao"], ["xhigh", "Rất cao"], ["max", "Tối đa"]];
+  const AI_EFFORTS = [["", "Default"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]];
   const aiOpts = (list, cur) => list.map(([k, t]) => `<option value="${esc(k)}"${k === cur ? " selected" : ""}>${esc(t)}</option>`).join("");
   let aiSaved = null, aiBusy = false;
   const aiMark = (html) => { const m = $("#aiMsg"); if (m) m.innerHTML = html; };
   function renderAI(s) {
     aiSaved = s; const a = s.agent || {}, cre = agentOfCfg(a, "create"), res = agentOfCfg(a, "research");
     const clM = a.claude_model || "claude-sonnet-4-6", clKnown = clFlat().some((m) => m.id === clM);
-    $("#aiClModel").innerHTML = (agentModels?.claude || []).map((g) => `<optgroup label="${esc(g.family)}">${g.models.map((m) => `<option value="${esc(m.id)}"${m.id === clM ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</optgroup>`).join("") + `<option value="__other"${clKnown ? "" : " selected"}>Khác…</option>`;
+    $("#aiClModel").innerHTML = (agentModels?.claude || []).map((g) => `<optgroup label="${esc(g.family)}">${g.models.map((m) => `<option value="${esc(m.id)}"${m.id === clM ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</optgroup>`).join("") + `<option value="__other"${clKnown ? "" : " selected"}>Other…</option>`;
     $("#aiClOther").value = clKnown ? "" : clM; $("#aiClOtherBox").hidden = clKnown;
     $("#aiClEffort").innerHTML = aiOpts(AI_EFFORTS, a.claude_effort || "");
     const cxList = agentModels?.codex || [], cxM = a.codex_model || "";
-    $("#aiCxModel").innerHTML = `<option value="">Mặc định</option>` + cxList.map((m) => `<option value="${esc(m.slug)}"${m.slug === cxM ? " selected" : ""}>${esc(m.name)}</option>`).join("") + (cxM && !cxList.some((m) => m.slug === cxM) ? `<option value="${esc(cxM)}" selected>${esc(cxM)}</option>` : "");
-    const fillCx = (keep) => { const m = cxList.find((x) => x.slug === $("#aiCxModel").value), list = m ? m.efforts : [...new Set(cxList.flatMap((x) => x.efforts))]; $("#aiCxEffort").innerHTML = `<option value="">Mặc định</option>` + list.map((e) => `<option value="${esc(e)}"${e === keep ? " selected" : ""}>${esc(e[0].toUpperCase() + e.slice(1))}</option>`).join("") + (keep && !list.includes(keep) ? `<option value="${esc(keep)}" selected>${esc(keep)}</option>` : ""); };
+    $("#aiCxModel").innerHTML = `<option value="">Default</option>` + cxList.map((m) => `<option value="${esc(m.slug)}"${m.slug === cxM ? " selected" : ""}>${esc(m.name)}</option>`).join("") + (cxM && !cxList.some((m) => m.slug === cxM) ? `<option value="${esc(cxM)}" selected>${esc(cxM)}</option>` : "");
+    const fillCx = (keep) => { const m = cxList.find((x) => x.slug === $("#aiCxModel").value), list = m ? m.efforts : [...new Set(cxList.flatMap((x) => x.efforts))]; $("#aiCxEffort").innerHTML = `<option value="">Default</option>` + list.map((e) => `<option value="${esc(e)}"${e === keep ? " selected" : ""}>${esc(e[0].toUpperCase() + e.slice(1))}</option>`).join("") + (keep && !list.includes(keep) ? `<option value="${esc(keep)}" selected>${esc(keep)}</option>` : ""); };
     fillCx(a.codex_effort || "");
     $("#aiCxModel").onchange = () => { const v = $("#aiCxEffort").value, m = cxList.find((x) => x.slug === $("#aiCxModel").value); fillCx(m && !m.efforts.includes(v) ? "" : v); aiSave(); };
     const agM = a.agy_model || "", agGroups = agentModels?.agy || [], agKnown = !agM || agGroups.some((g) => g.models.some((m) => m.id === agM));
-    $("#aiAgModel").innerHTML = `<option value="">Mặc định</option>` + agGroups.map((g) => `<optgroup label="${esc(g.family)}">${g.models.map((m) => `<option value="${esc(m.id)}"${m.id === agM ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</optgroup>`).join("") + (agKnown ? "" : `<option value="${esc(agM)}" selected>${esc(agM)}</option>`);
+    $("#aiAgModel").innerHTML = `<option value="">Default</option>` + agGroups.map((g) => `<optgroup label="${esc(g.family)}">${g.models.map((m) => `<option value="${esc(m.id)}"${m.id === agM ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</optgroup>`).join("") + (agKnown ? "" : `<option value="${esc(agM)}" selected>${esc(agM)}</option>`);
     $("#aiAgEffort").innerHTML = aiOpts(AI_EFFORTS.filter(([k]) => k !== "max"), a.agy_effort === "max" ? "" : a.agy_effort || ""); // agy has no max effort
         $("#aiClEffort").onchange = aiSave; $("#aiAgModel").onchange = aiSave; $("#aiAgEffort").onchange = aiSave;
     $("#aiClModel").onchange = () => { const o = $("#aiClModel").value === "__other"; $("#aiClOtherBox").hidden = !o; if (o) $("#aiClOther").focus(); else aiSave(); };
@@ -2893,12 +2450,12 @@ function draftTags(d) {
   async function aiSave() { if (aiBusy) { aiPending = true; return; } aiBusy = true; try { do { aiPending = false; await aiSaveOnce(); } while (aiPending); } finally { aiBusy = false; } } // a change made while a save runs is saved right after it
   async function aiSaveOnce() {
     const clV = $("#aiClModel").value === "__other" ? $("#aiClOther").value.trim() : $("#aiClModel").value;
-    if (!/^[A-Za-z0-9._\-\[\]]{1,60}$/.test(clV)) { aiMark(errLine("Mã model: chữ, số, . _ - [ ]")); return; }
+    if (!/^[A-Za-z0-9._\-\[\]]{1,60}$/.test(clV)) { aiMark(errLine("Model ID: letters, digits, . _ - [ ]")); return; }
     const body = { agent: { claude_model: clV, claude_effort: $("#aiClEffort").value, codex_model: $("#aiCxModel").value, codex_effort: $("#aiCxEffort").value, agy_model: $("#aiAgModel").value, agy_effort: $("#aiAgEffort").value } };
     aiMark("…");
     const r = await postJson("/api/settings", { settings: body }).catch(() => offline);
     if (r.error) { aiMark(errLine(r.error)); if (aiSaved) renderAI(aiSaved); return; }
-    aiMark(`<span class="ok-text">Đã lưu</span>`);
+    aiMark(`<span class="ok-text">Saved</span>`);
     const g = await getJson("/api/settings").catch(() => null); if (g?.settings) { aiSaved = g.settings; agentCfg = g.settings.agent || {}; cfgImage = g.settings.image_engine || ""; showRunModel(); try { syncRunPickers(); syncFlowOnly(); regenerate(); } catch {} }
   }
   const loadSettings = safely("#settingsView", async () => {

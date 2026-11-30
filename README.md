@@ -20,7 +20,9 @@ Agent (Claude Code hoặc Codex) làm việc; app chỉ để xem, duyệt và q
    - Claude Code: thêm connector Metricool trong claude.ai.
    - Codex: `codex mcp add metricool --url https://ai.metricool.com/mcp` rồi `codex mcp login metricool`.
 3. **Playwright MCP** chạy trên profile Chrome riêng của tool (đăng nhập một lần ở Run tab > Browser, các lần chạy sau dùng nền, headless): không cần `npm install`.
-4. Mở app: nhấp đúp `start-app.cmd` (Windows) hoặc `start-app.command` (macOS).
+4. Mở app: nhấp đúp `start-app.cmd` (Windows) hoặc `start-app.command` (macOS). App mở thành một **tab trình duyệt thường** tại `http://127.0.0.1:46283/` (cổng cố định 46283, không tự đổi cổng; nếu bị chương trình khác dùng, app báo bằng tiếng Việt rồi thoát). Server vẫn chạy nền; dừng bằng `stop-app.cmd`. Cửa sổ app cũ (WebView2): `start-app.cmd --window`.
+   - **Đăng nhập luôn bắt buộc** (cả máy này lẫn mạng LAN). Mật khẩu mặc định lần đầu: `admin123`. Lần chạy đầu tạo `workspace/secrets/auth.json` (chỉ giữ hash scrypt có salt, nằm trong gitignore). Đổi mật khẩu ở **Settings > Password**.
+   - **Mạng nội bộ:** `start-app.cmd --lan` (hoặc `./start-app.command --lan`, hoặc biến `SA_HOST=0.0.0.0`) mở app cho máy khác theo IP của máy này; mặc định vẫn là 127.0.0.1. Settings > Network access hiện địa chỉ. **Đổi mật khẩu mặc định trước khi dùng `--lan`.**
    Thiếu gì thì app tự mở tab **Settings** để báo.
 
 ## Thêm một thương hiệu
@@ -98,7 +100,7 @@ Sửa xong bấm Reload (hoặc mở lại app).
 ## Cấu trúc
 
 ```
-start-app.cmd / .command   mở app
+start-app.cmd / .command   mở app (tab trình duyệt, cổng 46283; --lan, --window); stop-app.cmd dừng server
 ui/, src/server.mjs        giao diện + máy chủ cục bộ
 core/                      vỏ app (launch, setup, update)
 scripts/                   các bước: research, store, ideas, draft, finalize, host-image, metricool-mcp…

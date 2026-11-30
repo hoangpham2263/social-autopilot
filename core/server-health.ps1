@@ -25,17 +25,17 @@ function Test-HubPortFree([int]$PortNumber) {
 function Select-HubServerPort([int]$BasePort,[string]$AddressFile) {
     try {
         $saved=Get-Content -LiteralPath $AddressFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        if($saved.root -eq $serverRoot -and $saved.service -eq $serverService -and $saved.port -ge $BasePort -and $saved.port -le ($BasePort+20)){
+        if($saved.root -eq $serverRoot -and $saved.service -eq $serverService -and $saved.port -ge $BasePort -and $saved.port -le $BasePort){
             $port=[int]$saved.port
             if(Test-HubServer){return $port}
         }
     } catch {}
     $firstFree=0
-    for($candidate=$BasePort;$candidate -le ($BasePort+20);$candidate++){
+    for($candidate=$BasePort;$candidate -le $BasePort;$candidate++){
         $port=$candidate
         if(Test-HubPortFree $candidate){if(-not $firstFree){$firstFree=$candidate};continue}
         if(Test-HubServer){return $candidate}
     }
     if($firstFree){return $firstFree}
-    throw 'Không tìm được cổng trống cho Social Autopilot. Đóng các phiên cũ rồi mở lại.'
+    throw 'Không mở được Social Autopilot: cổng cố định đang bị chương trình khác dùng. Đóng chương trình đó rồi mở lại.'
 }

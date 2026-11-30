@@ -12,3 +12,6 @@ workspace/secrets/
 # own browser profile (holds logins; default is under /workspace/ above)
 /workspace/browser-profile/
 browser-profile/
+
+# clutter from Playwright MCP runs (console logs, screenshots)
+.playwright-mcp/

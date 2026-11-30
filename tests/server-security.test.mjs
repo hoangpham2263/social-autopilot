@@ -17,6 +17,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'social-autopilot-sec-'));
 const port = 48100 + Math.floor(Math.random() * 90);
 const base = `http://127.0.0.1:${port}`;
 let server, token;
+// The login is always required: sign in with the first-run password (a fresh workspace seeds it) and send the cookie on every request.
+let cookie = "";
+const realFetch = globalThis.fetch;
+globalThis.fetch = (u, o = {}) => realFetch(u, cookie ? { ...o, headers: { cookie, ...(o.headers || {}) } } : o);
+const signIn = async (t) => { const r = await realFetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json", "x-sa-token": t }, body: JSON.stringify({ password: "admin123" }) }); cookie = String(r.headers.get("set-cookie") || "").split(";")[0]; };
 
 // Raw request (fetch cannot set Host).
 const raw = (p, { method = 'GET', headers = {}, data } = {}) => new Promise((done, fail) => {
@@ -37,6 +42,7 @@ test.before(async () => {
   }
   token = /<meta name="sa-token" content="([0-9a-f]+)">/.exec(await (await fetch(base + '/')).text())?.[1];
   assert.ok(token, 'token in the served page');
+  await signIn(token);
 });
 test.after(async () => {
   // core/launch.ps1 quits with a bare POST (no token) when the window closes: still allowed for a non-browser client.

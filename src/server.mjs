@@ -1,15 +1,17 @@
 // Social Autopilot's window (ui/) served on localhost, on macOS and Windows alike. A thin layer over scripts/: every
 // read and write goes through the same functions the agents run (scripts/*.mjs), so the UI has no workflow
-// logic of its own. core/launch.ps1 starts this file with --no-open and finds it by /api/root; each install gets its own
-// port from its folder (47000 + hash), SA_PORT overrides.
+// logic of its own. core/launch.ps1 starts this file and finds it by /api/root. ONE fixed port (46283, no fallback;
+// SA_PORT overrides, for tests). Default bind 127.0.0.1; --lan or SA_HOST=0.0.0.0 only changes the bind. A login is ALWAYS
+// required (src/auth.mjs): every page and API except the login page, /api/root and the one-time-token collect routes.
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, statSync, renameSync, appendFileSync, createReadStream, rmSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, statSync, renameSync, appendFileSync, createReadStream, rmSync, writeFileSync } from "node:fs";
 import { join, dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { COOKIE, clientIp, createAuth, lanUrls, parseCookies, viaProxy } from "./auth.mjs";
 import { createConfigApi } from "../core/setup/config-api.mjs";
-import { PWSH, toolEnv, psCommand, appWindow, findTool, runTool } from "../core/platform.mjs";
+import { PWSH, toolEnv, psCommand, findTool, runTool } from "../core/platform.mjs";
 import { CODEX_FALLBACK, CLAUDE_GROUPS, parseCodexModels, AGY_FALLBACK, agyGroups, parseAgyModels } from "../scripts/agent-models.mjs";
 import { homedir } from "node:os";
 import { workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, linkMetricool, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
@@ -39,9 +41,10 @@ import { runVisitCheck, visitResults, clearVisitResults, visitActive, visitProgr
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
-const BASE_PORT = Number(process.env.SA_PORT || 47000 + (parseInt(createHash("sha1").update(root).digest("hex").slice(0, 6), 16) % 1000));
-let PORT = BASE_PORT;
+const BASE_PORT = Number(process.env.SA_PORT || 46283);
+const PORT = BASE_PORT;
 const logs = join(workspace, "logs");
+const auth = createAuth(workspace);
 // Run now: headless Claude for one mode (core/setup/agent-run.mjs); one run at a time, killed when this server stops.
 // When a run ends the result goes to the run log (Log tab) like a prompt run: the agent normally writes it (runlog.mjs add); this only fills in when it did not (failed, stopped, timeout, or forgot).
 // Antigravity CLI (agy): PATH first, then its usual install folder.
@@ -52,7 +55,7 @@ const agentRun = createAgentRunner({ toolRoot: root, workspace, unfinished: (st)
   loginWindowOpen: () => { const d = browserSettings(settings(), root).profileDir; return visitActive() || (existsSync(d) && profileLocked(d)); },
   browserCheck: (dir) => profileProblem({ dir, exists: existsSync(dir), locked: false }),
   onEnd: (st) => {
-  if (st.redo) { try { clearDoneRedos(); } catch {} } // Tạo lại: requests whose images were made again are cleared, the rest stays pending
+  if (st.redo) { try { clearDoneRedos(); } catch {} } // Tạo lại: posts whose whole set was made again are cleared, the rest of a set stays pending
   if (st.mode === "sync") return; // a brand-list refresh is not a Create/Publish run: no entry in the Log tab
   const lastLog = listLogs({ mode: st.mode, limit: 1 })[0];
   if (lastLog && Date.parse(lastLog.ended) >= Date.parse(st.started)) return;
@@ -78,7 +81,7 @@ const logError = (where, text) => {
 process.on("uncaughtException", (e) => { logError("Máy chủ Social Autopilot", e.stack || e); process.exit(1); });
 process.on("unhandledRejection", (e) => logError("Máy chủ Social Autopilot", e?.stack || e));
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 const IMAGE_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 const CORE_ASSETS = ["tool.css", "hub.js"];
 const version = () => { try { return readFileSync(join(root, "workspace", "version.txt"), "utf8").trim(); } catch { return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version || ""; } };
@@ -142,14 +145,16 @@ const draftId = (b) => {
 // core/assets/hub.js and core/setup/page.js send it).
 const TOKEN = randomBytes(24).toString("hex");
 const hosts = () => [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
+// Pages and writes: in LAN mode the machine's own addresses answer too (the login guards them); the collect routes stay loopback-only.
+const pageHosts = () => (auth.lan ? [...hosts(), ...lanUrls(PORT).map((u) => new URL(u).host)] : hosts());
 const BOOT = `<meta name="sa-token" content="${TOKEN}">`;
 const withBoot = (html) => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + BOOT) : BOOT + html);
 const sameToken = (v) => { const a = Buffer.from(String(v || "")), b = Buffer.from(TOKEN); return a.length === b.length && timingSafeEqual(a, b); };
 function refuse(req, path) {
-  if (!hosts().includes(String(req.headers.host || "").toLowerCase())) return "This server only accepts requests to its own 127.0.0.1 or localhost address.";
+  if (!pageHosts().includes(String(req.headers.host || "").toLowerCase())) return "This server only accepts requests to its own 127.0.0.1 or localhost address.";
   if (req.method === "GET" || req.method === "HEAD") return "";
   const origin = req.headers.origin;
-  if (origin !== undefined && !hosts().map((h) => `http://${h}`).includes(origin)) return "Requests from other pages are blocked.";
+  if (origin !== undefined && !pageHosts().map((h) => `http://${h}`).includes(origin)) return "Requests from other pages are blocked.";
   // core/launch.ps1 closes the server with a bare POST /api/quit when the window closes: allowed only from a non-browser
   // client (browsers always send Origin and Sec-Fetch-Site on a POST).
   if (path === "/api/quit" && origin === undefined && !req.headers["sec-fetch-site"]) return "";
@@ -179,7 +184,7 @@ const allowedFile = (p) => { const full = resolve(p); return full.startsWith(wor
 
 function restart() {
   const out = openSync(logFile("server.log"), "a");
-  spawn(process.execPath, [join(here, "server.mjs"), "--no-open"], { cwd: root, detached: true, windowsHide: true, stdio: ["ignore", out, out], env: { ...process.env, SA_WAIT_PORT: "1" } }).unref();
+  spawn(process.execPath, [join(here, "server.mjs"), ...process.argv.slice(2)], { cwd: root, detached: true, windowsHide: true, stdio: ["ignore", out, out], env: { ...process.env, SA_WAIT_PORT: "1" } }).unref();
   setTimeout(() => process.exit(0), 300);
 }
 
@@ -204,6 +209,9 @@ const findDraftOrThrow = (id) => { if (!listDrafts().some((d) => d.id === id)) t
 // A page's request: a function from scripts/ that may throw; its message goes back as { error }.
 const api = async (res, fn) => { try { send(res, 200, await fn()); } catch (e) { send(res, 400, { error: e.message }); } };
 
+// A page that does not exist (logged-in users): a small branded page with a link home.
+const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found - Social Autopilot</title><link rel="icon" type="image/svg+xml" href="/icon.svg"><script src="/js/boot.js"></script><link rel="stylesheet" href="/vendor/basecoat-1.3.0.min.css"><link rel="stylesheet" href="/css/hp.css"></head><body><main class="login-wrap"><div class="login-card"><div class="brand"><strong class="brand-name">Social Autopilot</strong></div><h1>Page not found</h1><p>This address does not exist in the app.</p><a class="btn" data-variant="default" href="/">Back to Social Autopilot</a></div></main></body></html>`;
+const notFoundPage = (res) => { res.writeHead(404, { "content-type": TYPES[".html"], "content-length": Buffer.byteLength(NOT_FOUND), "cache-control": "no-store" }); res.end(NOT_FOUND); };
 const sendHtml = (res, file) => {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
   const html = withBoot(readFileSync(file, "utf8"));
@@ -242,7 +250,39 @@ async function handle(req, res) {
   const refused = refuse(req, path);
   if (refused) return send(res, 403, { error: refused });
   if (req.method !== "GET" && req.method !== "HEAD") { cache.clear(); res.on("finish", () => cache.clear()); }
-  if (path === "/api/root") return send(res, 200, { root, service: "social-autopilot", protocol: 1, version: version(), pid: process.pid });
+  const ip = clientIp(req), loopback = ip === "::1" || ip.startsWith("127."), authed = auth.validCookie(parseCookies(req.headers.cookie)[COOKIE]);
+  if (path === "/api/root") return send(res, 200, { service: "social-autopilot", protocol: 1, version: version(), pid: process.pid, ...(loopback && !viaProxy(req) ? { root } : {}) });
+  if (path === "/api/session" && req.method === "GET") return send(res, 200, { lan: auth.lan, authed, defaultPassword: authed && auth.usingDefault() });
+  const fail = (m, status) => Object.assign(new Error(m), { status });
+  const authApi = async (fn) => { try { send(res, 200, await fn()); } catch (e) { send(res, e.status || 400, { error: e.message }); } };
+  if (path === "/api/login" && req.method === "POST") return authApi(async () => {
+    if (auth.throttled("login", ip)) throw fail("Too many attempts. Wait a minute.", 429);
+    const b = await body(req);
+    if (!auth.checkPassword(b.password ?? "")) { auth.recordFailure("login", ip); throw fail("Wrong password.", 401); }
+    res.setHeader("Set-Cookie", auth.cookieHeader(auth.makeCookie(), 12 * 3600));
+    return { ok: true };
+  });
+  if (path === "/api/password" && req.method === "POST") return authApi(async () => {
+    if (!authed) throw fail("Login required", 401);
+    if (auth.throttled("password", ip)) throw fail("Too many attempts. Wait a minute.", 429);
+    const b = await body(req);
+    if (!auth.checkPassword(b.current ?? "")) { auth.recordFailure("password", ip); throw fail("Current password is wrong.", 401); }
+    try { auth.setPassword(b.next ?? ""); } catch (e) { throw fail(e.message, 400); }
+    res.setHeader("Set-Cookie", auth.cookieHeader(auth.makeCookie(), 12 * 3600)); // the old session ended with the old key
+    return { ok: true };
+  });
+  if (path === "/api/logout" && req.method === "POST") { if (authed) auth.invalidateSessions(); res.setHeader("Set-Cookie", auth.cookieHeader("", 0)); return send(res, 200, { ok: true }); }
+  // Everything below needs a session: API calls get 401, pages go to the login page. The launcher's bare POST /api/quit (loopback, no Origin) stays allowed.
+  const bareQuit = path === "/api/quit" && req.method === "POST" && loopback && req.headers.origin === undefined && !viaProxy(req);
+  const publicStatic = path === "/login" || path === "/login.html" || path === "/icon.svg" || path === "/js/login.js" || path === "/js/boot.js" || path === "/js/pw-toggle.js" || path === "/css/pw-toggle.css" || path === "/css/hp.css" || path.startsWith("/vendor/") || path.startsWith("/fonts/");
+  if (!authed && !bareQuit && !publicStatic) {
+    if (path.startsWith("/api/") || path === "/avatar" || path === "/file") return send(res, 401, { error: "Login required" });
+    res.writeHead(302, { Location: "/login" + (path === "/" || path === "/login.html" ? "" : "?next=" + encodeURIComponent(req.url)), "cache-control": "no-store" }); return res.end();
+  }
+  // /login is the clean address of the login page (/login.html redirects there); a signed-in user does not need it.
+  if (req.method === "GET" && path === "/login.html") { res.writeHead(301, { Location: "/login" + url.search, "cache-control": "no-store" }); return res.end(); }
+  if (req.method === "GET" && path === "/login" && authed) { res.writeHead(302, { Location: "/", "cache-control": "no-store" }); return res.end(); }
+  if (path === "/api/network" && req.method === "GET") return send(res, 200, { lan: auth.lan, host: auth.host, port: PORT, defaultPassword: auth.usingDefault(), urls: auth.lan ? lanUrls(PORT) : [], local: `http://127.0.0.1:${PORT}/` });
   if (path === "/api/client-error" && req.method === "POST") {
     const { message = "", stack = "" } = await body(req).catch(() => ({}));
     logError("Giao diện Social Autopilot", [message, stack].filter(Boolean).join("\n").slice(0, 4000));
@@ -375,18 +415,18 @@ async function handle(req, res) {
     const st = agentRun.status(), key = st.active && st.mode === String(b.mode ?? "") ? st.pipe_id || "" : "";
     return { run: newRun(String(b.mode ?? ""), { brands, agent: typeof b.agent === "string" ? b.agent.slice(0, 40) : "", key }) };
   });
-  // Posts > Preview > Tạo lại: one draft's redo request (images [n], whole, note, notes {n: text}); no image marked = cleared.
-  if (path === "/api/redo" && req.method === "GET") return api(res, () => { const items = pendingRedos(); return { items: items.map(({ dir, ...x }) => x), images: items.reduce((a, x) => a + x.images.length, 0), brands: [...new Set(items.map((x) => x.brand))].sort(), engine: imageEngine(settings()), agent: agentFor(settings(), "create") }; });
-  if (path === "/api/redo" && req.method === "POST") return api(res, async () => { const b = await body(req); return setRedo(draftId(b), { images: b.images, whole: b.whole === true, note: b.note, notes: b.notes }); });
-  // "Chạy tạo lại (N ảnh)": ONE Create-mode run for every pending request; the prompt is built here (scripts/redo.mjs redoPrompt).
+  // Posts > Preview > Tạo lại cả bài: one draft's redo request, always the WHOLE image set + one note ({ id, note }); { clear: true } or an empty request = cleared (images/whole of older clients still mean "the whole set").
+  if (path === "/api/redo" && req.method === "GET") return api(res, () => { const items = pendingRedos(); return { items: items.map(({ dir, ...x }) => x), posts: items.length, images: items.reduce((a, x) => a + x.images.length, 0), brands: [...new Set(items.map((x) => x.brand))].sort(), engine: imageEngine(settings()), agent: agentFor(settings(), "create") }; });
+  if (path === "/api/redo" && req.method === "POST") return api(res, async () => { const b = await body(req); return setRedo(draftId(b), { clear: b.clear === true, images: b.images, whole: b.whole === true, note: b.note }); });
+  // "Chạy tạo lại (N bài)": ONE Create-mode run remakes the whole image set of every pending post; the prompt is built here (scripts/redo.mjs redoPrompt).
   if (path === "/api/redo/run" && req.method === "POST") { await body(req).catch(() => ({}));
     try {
       if (agentRun.status().active) return send(res, 409, { error: "A run is active: wait for it or press Stop." });
       const items = pendingRedos(), s = settings(), engine = imageEngine(s), agent = agentFor(s, "create");
       const prompt = redoPrompt({ items, engine, agent, browser: engine === "flow" ? browserInfo({ settings: s, toolRoot: root, workspace, runActive: false }) : {}, brands: discovered().brands });
       const images = items.reduce((a, x) => a + x.images.length, 0);
-      const r = agentRun.start({ mode: "create", prompt, brands: [...new Set(items.map((x) => x.brand))].sort(), imageEngine: engine, threads: 1, redo: { items: items.map((x) => ({ id: x.id, images: x.images })), images } });
-      return send(res, r.status, r.ok ? { ok: true, run_id: r.run_id, mode: r.mode, started: r.started, brands: r.brands, images } : { error: r.error });
+      const r = agentRun.start({ mode: "create", prompt, brands: [...new Set(items.map((x) => x.brand))].sort(), imageEngine: engine, threads: 1, redo: { items: items.map((x) => ({ id: x.id, images: x.images })), images, posts: items.length } });
+      return send(res, r.status, r.ok ? { ok: true, run_id: r.run_id, mode: r.mode, started: r.started, brands: r.brands, images, posts: items.length } : { error: r.error });
     } catch (e) { return send(res, 400, { error: e.message }); } }
   if (path === "/api/drafts") return api(res, () => ({ drafts: draftsData(get("brand"), get("status")) }));
   if (path === "/api/queue") return api(res, () => queueReport({ brand: get("brand") || undefined }));
@@ -531,34 +571,34 @@ async function handle(req, res) {
   if (path === "/icon.svg") return sendFile(res, join(root, "icon.svg"));
   const asset = /^\/core\/assets\/([\w.-]+)$/.exec(path);
   if (asset) return CORE_ASSETS.includes(asset[1]) ? sendFile(res, join(root, "core", "assets", asset[1])) : (res.writeHead(404), res.end());
-  const rel = path === "/" ? "index.html" : path.slice(1);
+  const rel = path === "/" ? "index.html" : path === "/login" ? "login.html" : path.slice(1);
   const file = resolve(root, "ui", rel);
-  if (!file.startsWith(resolve(root, "ui") + sep)) { res.writeHead(404); return res.end(); }
+  if (!file.startsWith(resolve(root, "ui") + sep) || !existsSync(file) || !statSync(file).isFile()) return path.startsWith("/api/") ? (res.writeHead(404), res.end()) : notFoundPage(res);
   return extname(file).toLowerCase() === ".html" ? sendHtml(res, file) : sendFile(res, file);
 }
 
 const server = createServer((req, res) => handle(req, res).catch((e) => send(res, 500, { error: e.message })));
+// ONE fixed port, no fallback: already this tool -> just say so; taken by something else -> a clear message and exit.
 function listen(attempt = 0) {
   server.once("error", (e) => {
     // The old server is still closing after an update or a reload.
     if (e.code === "EADDRINUSE" && process.env.SA_WAIT_PORT && attempt < 50) return setTimeout(() => listen(attempt + 1), 200);
     if (e.code === "EADDRINUSE") {
-      // Already running for this folder: just show it. Another program on the port: try the next one.
       return fetch(`http://127.0.0.1:${PORT}/api/root`).then((r) => r.json()).then((info) => {
-        if (info.root !== root) throw new Error("other");
-        if (!process.argv.includes("--no-open")) appWindow(`http://127.0.0.1:${PORT}/`);
+        if (info.service !== "social-autopilot" || info.root !== root) throw new Error("other");
+        console.log(`Social Autopilot đang chạy: http://127.0.0.1:${PORT}/`);
         process.exit(0);
       }).catch(() => {
-        if (PORT - BASE_PORT >= 20) throw e;
-        PORT++;
-        listen(attempt);
+        const msg = `Không mở được Social Autopilot: cổng ${PORT} đang bị chương trình khác dùng. Đóng chương trình đó rồi mở lại (cổng cố định, không tự đổi sang cổng khác).`;
+        console.error(msg); logError("Máy chủ Social Autopilot", msg); process.exit(1);
       });
     }
     throw e;
   });
-  server.listen(PORT, "127.0.0.1", () => {
-    console.log(`Social Autopilot: http://127.0.0.1:${PORT}/`);
-    if (!process.argv.includes("--no-open")) appWindow(`http://127.0.0.1:${PORT}/`);
+  server.listen(PORT, auth.host, () => {
+    try { const f = join(workspace, "server-address.json"), t = `${f}.${process.pid}.tmp`; mkdirSync(workspace, { recursive: true }); writeFileSync(t, JSON.stringify({ root, service: "social-autopilot", port: PORT })); renameSync(t, f); } catch {} // Vaniecom Hub and scripts/collect-transfer.mjs read this
+    console.log(`Social Autopilot: http://127.0.0.1:${PORT}/${auth.lan ? "  (LAN mode, login required)" : ""}`);
+    if (auth.lan) for (const u of lanUrls(PORT)) console.log(`  LAN: ${u}`);
   });
 }
 listen();
