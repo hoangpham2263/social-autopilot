@@ -1,4 +1,4 @@
-# Opens Social Autopilot on Windows: starts the Node server (src/server.mjs, fixed port 46283) if it is not already running,
+﻿# Opens Social Autopilot on Windows: starts the Node server (src/server.mjs, fixed port 46283) if it is not already running,
 # then opens it in a normal tab of the default browser. The server stays running; stop it with stop-app.cmd.
 #   start-app.cmd           this computer only (127.0.0.1); login always required
 #   start-app.cmd --lan     internal network (0.0.0.0); change the default password first
