@@ -1,6 +1,6 @@
 // The ready-to-paste prompts (mode x agent). docs/scheduled-prompt.md is the only source: each prompt is a
 // "### <mode> · <agent>" heading followed by a ```text block; {{BRAND}} is filled with a brand id or "tất cả".
-// The app's Prompt tab reads them through /api/prompts; this command prints one.
+// The app server reads them to build the text of a Run button from the Run page options (scripts/run-prompt.mjs); this command prints one.
 //   node scripts/prompts.mjs list
 //   node scripts/prompts.mjs show --mode "Research only" --agent "Claude Code" [--brand dreamyvows] [--options "..."]
 import fs from 'node:fs';

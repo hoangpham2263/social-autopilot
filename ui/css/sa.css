@@ -20,7 +20,6 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .view[hidden] { display: none; }
 .view:not([hidden]) { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .view > * { margin: 0; min-width: 0; }
-#page-prompt:not([hidden]) { min-height: calc(100vh - 60px - 3rem); }
 .msg { white-space: pre-wrap; }
 .msg:empty { display: none; }
 .meta { color: var(--muted-foreground); font-size: var(--fs-s); }
@@ -40,7 +39,7 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 /* a role=group child (the segmented buttons) would be a column in a container-query box */
 .field > .seg[role=group] { container-type: normal; display: inline-flex; flex-direction: row; width: auto; }
 .field > details, .field > .inline-control, .field > .checks { width: 100%; }
-.field > label, .field > .label, .fld > label, .f > label, .pr-text-head .label, .redo > .label, .ar-logbox > .label, .ar-postsbox > .label { display: block; margin: 0; font-size: var(--fs-s); font-weight: 400; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field > label, .field > .label, .fld > label, .f > label, .redo > .label, .ar-logbox > .label, .ar-postsbox > .label { display: block; margin: 0; font-size: var(--fs-s); font-weight: 400; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field .checks { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; min-height: 2.25rem; }
 .field .checks label, .picker .found label { display: flex; gap: 0.375rem; align-items: center; margin: 0; font-size: var(--fs-s); white-space: nowrap; }
 .field .inline-control { display: flex; gap: 0.5rem; align-items: center; min-height: 2.25rem; }
@@ -49,20 +48,17 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .row-actions { justify-content: flex-start; margin-top: var(--gap-sm); }
 .row-actions.quiet { gap: 1rem; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-s); color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
-#page-prompt .fields > .field:not(.auto) { width: 9.5rem; flex: 0 1 9.5rem; }
-#page-prompt .fields > .field:has(#prStart) { width: 14rem; flex: 0 1 14rem; }
-#page-prompt .fields > #prModelField { width: auto; flex: 1 1 10rem; }
-#page-prompt .fields > .field:has(#prThreads) { width: 6rem; flex: 0 0 6rem; }
-#page-prompt .fields > .field:has(#prImgMin) { width: auto; flex: 0 0 auto; }
+#page-run .fields > .field:not(.auto) { width: 9.5rem; flex: 0 1 9.5rem; }
+#page-run .fields > .field:has(#prStart) { width: 14rem; flex: 0 1 14rem; }
+#page-run .fields > #prModelField { width: auto; flex: 1 1 10rem; }
+#page-run .fields > .field:has(#prThreads) { width: 6rem; flex: 0 0 6rem; }
+#page-run .fields > .field:has(#prImgMin) { width: auto; flex: 0 0 auto; }
 #prBrandField { min-width: 13rem; position: relative; }
 #prSrcField, #prPlatField, #prAlbField { position: relative; }
 #prModelLine { display: block; height: 2.25rem; line-height: 2.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #prMode { flex-wrap: wrap; max-width: 100%; } #prMode .btn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: center; }
-#page-prompt .imgrow, #page-prompt .pair { display: flex; gap: 0.375rem; align-items: center; }
-#page-prompt .pair input { width: 4.5rem; flex: 0 0 4.5rem; text-align: center; }
-.pr-text-head { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.25rem; }
-#page-prompt > * { flex: 0 0 auto; }
-#page-prompt > #prTextBox { flex: 1 1 auto; min-height: 18rem; display: flex; flex-direction: column; }
+#page-run .imgrow, #page-run .pair { display: flex; gap: 0.375rem; align-items: center; }
+#page-run .pair input { width: 4.5rem; flex: 0 0 4.5rem; text-align: center; }
 
 /* ---- controls (input.tsx / select.tsx look) ---- */
 :is(.main-col, .lb) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { width: 100%; min-width: 0; border: 1px solid var(--input); border-radius: var(--radius); background-color: var(--background); color: var(--foreground); font: inherit; font-size: var(--fs); }
@@ -74,7 +70,6 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 :is(.main-col, .lb) :is(input, select, textarea):focus { border-color: var(--ring); }
 :is(.main-col, .lb) :is(input, select, textarea):disabled { background-color: var(--muted); color: var(--muted-foreground); }
 input[type=checkbox], input[type=radio] { width: auto; height: auto; accent-color: var(--primary); }
-textarea.prompt { font: var(--fs-s)/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 0; }
 #prText { display: block; flex: 1 1 auto; height: 100%; min-height: 16rem; resize: none; overflow: auto; }
 #prText[readonly] { background-color: color-mix(in srgb, var(--muted) 50%, var(--card)); }
 .fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; }
@@ -111,8 +106,8 @@ details.select.disabled > summary { background-color: var(--muted); color: var(-
 /* ---- buttons: Basecoat .btn; no data-variant = outline, .primary = default, tinted ones by what they do ---- */
 .btn:not([data-variant]) { border-width: 1px; border-color: var(--border); background: var(--background); background-image: none; color: var(--foreground); }
 .btn:not([data-variant]):hover:not(:disabled) { background: var(--muted); filter: none; }
-.btn.primary:not([data-variant]), #prRunNow:not([data-variant]), #prCopy:not([data-variant]) { border-color: transparent; background: var(--primary); background-image: var(--primary-gradient); color: var(--primary-foreground); }
-.btn.primary:not([data-variant]):hover:not(:disabled), #prRunNow:hover:not(:disabled), #prCopy:hover:not(:disabled) { background: var(--primary); background-image: var(--primary-gradient); filter: brightness(0.98); }
+.btn.primary:not([data-variant]), #prRunNow:not([data-variant]) { border-color: transparent; background: var(--primary); background-image: var(--primary-gradient); color: var(--primary-foreground); }
+.btn.primary:not([data-variant]):hover:not(:disabled), #prRunNow:hover:not(:disabled) { background: var(--primary); background-image: var(--primary-gradient); filter: brightness(0.98); }
 .btn:is([data-act=approve], [data-restore], [data-install], [data-link], [data-make], #settingsSave, #brandSave, #addSrc) { --b: var(--emerald-500); --f: var(--emerald-700); }
 .btn:is([data-reject], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-confirm], [data-rmsrc], [data-unlink], #prStop) { --b: var(--destructive); --f: var(--destructive); }
 .btn:is([data-act=unreview], #prItemClear) { --b: var(--amber-500); --f: var(--amber-700); }
@@ -121,7 +116,7 @@ details.select.disabled > summary { background-color: var(--muted); color: var(-
 .btn:is([data-act=approve], [data-restore], [data-install], [data-link], [data-make], #settingsSave, #brandSave, #addSrc, [data-reject], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-confirm], [data-rmsrc], [data-unlink], #prStop, [data-act=unreview], #prItemClear, [data-edit], [data-pick], #settingsEdit, [data-find], [data-copy]):not([data-variant]):hover:not(:disabled) { background: color-mix(in srgb, var(--b) 20%, transparent); }
 .btn[aria-pressed="true"]:not([data-variant]) { border-color: color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
 .btn .ico { flex: none; width: 1rem; height: 1rem; }
-.media-tile .tile-foot .btn, .idrow .btn, .redo-post .btn, .ar-resbar .btn { height: 1.5rem; padding: 0 0.5rem; border-radius: calc(var(--radius) * 0.8); }
+.media-tile .tile-foot .btn, .redo-post .btn, .ar-resbar .btn { height: 1.5rem; padding: 0 0.5rem; border-radius: calc(var(--radius) * 0.8); }
 .ar-posts .btn { height: 1.25rem; padding: 0 0.375rem; border-radius: calc(var(--radius) * 0.8); }
 .seg { display: inline-flex; align-items: center; gap: 0.125rem; min-height: 2rem; padding: 0.125rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--muted) 40%, transparent); max-width: 100%; flex-wrap: wrap; }
 .seg .btn:not([data-variant]) { height: 1.75rem; border-color: transparent; background: none; color: var(--muted-foreground); }

@@ -23,7 +23,7 @@ import { queueReport, writtenPost } from "../scripts/queue.mjs";
 import { runProgress, progressOf } from "./run-progress.mjs";
 import { createCaptionPump } from "./caption-pump.mjs";
 import { listItems, setItemStatus, readProgress, storeDir, storeIdeasFile, duplicatesFile, sourceAvatar, registryAll, resetRegistry } from "../scripts/store.mjs";
-import { promptList, skillLine, ALL_BRANDS, FLOW_IMAGES_TEXT, AGY_IMAGES_TEXT, EXTERNAL_TEXT } from "../scripts/prompts.mjs";
+import { runPromptFor as runPromptForSpec, runBrands as runBrandsOf } from "../scripts/run-prompt.mjs";
 import { listSources, defaultSource } from "../scripts/skills.mjs";
 import { REGISTRY as PLATFORM_REGISTRY } from "../scripts/platforms/index.mjs";
 import { redeem, tokenFor, MAX_BODY } from "../scripts/collect-transfer.mjs";
@@ -33,7 +33,7 @@ import { progressView, newRun } from "../scripts/progress.mjs";
 import { researchTimes, dayTimes } from "../scripts/metricool-csv.mjs";
 import { findClaude } from "../core/setup/claude-cli.mjs";
 import { localChromeProfiles, openExtensionStore, tokenProfiles, saveExtensionToken } from "../core/setup/chrome.mjs";
-import { createAgentRunner, agyNote, threadsNote } from "../core/setup/agent-run.mjs";
+import { createAgentRunner } from "../core/setup/agent-run.mjs";
 import { setRedo, pendingRedos, clearDoneRedos, redoPrompt, readRedo } from "../scripts/redo.mjs";
 import { agentFor } from "../scripts/agent-models.mjs";
 import { browserInfo, openLoginBrowser, cachedLoginStatus, profileLocked, profileProblem, browserSettings, PLATFORMS } from "../core/setup/own-browser.mjs";
@@ -48,7 +48,7 @@ const logs = join(workspace, "logs");
 // Every address the app answers on, the primary IP first (private ranges, real adapters first) and the local one last (Settings > Network access, workspace/server-address.json).
 const addressUrls = () => { const local = `http://127.0.0.1:${PORT}/`, lan = auth.lan ? lanUrls(PORT) : []; return { primary: lan[0] || "", urls: [...lan, local], local }; };
 const auth = createAuth(workspace);
-// Run now: headless Claude for one mode (core/setup/agent-run.mjs); one run at a time, killed when this server stops.
+// Run: headless Claude for one mode (core/setup/agent-run.mjs); one run at a time, killed when this server stops.
 // When a run ends the result goes to the run log (Log tab) like a prompt run: the agent normally writes it (runlog.mjs add); this only fills in when it did not (failed, stopped, timeout, or forgot).
 // Antigravity CLI (agy): PATH first, then its usual install folder.
 const findAgy = () => { const p = findTool("agy") || [join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "agy", "bin", "agy.exe"), join(homedir(), ".local", "bin", "agy")].find((x) => existsSync(x)) || ""; return { found: !!p, path: p }; };
@@ -179,6 +179,7 @@ const cached = (key, fn) => {
   return value;
 };
 const discovered = () => cached("discover", () => discoverBrands());
+const runPromptFor = (spec) => runPromptForSpec(spec, { brands: discovered().brands, toolRoot: root, workspace }); // the run text of a Run page button, built here from its options
 const ICON_PATHS = new Set(["/icon.svg", "/icon.png", "/favicon.ico", "/icon-32.png", "/icon-16.png"]); // the one tool icon: public before login
 const sendFile = (res, file, cache = "no-store") => {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
@@ -324,8 +325,8 @@ async function handle(req, res) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(source)) throw new Error("Invalid source.");
     return { source, registry: resetRegistry(brand, source) };
   });
-  // Suggested sources (workspace/brands/<id>.json suggested[]): the Run tab accepts the ticked ones right before Run now / Copy prompt; the brand Edit page accepts or dismisses.
-  // Explicit actions only: building a prompt never writes. Accept = the page becomes an ordinary user source; Dismiss = never suggested again.
+  // Suggested sources (workspace/brands/<id>.json suggested[]): the Run tab accepts the ticked ones right before Run; the brand Edit page accepts or dismisses.
+  // Explicit actions only: building the run text never writes. Accept = the page becomes an ordinary user source; Dismiss = never suggested again.
   if ((path === "/api/sources/accept" || path === "/api/sources/dismiss") && req.method === "POST") return api(res, async () => {
     const b = await body(req);
     const brand = String(b.brand ?? "");
@@ -349,11 +350,10 @@ async function handle(req, res) {
     if (!/^S\d{4,}$/.test(id)) throw new Error("Invalid library item id (like S0001).");
     return { item: setItemStatus(brand, id, b.status === "new" ? "new" : "rejected", { note: String(b.note ?? ""), by: String(b.by ?? "").trim() || "user" }) };
   });
-  // Prompt tab: the ready-to-paste prompts of docs/scheduled-prompt.md (mode x agent) and the brands to fill in.
-  // Prompt tab, the counts on the Mode buttons per brand, each the number of items IN that state now: research = library
+  // Run page, the counts on the Mode buttons per brand, each the number of items IN that state now: research = library
   // items not used yet; create = the tool's posts to review (made, waiting for Approve; failed checks included, like the
   // Posts tab); publish = the tool's approved posts not sent to Metricool yet. (Posts still needed for Plan ahead: Overview.)
-  if (path === "/api/prompt-counts" && req.method === "GET") return api(res, () => {
+  if (path === "/api/run-counts" && req.method === "GET") return api(res, () => {
     const q = queueReport({});
     return { brands: Object.fromEntries(discovered().brands.map((b) => {
       const qb = q.brands.find((x) => x.brand === b.id) || {};
@@ -367,24 +367,24 @@ async function handle(req, res) {
         publish: b.enabled ? (qb.unsent_approved || []).length : 0,
         // Already scheduled on Metricool: payload never sends these again (shown under Publish approved).
         on_metricool: (qb.on_metricool || []).length,
-        // Available library items per source (Prompt Sources list).
+        // Available library items per source (Run page Sources list).
         sources: listItems(b.id, { status: "new" }).items.reduce((o, i) => { o[i.source_id] = (o[i.source_id] || 0) + 1; return o; }, {}),
         // Crawl registry of each source the user keeps: status none|partial|complete, posts_total, new_last_run, last_run (store.mjs registryOf).
         registry: Object.fromEntries(Object.entries(registryAll(b.id, b.sources || [])).filter(([id]) => (b.sources || []).includes(id)).map(([id, r]) => [id, { status: r.status, posts_total: r.posts_total, new_last_run: r.new_last_run, last_run: r.last_run, resume: r.resume ? r.resume.date || r.resume.post_id || "saved" : "" }])),
       }];
     })) };
   });
-  // Research platforms: the adapter registry (status, short note) + the linked brands whose skill enables each platform (same source as /api/prompts discovery_platforms).
+  // Research platforms: the adapter registry (status, short note) + the linked brands whose skill enables each platform (same source as /api/run-options discovery_platforms).
   if (path === "/api/research-platforms" && req.method === "GET") return api(res, () => {
     const brands = discovered().brands.filter((b) => b.usable);
     const short = (n) => { const t = String(n || "").split(/[.;]| \(/)[0].trim(); return t.length > 110 ? `${t.slice(0, 107)}...` : t; };
     return { platforms: Object.entries(PLATFORM_REGISTRY).map(([id, e]) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1), status: e.status, checked: e.checked || "", note: short(e.note), enabled_for: brands.filter((b) => (b.discovery_platforms || []).includes(id)).map((b) => b.id) })), brands: brands.map((b) => ({ id: b.id, name: b.brand })) };
   });
-  if (path === "/api/prompts" && req.method === "GET") return api(res, () => ({ prompts: promptList(), image_engine: imageEngine(settings()), images_per_post: settings().posts?.images_per_post, album_mode: settings().posts?.album_mode || "random", images_text: FLOW_IMAGES_TEXT, threads_notes: { ...Object.fromEntries(["claude", "agy"].flatMap((a) => ["codex", "antigravity"].map((e) => [a + "-" + e, threadsNote("create", "{N}", { agy: a === "agy", engine: e })]))), "claude-research": threadsNote("research", "{N}", {}) }, agy_notes: { browser: agyNote("playwright", true, false), images: agyNote("", false, true), plain: agyNote("", false, false) }, images_text_agy: AGY_IMAGES_TEXT, external_text: EXTERNAL_TEXT, all_brands: ALL_BRANDS, tool_root: root, ahead_days: settings().planning?.ahead_days || 7, brands: discovered().brands.map((b) => ({ id: b.id, name: b.brand, usable: b.usable, dir: b.dir, skill_root: b.skillRoot || b.dir, shared: !!b.shared, skill_line: skillLine(b), metricool_timezone: (() => { try { return (metricoolBrands().brands || []).find((m) => m.skill_id === b.id)?.timezone || ""; } catch { return ""; } })(), sources: b.sources || [], sources_info: b.sources_info || [], suggested: readBrandOverride(b.id).suggested, discovery_platforms: b.discovery_platforms || [], discovery_enabled: !!b.discovery_enabled, posts_per_week: b.posts_per_week ?? null, reference_redraw: !!b.reference_redraw })) }));
+  if (path === "/api/run-options" && req.method === "GET") return api(res, () => ({ image_engine: imageEngine(settings()), images_per_post: settings().posts?.images_per_post, album_mode: settings().posts?.album_mode || "random", ahead_days: settings().planning?.ahead_days || 7, brands: runBrandsOf(discovered().brands).map(({ skill_line, dir, skill_root, shared, ...b }) => b) }));
   // Log tab: the agent runs (scripts/runlog.mjs), newest first; one in full.
   if (path === "/api/runlogs" && req.method === "GET") return api(res, () => ({ dried_up_runs: DRIED_UP_RUNS, logs: listLogs({ brand: get("brand"), mode: get("mode"), limit: Number(get("limit")) || 200 }) }));
   if (path === "/api/runlog" && req.method === "GET") return api(res, () => showLog(get("id")));
-  // Prompt tab, Run now: POST starts headless Claude (409 when a run is active), POST /stop kills it, GET = live status (no secrets).
+  // Run page, Run: POST starts headless Claude (the run text is built here from the options of the page) (409 when a run is active), POST /stop kills it, GET = live status (no secrets).
   // Sync Metricool: a short Claude run (no browser) that reads the brand list through the Metricool connector and runs metricool-mcp.mjs sync-brands.
   if (path === "/api/metricool-sync" && req.method === "POST") return api(res, async () => {
     const prompt = [
@@ -404,11 +404,13 @@ async function handle(req, res) {
   });
   if (path === "/api/agent-run" && req.method === "GET") return api(res, () => { const st = agentRun.status(); return { ...st, progress: progressOf(st, discovered().brands.filter((b) => b.usable).map((b) => b.id)), captions: captionPump.status() }; }); // progress {done,total,label}: facts on disk, one function
   if (path === "/api/agent-run" && req.method === "POST") { const b = await body(req).catch(() => ({})); try { if (!agentRun.status().active) rmSync(join(workspace, "pipeline", "publish.json"), { force: true }); } catch {} // a send plan of an earlier run is never reused (it caused duplicate Metricool posts)
-    const r = agentRun.start(b.resume === true ? { resume: true } : { mode: b.mode, prompt: b.prompt, brands: b.brands, imageEngine: b.image_engine, model: b.model, threads: b.threads }); return send(res, r.status, r.ok ? { ok: true, run_id: r.run_id, mode: r.mode, started: r.started, brands: r.brands, resumed: r.resumed } : { error: r.error }); }
+    let built = null;
+    if (b.resume !== true) { try { built = runPromptFor(b); } catch (e) { built = { error: e.message }; } if (built.error) return send(res, 400, { error: built.error }); } // the run text is built here from the page's options, never sent by the page
+    const r = agentRun.start(b.resume === true ? { resume: true } : { mode: b.mode, prompt: built.prompt, brands: built.brands, imageEngine: b.mode === "create" ? b.image_engine : undefined, model: b.model, threads: b.mode === "create" || b.mode === "research" ? b.threads : undefined }); return send(res, r.status, r.ok ? { ok: true, run_id: r.run_id, mode: r.mode, started: r.started, brands: r.brands, resumed: r.resumed } : { error: r.error }); }
   if (path === "/api/run-progress" && req.method === "GET") return api(res, () => runProgress(agentRun.status(), discovered().brands.filter((b) => b.usable).map((b) => b.id)));
   if (path === "/api/agent-run/stop" && req.method === "POST") { const r = agentRun.stop(); return send(res, r.status, r.ok ? { ok: true } : { error: r.error }); }
-  // Prompt tab, Run progress (scripts/progress.mjs): the fixed steps of the mode, its current run (workspace/runs/
-  // current-<mode>.json) and the last run log of the mode. POST = Copy prompt: a new pending run (resets the panel).
+  // Run page, Run progress (scripts/progress.mjs): the fixed steps of the mode, its current run (workspace/runs/
+  // current-<mode>.json) and the last run log of the mode. POST = a new pending run (resets the panel).
   if (path === "/api/progress" && req.method === "GET") return api(res, () => {
     const st = agentRun.status(), view = progressView(get("mode"), Date.now(), st.mode === get("mode") ? st.pipe_id || "" : ""); // this window's own run only
     const last = listLogs({ mode: view.mode, limit: 1 })[0];

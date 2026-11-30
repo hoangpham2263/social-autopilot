@@ -1,4 +1,4 @@
-// "Run now": starts Claude Code headless (`claude -p`) for one mode and keeps a short, sanitized view of its progress.
+// Run button: starts Claude Code headless (`claude -p`) for one mode and keeps a short, sanitized view of its progress.
 // One run at a time (one browser, one agent). The prompt goes to STDIN, never argv. Nothing secret is stored.
 // Tool/stream output (inputs and results of tools) is never kept: only assistant text and tool NAMES, scrubbed and cut.
 import { spawn, spawnSync, execFileSync } from "node:child_process";
@@ -213,7 +213,7 @@ export function threadsNote(mode, n, { agy = false, engine = "codex", captions =
 
 // ----- Captions in parallel (Create runs started by the app): the server's caption workers (src/caption-pump.mjs + scripts/caption-worker.mjs) write
 // every caption on separate light CLI processes as soon as a post's cover image is registered, while this agent keeps making images. The agent
-// writes no caption; pipeline.mjs (SA_CAPTION_WORKERS=1) waits for them at Stage C and prefills captions-todo.json. Copy prompt runs are unchanged.
+// writes no caption; pipeline.mjs (SA_CAPTION_WORKERS=1) waits for them at Stage C and prefills captions-todo.json. Runs started by hand are unchanged.
 export const CAPTION_NOTE = "CAPTIONS: this app writes every caption itself, in parallel with your images (caption workers start as soon as a post's image 1 is registered). Do NOT write, rewrite or edit any caption (content-*.txt) and start no sub-agent for captions. In captions-todo.json leave every \"captions\" value exactly as prefilled; fill only the image checks (size_check, sign_check, confirm_clean) or a \"redo\". When pipeline.mjs says captions are still being written it waits by itself; only a post it lists under captions_failed gets its captions from you (brief.md of that draft).\n";
 
 // ----- Antigravity backend (agent.backend = "antigravity", CLI `agy`) -----
@@ -564,7 +564,7 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
     const browser = needsBrowser(mode, s, imageEngine);
     const bs = browserSettings(s, toolRoot), own = browser && bs.mode === "own";
     if (own) {
-      if (loginWindowOpen()) return { ok: false, status: 409, error: "The login window of the own browser is open: close it first (a run needs the profile), then press Run now." };
+      if (loginWindowOpen()) return { ok: false, status: 409, error: "The login window of the own browser is open: close it first (a run needs the profile), then press Run." };
       const why = browserCheck(bs.profileDir); if (why) return { ok: false, status: 409, error: why };
     }
     if (browser && !own) {
@@ -639,7 +639,7 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
     child.on("error", (e) => finish(run, null, e.message));
     child.on("close", (code) => finish(run, code));
     child.stdin?.on("error", () => {});
-    // This text is prepended to the same prompt Copy prompt gives; Copy prompt is not changed.
+    // This text is prepended to the run text the server built from the Run page options.
     const note = own ? ownNote(bs.headless) : browser ? (flow ? flowExtensionNote : extensionNote) : "";
     // agy reads the prompt as ONE NDJSON user message on stdin (never argv: no length limit, nothing in the process list).
     const text = note + threadsNote(mode, nThreads, { agy, engine: runEngine(s, imageEngine), captions: captionWorkers }) + (captionWorkers ? CAPTION_NOTE : "") + (agy ? agyNote(mcpName, browser, usesAgyImages(mode, s, imageEngine)) : "") + prefix + prompt;

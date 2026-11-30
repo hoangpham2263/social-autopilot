@@ -93,10 +93,10 @@ test('register-image: star at the 1K and 2K places, built-in cleaner when the sk
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('Run tab Images option: the prompt gets the chosen engine and the pipeline command --image-engine', () => {
+test('Run tab Images option: the page sends the chosen engine, the server text carries the pipeline command --image-engine', () => {
   const html = fs.readFileSync(path.join(root, 'ui', 'index.html'), 'utf8');
   assert.ok(html.includes('id="prImages"') && html.includes('data-opt="create"'));
-  assert.ok(html.includes('--image-engine ${chosenEngine()}') && html.includes('image_engine: chosenEngine()'));
+  assert.ok(fs.readFileSync(path.join(root, 'scripts', 'run-prompt.mjs'), 'utf8').includes('--image-engine ${engine}') && html.includes('image_engine: chosenEngine()'));
   const pipe = fs.readFileSync(path.join(root, 'scripts', 'pipeline.mjs'), 'utf8');
   assert.ok(pipe.includes("args['image-engine']") && pipe.includes('image_engine_choice'));
   // The setting stays the default holder: the UI never saves the per-run choice.
@@ -128,5 +128,5 @@ test('flow batch: register-image --n 2/3/4, flow-brief for the extras, --images 
   const pipe = fs.readFileSync(path.join(root, 'scripts', 'pipeline.mjs'), 'utf8');
   assert.ok(pipe.includes("args.images") && pipe.includes('images_choice') && pipe.includes("'--images'") && pipe.includes('needs_image1_as_reference'));
   const html = fs.readFileSync(path.join(root, 'ui', 'index.html'), 'utf8');
-  assert.ok(!html.includes('id="prImgSel"') && !html.includes('id="prImgCustom"') && html.includes('id="prAlbBox"') && !html.includes('id="prAlbum"') && html.includes('id="prImgMin"') && html.includes('id="prImgMax"') && html.includes('--images') && html.includes('setIppMin'));
+  assert.ok(!html.includes('id="prImgSel"') && !html.includes('id="prImgCustom"') && html.includes('id="prAlbBox"') && !html.includes('id="prAlbum"') && html.includes('id="prImgMin"') && html.includes('id="prImgMax"') && fs.readFileSync(path.join(root, 'scripts', 'run-prompt.mjs'), 'utf8').includes('--images') && html.includes('setIppMin'));
 });

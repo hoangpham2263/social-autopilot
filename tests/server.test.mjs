@@ -69,8 +69,12 @@ test('serves the page, the shell assets and the data APIs', async () => {
   const store = await (await fetch(`${base}/api/store`)).json();
   assert.ok(Array.isArray(store.brands));
   assert.equal(store.current, null);
-  // Prompt tab: every mode x agent prompt of docs/scheduled-prompt.md, with {{BRAND}} to fill.
-  const pr = await (await fetch(`${base}/api/prompts`)).json();
+  // The templates of docs/scheduled-prompt.md (mode x agent, {{BRAND}} to fill) are read by the server when it builds the text of a Run button; the page has no prompt endpoint.
+  const { promptList, ALL_BRANDS } = await import('../scripts/prompts.mjs');
+  const pr = { prompts: promptList(), all_brands: ALL_BRANDS };
+  assert.equal((await fetch(`${base}/api/prompts`)).status, 404);
+  const ro = await (await fetch(`${base}/api/run-options`)).json();
+  assert.ok(Array.isArray(ro.brands) && ro.brands.every((b) => !('skill_line' in b)) && !('prompts' in ro), 'Run options: brands and defaults only, no prompt text');
   const modes = [...new Set(pr.prompts.map((p) => p.mode))];
   assert.deepEqual(modes, ['Research only', 'Create & publish', 'Publish approved']);
   for (const m of modes) assert.deepEqual(pr.prompts.filter((p) => p.mode === m).map((p) => p.agent), ['Claude Code', 'Codex', 'ChatGPT'], m);
@@ -82,24 +86,25 @@ test('serves the page, the shell assets and the data APIs', async () => {
   assert.ok(pr.prompts.filter((p) => p.mode === 'Publish approved' && p.agent !== 'ChatGPT').every((p) => p.text.split(String.fromCharCode(10)).length <= 14 && /--mode publish/.test(p.text) && /NEVER: make ideas or posts/.test(p.text)), 'Publish approved: short, no new posts');
   assert.ok(pr.prompts.filter((p) => p.agent !== 'ChatGPT').every((p) => p.text.includes('{{OPTIONS}}') && /RUNBOOK.md Mode [123]/.test(p.text)), 'prompts point to the RUNBOOK');
   assert.ok(pr.all_brands);
-  // Sub-agent (Prompt tab, Claude Code, always): the first line of the prompt hands the task to one background sub-agent.
+  // The Run page shows and builds no prompt: no prompt box, no Copy prompt, no sub-agent lead line, no Prompt page (the nav item is Run).
   const page = await (await fetch(base + '/')).text();
-  assert.match(page, /Run this whole task in ONE background sub-agent \(Agent tool, general-purpose\) with the prompt below; keep this chat free; when it finishes, relay its 'Report' section to me\./);
+  assert.doesNotMatch(page, /Copy prompt|ONE background sub-agent|id="prText"|id="prHow"|data-page="prompt"|page-prompt|api\/prompts|prompt-counts/);
+  assert.match(page, /data-page="run"/);
   // Mode button counts per brand: research (available library items), create (posts still needed), publish (approved, not sent).
-  const pc = await (await fetch(base + '/api/prompt-counts')).json();
+  const pc = await (await fetch(base + '/api/run-counts')).json();
   assert.ok(pc.brands && Object.values(pc.brands).every((c) => ['research', 'create', 'publish', 'on_metricool'].every((k) => Number.isInteger(c[k]))), JSON.stringify(pc));
   assert.ok(Array.isArray((await (await fetch(`${base}/api/queue`)).json()).brands));
-  // Posts tab: four states in order (no "Queued"); Prompt tab: the never-sent-again note under Publish approved.
+  // Posts tab: four states in order (no "Queued"); Run page: the never-sent-again note under Publish approved.
   assert.ok(page.includes('const STATES = [["review", "To review"], ["approved", "Approved"], ["scheduled", "Scheduled"], ["posted", "Posted"]];'));
   assert.doesNotMatch(page, /Queued/);
   assert.ok(page.includes('Already on Metricool: ${sum("on_metricool")} (never sent again)'));
   const settings = await (await fetch(`${base}/api/settings`)).json();
   assert.equal(settings.settings.metricool?.default_mode, undefined); // no Metricool draft mode: always scheduled
   assert.equal(settings.settings.approval, undefined);
-  // Prompt tab: Time and Start only for Publish approved (Create & publish keeps Posts only).
+  // Run page: Time and Start only for Publish approved (Create & publish keeps Posts only).
   const html = fs.readFileSync(path.join(tool, 'ui', 'index.html'), 'utf8');
   for (const id of ["prWindow", "prStart"]) assert.match(html, new RegExp(`<div class="field" data-opt="publish" hidden><label for="${id}"`), id);
-  assert.match(html, /win = pub \? \$\("#prWindow"\)\.value : ""/);
+  assert.match(html, /window: \$\("#prWindow"\)\.value, start: \$\("#prStart"\)\.value/); // sent as options; the server builds the text
   assert.ok(settings.times.primary[0] >= 1 && settings.times.backup[0] >= 1, 'Times: primary + backup hours per day'); // Settings summary
   // The Settings form sends only Plan ahead and Auto-host images; everything else stays as saved.
   const small = await (await fetch(base + '/api/settings', { method: 'POST', headers: hdr(), body: JSON.stringify({ settings: { planning: { ahead_days: 7 }, imageHost: { auto_after_writeback: true } } }) })).json();
@@ -161,7 +166,7 @@ test('brand settings: Brand Edit saves overrides in the tool, merged over the sk
   await post({});
 });
 
-// Prompt tab, Run progress: GET the steps + current run of a mode; Copy prompt (POST) makes a new pending run.
+// Run page, Run progress: GET the steps + current run of a mode; POST makes a new pending run.
 test('/api/progress: fixed steps per mode, Copy prompt starts a pending run, the step scripts move it', async () => {
   const get = async (mode) => (await fetch(`${base}/api/progress?mode=${mode}`)).json();
   let r = await get('create');
@@ -189,9 +194,9 @@ test('/api/progress: fixed steps per mode, Copy prompt starts a pending run, the
   assert.equal(r.run.detail, 'queue report');
   // The panel is in the page: under the Copy row, polling every 3 s while a run is active.
   const html = fs.readFileSync(path.join(tool, 'ui', 'index.html'), 'utf8');
-  assert.ok(html.indexOf('id="prRun"') > html.indexOf('id="prCopy"') && html.indexOf('id="prRun"') < html.indexOf('id="prText"'));
+  assert.ok(html.indexOf('id="prRun"') > html.indexOf('id="prRunNow"') && !html.includes('id="prText"'));
   assert.match(html, /runTimer = setTimeout\(loadProgress, 3000\)/);
-  assert.match(html, /postJson\("\/api\/progress", \{ mode: modeKey\(prMode\)/);
+  assert.match(html, /postJson\("\/api\/progress", \{ mode: key, brands/);
 });
 
 test('projectField keeps the value only (no trailing note)', async () => {

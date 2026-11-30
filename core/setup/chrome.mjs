@@ -159,7 +159,7 @@ export function openChromeProfile({ profile = "", url = "", settings = {}, plat 
   if (!browser.found) throw new Error("No Chrome (or Edge/Brave) was found. Install Google Chrome, or set research.chrome_path in workspace/settings.json.");
   const { profiles } = listProfiles({ browser, userDataDir: String(r.chrome_user_data_dir || ""), plat, env, home, ...(read ? { read } : {}) });
   const chosen = String(profile || r.chrome_profile || "").trim();
-  if (!validProfile(chosen, profiles)) throw new Error(chosen ? "Unknown Chrome profile folder." : "Choose a Chrome profile first (Prompt tab) or pass --profile.");
+  if (!validProfile(chosen, profiles)) throw new Error(chosen ? "Unknown Chrome profile folder." : "Choose a Chrome profile first (Run page, Browser) or pass --profile.");
   const u = String(url || "").trim();
   if (u && !validConnectUrl(u)) throw new Error("Only a chrome-extension://<id>/connect.html?mcpRelayUrl=ws://<loopback> URL is accepted.");
   // With no url Chrome opens a NEW WINDOW of the profile, and the new-tab page counts as "no url" too; an explicit page

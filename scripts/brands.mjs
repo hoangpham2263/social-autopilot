@@ -4,8 +4,8 @@
 // either way a brand has project/project.md and project/social.json. It is in the run (usable) only when social.json has
 // "enabled": true and the skill's `scripts/check-skill.mjs --tool-ready` (shared layout: `--brand <id>`) passes; problems lists what is missing.
 // node scripts/brands.mjs [--run research|create|publish]
-//   --run (Setup, step 1 of every prompt): this run shows in the app's Prompt tab (Run progress); it takes over the
-//   pending run the app's Copy prompt made, or starts one (scripts/progress.mjs).
+//   --run (Setup, step 1 of every prompt): this run shows in the app's Run page (Run progress); it takes over the
+//   pending run the app's Run button made, or starts one (scripts/progress.mjs).
 import { main, out, parseArgs, discoverBrands } from './lib.mjs';
 import { beginRun, MODES } from './progress.mjs';
 

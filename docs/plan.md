@@ -9,7 +9,7 @@ Các quyết định của người dùng dưới đây thắng mọi chỗ khá
 | **Mode 1: Research only** | Claude Code hoặc Codex + Playwright MCP gắn vào Chrome đã đăng nhập, chạy riêng, vd mỗi tuần | `research.mjs start` → `collect.mjs` (fetch hoặc script in-page) + `ingest` (bỏ trùng) + `result` → agent lọc một lượt (`store.mjs classify` / `verdict`) → `report`. Lấy tay bằng Playwright MCP chỉ dự phòng (Facebook: chưa có script in-page). Không ý/bài |
 | **Mode 2: Create & publish** | Claude Code hoặc Codex khi người dùng bảo (ChatGPT chỉ gửi bài đã duyệt từ JSON payload); không mở Facebook | `getBrandSettings` → `sync-brands` → `payload` → `createScheduledPost` (hẹn giờ thật) → `record` → `status`/`getScheduledPosts` → `ideas.mjs` → `draft.mjs` (ảnh Codex, caption) → `check` → **To review**, dừng → `queue.mjs` |
 | **Mode 3: Publish approved** | Claude Code hoặc Codex (ChatGPT từ JSON payload) | `pipeline.mjs publish`: chỉ hẹn giờ các bài Approved chưa gửi (Start From tomorrow / From today, chừa 15 phút) → `record` → đối chiếu; không làm bài |
-| **App** | Người dùng | Overview (brand Metricool ↔ skill), Library, Posts (Approve / Drop), Prompt, Settings |
+| **App** | Người dùng | Overview (brand Metricool ↔ skill), Library, Posts (Approve / Drop), Run (nút Run / Continue / Stop), Log, Settings |
 
 - Prompt ở tab Run ngắn (tối đa 18 dòng, mẫu TASK/OPTIONS/TOOL/SKILL/STEPS/STOP IF/NEVER, bước đánh số khớp 1:1 với RUNBOOK); mọi chi tiết ở RUNBOOK. Đường chính Mode 2/3: `scripts/pipeline.mjs`.
 - Trạng thái người dùng thấy: To review → Approved (chờ gửi) → Scheduled (trên Metricool, không bao giờ gửi lại) → Posted; lỗi hiện dấu đỏ.

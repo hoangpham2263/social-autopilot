@@ -39,7 +39,7 @@
   $("#logout").onclick = function () { call("/api/logout", {}).then(function () { location.href = "/login"; }); };
 
   // breadcrumb follows the pressed tab (the app script sets aria-pressed on the sidebar buttons)
-  var NAMES = { overview: "Overview", store: "Library", posts: "Posts", prompt: "Run", log: "Log", settings: "Settings" };
+  var NAMES = { overview: "Overview", store: "Library", posts: "Posts", run: "Run", log: "Log", settings: "Settings" };
   var crumbs = function () {
     var on = $('#tabs [aria-pressed="true"]'), key = on && on.dataset.page, name = document.body.dataset.crumb || NAMES[key] || "Overview";
     var chev = '<li class="sep" aria-hidden="true">/</li>';

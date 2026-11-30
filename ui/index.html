@@ -27,7 +27,7 @@
         <button type="button" class="nav-link" data-page="posts" title="Posts"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span class="nav-text truncate">Posts</span></button>
       </div></div>
       <div><p class="nav-label">Run</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="prompt" title="Run"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><polygon points="6 3 20 12 6 21 6 3"/></svg><span class="nav-text truncate">Run</span></button>
+        <button type="button" class="nav-link" data-page="run" title="Run"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><polygon points="6 3 20 12 6 21 6 3"/></svg><span class="nav-text truncate">Run</span></button>
         <button type="button" class="nav-link" data-page="log" title="Log"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nav-icon"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg><span class="nav-text truncate">Log</span></button>
       </div></div>
       <div><p class="nav-label">System</p><div class="nav-list">
@@ -97,11 +97,10 @@
     <div id="lgList"><div class="meta">Loading…</div></div>
   </section>
 
-  <section class="view" id="page-prompt" hidden>
+  <section class="view" id="page-run" hidden>
     <section class="page-header"><div><h1>Run</h1></div></section>
     <div class="run-lock-bar" id="runLockBar" role="status" hidden></div>
-    <!-- Row 1: Mode. Row 2: Agent, Brand, then the options of the chosen mode (same-width fields). Row 3:
-         Copy prompt and the hint. Then the prompt. -->
+    <!-- Row 1: Mode. Row 2: Agent, Brand, then the options of the chosen mode (same-width fields). Row 3: Run, Continue, Stop and the hint. Then the live run panel. -->
     <div class="fields">
       <div class="field auto"><span class="label">Mode</span><span class="seg" id="prMode" role="group" aria-label="Mode"></span></div>
       <div class="field auto" id="prMcField" hidden><span class="label">&nbsp;</span><span class="meta inline-control" id="prMcNote" hidden></span></div>
@@ -109,7 +108,6 @@
     <div class="fields">
       <div class="field"><label for="prAgent">Agent</label><select id="prAgent"></select></div>
       <div class="field" id="prModelField"><span class="label">In use</span><span class="meta" id="prModelLine">…</span></div>
-      <div class="field auto"><span class="label">How to run</span><span class="seg" id="prHow" role="group" aria-label="How to run"><button class="btn" type="button" data-how="app" title="Starts the chosen Agent (Claude Code or Antigravity) for you and shows progress here">Run in the app</button><button class="btn" type="button" data-how="copy" title="Copy the prompt and paste it into Claude Code / Codex yourself">Copy prompt</button></span></div>
       <div class="field" id="prBrandField"><span class="label">Brand</span><details id="prBrandBox"><summary id="prBrandSum">All</summary><div id="prBrandList"></div></details></div>
       <div class="field" data-opt="research" id="prSrcField" hidden><span class="label" title="Which sources this run crawls (default: all enabled; turn sources on or off for good in the brand's Edit page)">Sources</span><details id="prSrcBox"><summary id="prSrcSum">All</summary><div id="prSrc"></div></details></div>
       <div class="field" data-opt="research" id="prPlatField" hidden><span class="label" title="Which platforms this run covers: unticked platforms drop their sources and are left out of discovery (--platforms). Default: all.">Platforms</span><details id="prPlatBox"><summary id="prPlatSum">All</summary><div id="prPlat"></div></details></div>
@@ -125,17 +123,14 @@
     </div>
     <div class="meta flow-check" id="prFlowRunHint" role="status" hidden></div>
     <div class="actions">
-      <button class="btn primary" type="button" id="prCopy">Copy prompt</button>
-      <button class="btn primary" type="button" id="prRunNow" title="Starts the chosen Agent with this prompt (headless), no pasting">Run now</button>
-      <button class="btn" type="button" id="prResume" disabled>Resume last run</button>
+      <button class="btn primary" type="button" id="prRunNow" title="Starts the chosen Agent with the options above (in the background); the live panel below shows progress">Run</button>
+      <button class="btn" type="button" id="prResume" disabled>Continue</button>
       <button class="btn" type="button" id="prStop" title="Stops the run started from this app" hidden>Stop</button>
-      <span class="meta" id="prMsg">Paste into Claude Code / Codex opened in the tool folder</span>
-      <span class="meta" id="prExtHint" hidden></span>
-      <span class="meta" id="prAppHint">Starts the chosen Agent for you; the live panel below shows progress.</span>
-      <span class="status-text" data-state="waiting" id="prRunPill" hidden>A run is active in the app <button class="linkbtn" type="button" id="prRunPillGo">show</button></span>
+      <span class="meta" id="prMsg" role="status"></span>
+      <span class="meta" id="prAppHint"></span>
     </div>
     <div class="meta" id="prLoginHint" role="status" hidden></div>
-    <!-- Run now: live view of the headless Claude run (GET /api/agent-run, polled every 3 s while active). -->
+    <!-- Live view of the headless run (GET /api/agent-run, polled every 3 s while active). -->
     <div class="ar-panel" id="prAgentRun" hidden>
       <div class="ar-bar" id="arBar" hidden><div class="ar-track" id="arTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="ar-fill" id="arFill"></div><div class="ar-seg" id="arSeg" hidden></div></div><span class="ar-barmeta" id="arBarMeta"></span><span class="ar-count" id="arCount" hidden></span></div>
       <div class="ar-cur" id="arCur" hidden></div>
@@ -172,11 +167,6 @@
       <ol class="run-steps" id="prRunSteps"></ol>
       <div class="meta run-detail" id="prRunDetail"></div>
     </section></section>
-    <!-- The full prompt: always visible, takes the leftover height of the page. -->
-    <div id="prTextBox">
-      <div class="pr-text-head"><span class="label">Prompt</span><span id="prTextCount" class="meta"></span></div>
-      <textarea class="prompt" id="prText" spellcheck="false" readonly></textarea>
-    </div>
   </section>
 
   <section class="view" id="page-settings" hidden>
@@ -234,7 +224,6 @@
   const BRAND_ICONS = {"facebook":["M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z","#0866FF"],"instagram":["M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077","#E4405F"],"youtube":["M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z","#FF0000"],"pinterest":["M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.985.026L12.017 0z","#BD081C"],"linkedin":["M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z","#0A66C2"],"tiktok":["M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z","currentColor"],"twitter":["M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z","currentColor"],"threads":["M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z","currentColor"]};
   const brandIcon = (n) => { const b = BRAND_ICONS[n]; return b ? `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="${b[1]}" role="img" aria-label="${n}"><path d="${b[0]}"/></svg>` : icon("network"); };
   const icon = (name) => `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
-  for (const [sel, name] of [["#prCopy", "copy"]]) { const b = document.querySelector(sel); if (b) b.innerHTML = icon(name) + `<span>${b.textContent}</span>`; }
   // Every "Label (N)" in the app (Mode, Posts, Library, Log, Overview): one format, a no-break space before the count.
   const withCount = (label, n) => `${label}\u00a0(${n ?? 0})`;
   // A control a choice makes meaningless is greyed (tool.css disabled styling) with the reason as its tooltip.
@@ -262,7 +251,7 @@
   const safely = (where, fn) => async (...a) => { try { return await fn(...a); } catch (e) { postJson("/api/client-error", { message: `${where}: ${e.message}`, stack: e.stack || "" }).catch(() => {}); const box = $(where); if (box) box.innerHTML = `<div class="bad-text" title="${esc(e.message)}">${RESTART}</div>`; } };
 
   // ----- tabs -----
-  const pages = ["overview", "store", "posts", "log", "prompt", "settings", "brand"];
+  const pages = ["overview", "store", "posts", "log", "run", "settings", "brand"];
   $("#home").onclick = (e) => { e.preventDefault(); show("overview"); };
   function show(page) {
     if (!pages.includes(page)) page = "overview";
@@ -270,7 +259,7 @@
     $(`#page-${page}`).append($("#appFoot")); // footer sits after the page content, not pinned to the window
     for (const b of $$("#tabs button")) b.setAttribute("aria-pressed", String(b.dataset.page === (page === "brand" ? "overview" : page)));
     store.set("page", page === "brand" ? "overview" : page);
-    ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, prompt: loadPrompts, settings: loadSettings })[page]?.();
+    ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
   }
   for (const b of $$("#tabs button")) b.onclick = () => show(b.dataset.page);
   // core/assets/hub.js opens Settings when the setup is incomplete (its banner's button too).
@@ -748,13 +737,12 @@
   $("#resSource").onchange = () => { store.set("resSource", $("#resSource").value || "all"); resShown = 60; loadResearch(); };
   $("#resPlatform").onchange = () => { store.set("resPlatform", $("#resPlatform").value || "all"); resShown = 60; loadResearch(); };
 
-  // ----- Prompt: the short prompts of docs/scheduled-prompt.md (mode x agent); brand and this run's options filled in.
-  // The prompt is read-only: rebuilt from the template and the options whenever one changes. -----
-  let promptData = { prompts: [], brands: [] };
-  let prMode = "", prBase = "";
+  // ----- Run page: the options of a run (mode, brands, counts, engine ...) and the buttons that start it. The app builds the task text on the server from these options. -----
+  let runData = { brands: [], ready: false };
+  const RUN_MODES = ["Research only", "Create & publish", "Publish approved"];
+  let prMode = "";
   // "Make a post from this" (Library preview): one post from exactly this library item (--items), optional scene-swap.
   let prItem = null; // { brand, id }
-  const SWAP_LINE = (id) => `scene-swap from ${id}: take the product/sign exactly from the reference photo and remove every foreign logo, shop name, watermark, phone number and price; LOOK at the reference: no human face -> keep-scene (keep its scene, put NEW text on the product in the same language/script as the original); a face -> new-scene (new real-life scene, every person removed, the product text kept) (ideas file: "scene_swap": true, "brand_can_produce": true, "ref_has_face", "ref_mode", keep-scene: "ref_text" + new "sign_text")`;
   // Brand picker: the ticked brand ids; [] = All usable brands. Remembered per mode as "a,b" ("all" = none ticked).
   let brandPick = [];
   const brandIn = (x) => (brandPick.length ? brandPick.includes(x.id) : x.usable);
@@ -766,34 +754,35 @@
     for (const c of $$("#prBrandList input")) c.onchange = () => {
       brandPick = c.dataset.all ? [] : $$("#prBrandList input[value]").filter((x) => x.checked).map((x) => x.value);
       store.set("prBrand_" + modeKey(prMode), brandPick.join(",") || "all");
-      drawPrompt(); regenerate();
+      drawRun();
     };
   }
   function makeFromItem(brand, id) {
     prItem = { brand, id };
     $("#prSwap").checked = false;
-    show("prompt");
+    // Mode and brand are set BEFORE the page opens: its first draw (when the Run page was not open yet) would otherwise drop the library item (create mode and this brand keep it).
+    prMode = RUN_MODES.find((m) => modeKey(m) === "create"); store.set("prMode", prMode);
+    brandPick = [brand];
+    show("run");
     const apply = () => {
-      const create = arr(promptData.prompts).map((p) => p.mode).find((m) => modeKey(m) === "create");
-      if (create) { prMode = create; store.set("prMode", prMode); }
       brandPick = [brand];
-      drawPrompt();
+      drawRun();
       brandPick = [brand];
       $("#prCount").value = "1";
-      drawPrompt();
+      drawRun();
     };
-    if (arr(promptData.prompts).length) apply(); else setTimeout(function wait() { arr(promptData.prompts).length ? apply() : setTimeout(wait, 150); }, 150);
+    if (runData.ready) apply(); else setTimeout(function wait() { runData.ready ? apply() : setTimeout(wait, 150); }, 150);
   }
   const isResearch = (m) => /research/i.test(m);
-  // The crawl registry of a source (GET /api/prompt-counts registry, /api/brand registry): never / partial / complete, posts, last run.
+  // The crawl registry of a source (GET /api/run-counts registry, /api/brand registry): never / partial / complete, posts, last run.
   const REG = { none: ["never", "dot-grey"], partial: ["partial", "dot-amber"], complete: ["complete", "dot-green"] };
   const regLine = (r) => (!r || (r.status === "none" && !r.posts_total) ? "never crawled" : `${(REG[r.status] || REG.none)[0]} · ${r.posts_total || 0} posts${r.last_run ? ` · +${r.new_last_run || 0} last run (${r.last_run})` : ""}${r.status === "partial" && r.resume ? ` · resumes after ${typeof r.resume === "object" ? r.resume.date || String(r.resume.post_id || "saved cursor").slice(0, 14) : r.resume}` : ""}`);
-  // Research with nothing to run: no prompt is made (Copy prompt / Run now are greyed with this text).
+  // Research with nothing to run: Run is greyed with this text.
   // Brands of this run with no ticked source whose skill enables discovery: they run keyword discovery only (research.mjs start --source none).
-  const discoveryOnly = (sc) => az(arr(promptData.brands).filter(brandIn).filter((b) => b.discovery_enabled && !(sc.per[b.id] || []).length), (x) => x.name || x.id);
+  const discoveryOnly = (sc) => az(arr(runData.brands).filter(brandIn).filter((b) => b.discovery_enabled && !(sc.per[b.id] || []).length), (x) => x.name || x.id);
   function researchBlock() {
     if (!isResearch(prMode)) return "";
-    const scope = arr(promptData.brands).filter(brandIn);
+    const scope = arr(runData.brands).filter(brandIn);
     // Research always covers ALL enabled sources of the chosen brand(s); a brand can run when it has enabled sources, or its skill enables discovery.
     if (!scope.some((x) => arr(x.sources).length || arr(x.suggested).length || x.discovery_enabled)) return "No sources yet: add page links in the brand's Edit page (Overview)";
     if (!PLATS.some((p) => !platOff.has(p))) return "Tick at least one platform";
@@ -803,20 +792,20 @@
   }
   // Sources picker: srcOff = unticked "brand:source" (remembered, see prRestore); default = every enabled source ticked.
   let srcOff = new Set();
-  // sugOn = ticked SUGGESTED rows "brand:id" (remembered prSugOn; default none: a suggested page is only crawled when I tick it, then it is accepted at Run now / Copy prompt).
+  // sugOn = ticked SUGGESTED rows "brand:id" (remembered prSugOn; default none: a suggested page is only crawled when I tick it, then it is accepted when Run is pressed).
   let sugOn = new Set();
-  function srcBrands() { return az(arr(promptData.brands).filter(brandIn).filter((x) => arr(x.sources).length || arr(x.suggested).length), (x) => x.name || x.id); }
+  function srcBrands() { return az(arr(runData.brands).filter(brandIn).filter((x) => arr(x.sources).length || arr(x.suggested).length), (x) => x.name || x.id); }
   // Platforms picker: platOff = unticked platforms (remembered; default all ticked). Effective sources = ticked platforms AND ticked sources.
   // google = keyword research only (Google Images, no source pages): ticked by default, it is the automatic research when no source is ticked.
   const PLATS = ["google", "instagram", "pinterest", "facebook", "etsy", "houzz"];
   let platOff = new Set();
-  // Run tab choices are remembered in this browser (localStorage via store; nothing secret). Keys: prAgent, prHow, prMode (as before),
+  // Run tab choices are remembered in this browser (localStorage via store; nothing secret). Keys: prAgent, prMode,
   // prBrand_<mode> + prCount_<mode> (mode = research|create|publish), prMax, prSrcOff (unticked "brand:source" ids), prSugOn (ticked suggested "brand:id"), prPlatOff (unticked platforms),
   // prEngine, prImg ([min,max]; the old prImgSel select maps once on load), prAlbOff (unticked image types), prWindow, prStart. The library item is never stored.
   // Restored once on the first draw, then validated (unknown ids dropped, numbers clamped, invalid -> defaults).
   const jget = (k, d) => { try { const v = JSON.parse(store.get(k)); return v ?? d; } catch { return d; } };
   let prRestored = false, prLastMk = "";
-  const defIpp = () => { const r = promptData.images_per_post; return Array.isArray(r) && r.length === 2 && r.every((x) => Number.isInteger(x) && x >= 1 && x <= 4) && r[0] <= r[1] ? r : [1, 4]; };
+  const defIpp = () => { const r = runData.images_per_post; return Array.isArray(r) && r.length === 2 && r.every((x) => Number.isInteger(x) && x >= 1 && x <= 4) && r[0] <= r[1] ? r : [1, 4]; };
   const clampImg = (v, d) => { const n = Math.round(Number(v)); return v === null || v === undefined || String(v).trim() === "" || !Number.isFinite(n) ? d : Math.min(4, Math.max(1, n)); };
   // Images per post of this run: min and max inputs (always visible; clamped to 1..4, min <= max).
   function imgPairVal(changed) {
@@ -824,35 +813,23 @@
     if (a > b) { if (changed === "max") a = b; else b = a; }
     return [a, b];
   }
-  // The --images value of this run: "" = the Settings default (no flag), "N" = exactly N, "min-max" = range.
-  function imgFlag() {
-    const [a, b] = imgPairVal(), d = defIpp();
-    if (a === d[0] && b === d[1]) return "";
-    return a === b ? String(a) : `${a}-${b}`;
-  }
   // Image types (album kinds for posts with 2+ images): albOff = unticked kinds (remembered, at least one stays ticked). Same picker as Platforms.
   const ALBS = [["angle", "Same scene, other angles", "Other angles"], ["scene", "Other scenes", "Other scenes"]];
   let albOff = new Set();
-  const defAlbOff = () => { const m = promptData.album_mode; return new Set(m === "angle" ? ["scene"] : m === "scene" ? ["angle"] : []); };
+  const defAlbOff = () => { const m = runData.album_mode; return new Set(m === "angle" ? ["scene"] : m === "scene" ? ["angle"] : []); };
   function albLabel() {
     const on = ALBS.filter((x) => !albOff.has(x[0]));
     $("#prAlbSum").textContent = on.length === ALBS.length ? `All ${ALBS.length}` : on.map((x) => x[2]).join(", ");
-  }
-  const albOn = () => ALBS.filter((x) => !albOff.has(x[0])).map((x) => x[0]);
-  // The --album value of this run: "" = the Settings default (no flag), else angle | scene.
-  function albFlag() {
-    const on = albOn(), d = ALBS.filter((x) => !defAlbOff().has(x[0])).map((x) => x[0]);
-    return on.join() === d.join() || on.length !== 1 ? "" : on[0];
   }
   function drawAlbums() {
     $("#prAlb").innerHTML = ALBS.map((x) => `<label><input type="checkbox" value="${x[0]}"${albOff.has(x[0]) ? "" : " checked"}><span>${x[1]}</span></label>`).join("");
     for (const c of $$("#prAlb input")) c.onchange = () => {
       if (c.checked) albOff.delete(c.value); else if (albOff.size < ALBS.length - 1) albOff.add(c.value); else c.checked = true;
-      store.set("prAlbOff", JSON.stringify([...albOff])); albLabel(); regenerate();
+      store.set("prAlbOff", JSON.stringify([...albOff])); albLabel(); refreshRun();
     };
     albLabel();
   }
-  function prRestore(prompts, brands) {
+  function prRestore(brands) {
     srcOff = new Set(jget("prSrcOff", []).filter((v) => typeof v === "string" && brands.some((b) => v.startsWith(b.id + ":") && arr(b.sources).includes(v.slice(b.id.length + 1)))));
     sugOn = new Set(jget("prSugOn", []).filter((v) => typeof v === "string" && brands.some((b) => v.startsWith(b.id + ":") && arr(b.suggested).some((x) => x.id === v.slice(b.id.length + 1)))));
     platOff = new Set(jget("prPlatOff", []).filter((p) => PLATS.includes(p)));
@@ -912,7 +889,7 @@
     const cnt = Object.fromEntries(PLATS.map((p) => [p, 0]));
     for (const b of srcBrands()) for (const s of arr(b.sources)) { const p = srcPlat(b, s); if (p in cnt) cnt[p]++; }
     $("#prPlat").innerHTML = PLATS.map((p) => `<label><input type="checkbox" value="${p}"${platOff.has(p) ? "" : " checked"}>${logo(p)}<span>${p[0].toUpperCase() + p.slice(1)}</span><span class="meta">${p === "google" ? "keywords" : `${cnt[p]} source${cnt[p] === 1 ? "" : "s"}`}</span></label>`).join("");
-    for (const c of $$("#prPlat input")) c.onchange = () => { if (c.checked) platOff.delete(c.value); else platOff.add(c.value); store.set("prPlatOff", JSON.stringify([...platOff])); platLabel(); drawSources(); regenerate(); };
+    for (const c of $$("#prPlat input")) c.onchange = () => { if (c.checked) platOff.delete(c.value); else platOff.add(c.value); store.set("prPlatOff", JSON.stringify([...platOff])); platLabel(); drawSources(); refreshRun(); };
     platLabel();
   }
   function srcLabel() {
@@ -920,15 +897,14 @@
     $("#prSrcSum").textContent = srcSumText({ total, on, any });
     extHint();
   }
-  // Under the buttons: Research with nothing left to crawl looks for new sources outside the list (extra External sources step).
+  // Beside the buttons: Research with nothing left to crawl looks for new sources outside the list (extra External sources step).
+  let extHintText = "";
   function extHint() {
-    const el = $("#prExtHint"); if (!el) return;
     const sc = isResearch(prMode) && !prBlock ? srcScope() : null, names = sc ? sc.ext.map((b) => b.name || b.id) : [];
     // No ticked source (or a brand with no sources) and the skill enables discovery: the run is an automatic keyword research.
     const auto = sc && discoveryOnly(sc).length ? `No source ticked: auto research by keywords (${platOff.has("google") ? "ticked platforms" : "Google + ticked platforms"})` : "";
-    el.hidden = !names.length && !auto;
-    el.textContent = auto || (!names.length ? "" : sc.total === 0 ? "All sources are done: this run looks for new sources" : `All sources are done for ${names.join(", ")}: this run looks for new sources there`);
-    try { applyHow(); } catch {} // in the app mode both hints are folded into one line
+    extHintText = auto || (!names.length ? "" : sc.total === 0 ? "All sources are done: this run looks for new sources" : `All sources are done for ${names.join(", ")}: this run looks for new sources there`);
+    try { syncRunUi(); } catch {} // the hint of this run is folded into the one line beside the buttons
   }
   // Fully crawled (registry complete) sources are hidden from the picker for good (Edit page > Recrawl brings one back); they stay in the run as a quick top check for new posts.
   function drawSources() {
@@ -944,24 +920,22 @@
     for (const c of $$("#prSrc input[value]")) c.onchange = () => {
       if (c.dataset.sug) { if (c.checked) sugOn.add(c.value); else sugOn.delete(c.value); store.set("prSugOn", JSON.stringify([...sugOn])); }
       else { if (c.checked) srcOff.delete(c.value); else srcOff.add(c.value); store.set("prSrcOff", JSON.stringify([...srcOff])); }
-      srcLabel(); regenerate();
+      srcLabel(); refreshRun();
     };
     srcLabel(); blMarks();
   }
-  function drawPrompt() {
-    const prompts = arr(promptData.prompts), brands = arr(promptData.brands);
-    const modes = [...new Set(prompts.map((p) => p.mode))];
+  function drawRun() {
+    const brands = arr(runData.brands);
+    const modes = RUN_MODES;
     prMode = modes.includes(prMode) ? prMode : modes.includes(store.get("prMode")) ? store.get("prMode") : modes[0] || "";
     $("#prMode").innerHTML = modes.map((m) => `<button class="btn" type="button" data-mode="${esc(m)}" aria-pressed="${m === prMode}" title="${esc(MODE_TIP[modeKey(m)] || "")}">${esc(m)}</button>`).join("");
     showModeCounts();
-    for (const b of $$("#prMode button")) b.onclick = () => { prMode = b.dataset.mode; store.set("prMode", prMode); drawPrompt(); applyHow(); };
-    const base = prompts.filter((p) => p.mode === prMode).map((p) => p.agent);
-    // Antigravity runs the Claude Code prompt (plus its tool note); not offered for Publish (Publish and Sync always run with Claude).
-    const agents = base.includes("Claude Code") && modeKey(prMode) !== "publish" ? base.flatMap((a) => (a === "Claude Code" ? [a, "Antigravity"] : [a])) : base;
-    let agent = agents.includes($("#prAgent").value) ? $("#prAgent").value : agents.includes(store.get("prAgent")) ? store.get("prAgent") : agents[0];
-    if (agent === "Claude Code" || agent === "Antigravity") agent = agents.includes("Antigravity") && agentOfMode(modeKey(prMode)) === "antigravity" ? "Antigravity" : "Claude Code"; // from agent.* : never Claude Code while Antigravity is saved
+    for (const b of $$("#prMode button")) b.onclick = () => { prMode = b.dataset.mode; store.set("prMode", prMode); drawRun(); };
+    // Antigravity is not offered for Publish (Publish and Sync always run with Claude).
+    const agents = modeKey(prMode) !== "publish" ? ["Claude Code", "Antigravity"] : ["Claude Code"];
+    const agent = agents.includes("Antigravity") && agentOfMode(modeKey(prMode)) === "antigravity" ? "Antigravity" : "Claude Code"; // from agent.*: never Claude Code while Antigravity is saved
     $("#prAgent").innerHTML = agents.map((a) => `<option${a === agent ? " selected" : ""}>${esc(a)}</option>`).join("");
-    if (!prRestored && prompts.length) { prRestored = true; prRestore(prompts, brands); }
+    if (!prRestored && runData.ready) { prRestored = true; prRestore(brands); }
     let pick = brandPick.slice();
     const mk = modeKey(prMode), bc = (id) => modeCounts[id]?.[mk];
     // The mode changed (or first draw): that mode's remembered Brand and Posts (a library item pick keeps what it set).
@@ -978,33 +952,28 @@
     const publishOnly = /publish approved/i.test(prMode);
     // The options of the chosen mode, in the same row as Agent and Brand: Research = Sources, Max posts, Crawl;
     // Create & publish = Posts; Publish approved = Posts, Time, Start.
-    for (const el of $$("#page-prompt [data-opt]")) el.hidden = el.dataset.opt === "research" ? !research : el.dataset.opt === "make" ? research : el.dataset.opt === "threads" ? publishOnly : el.dataset.opt === "create" ? research || publishOnly : !publishOnly;
+    for (const el of $$("#page-run [data-opt]")) el.hidden = el.dataset.opt === "research" ? !research : el.dataset.opt === "make" ? research : el.dataset.opt === "threads" ? publishOnly : el.dataset.opt === "create" ? research || publishOnly : !publishOnly;
     // Images: the picker shows the saved image_engine (Agent and Images are saved as settings when changed).
     // The picked library item belongs to Create & publish for its brand; another mode or brand drops it.
     if (prItem && (modeKey(prMode) !== "create" || brand !== prItem.brand)) prItem = null;
     $("#prItemField").hidden = !prItem;
     if (prItem) {
       $("#prItemName").textContent = prItem.id;
-      const swapOk = !!arr(promptData.brands).find((x) => x.id === prItem.brand)?.reference_redraw;
+      const swapOk = !!arr(runData.brands).find((x) => x.id === prItem.brand)?.reference_redraw;
       $("#prSwapLabel").hidden = !swapOk;
       if (!swapOk) $("#prSwap").checked = false;
     }
     // Time and Start belong to Publish approved only: Create & publish always schedules at Auto (best time), from tomorrow.
     // Posts: the brand's cadence (posts per week) as the default; empty = the tool's default.
     { const av = stockInfo().avail; $("#prCount").placeholder = publishOnly ? (av != null ? `all (${av})` : "all") : "auto"; }
-    $("#prCount").title = publishOnly ? "Empty = every approved post not sent yet; N = exactly min(N, approved not sent yet) posts in total over the chosen brand(s), oldest approved first. Fewer left than N: those are sent and the run says so" : `Empty = enough posts to fill the next ${promptData.ahead_days || 7} days at each brand's posts per day`;
+    $("#prCount").title = publishOnly ? "Empty = every approved post not sent yet; N = exactly min(N, approved not sent yet) posts in total over the chosen brand(s), oldest approved first. Fewer left than N: those are sent and the run says so" : `Empty = enough posts to fill the next ${runData.ahead_days || 7} days at each brand's posts per day`;
     // The window's hours are in the brand's Metricool timezone (shown short, e.g. ET).
     const tzName = (tz) => { try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName")?.value || tz; } catch { return tz; } };
-    const mcTz = arr(promptData.brands).find((x) => x.id === brand)?.metricool_timezone || promptData.default_tz || "America/New_York";
+    const mcTz = arr(runData.brands).find((x) => x.id === brand)?.metricool_timezone || "America/New_York";
     $("#prWindowLabel").textContent = `Time (${tzName(mcTz)})`;
-    const p = prompts.find((x) => x.mode === prMode && x.agent === (agent === "Antigravity" ? "Claude Code" : agent));
-    prBase = p ? p.text : "";
     drawPlatforms();
     drawSources();
-    $("#prText").value = buildPrompt();
-    try { arDraw(); } catch {}
-    prBoxSync();
-    fitPrompt();
+    refreshRun();
     // The panel follows the selected mode (reloaded when the mode changes, or when nothing is polling).
     if (modeKey(prMode) !== shownRunMode || !runTimer) loadProgress();
   }
@@ -1036,85 +1005,25 @@
     } catch { /* quiet */ }
   }
 
-  // This run's options as short lines (only those set); the steps themselves are in RUNBOOK.md.
-  function options() {
-    const lines = [], brand = brandPick.length === 1 ? brandPick[0] : "";
-    if (isResearch(prMode)) {
-      const max = parseInt($("#prMax").value, 10) || 100; // empty = default 100
-      // No source choice: every enabled source of the brand(s), each with the smart crawl decided from its registry; per-source on/off is in the brand Edit page.
-      const sc = srcScope();
-      const pl = PLATS.filter((p) => !platOff.has(p)), plSome = pl.length < PLATS.length;
-      if (sc.all) lines.push("all enabled sources of the brand (no --source flag): each one is crawled smartly from its registry (new or partial: to the end of the page, resumable; complete: top check only)");
-      else {
-        // A subset is ticked: --source per brand; brands with nothing ticked are skipped.
-        for (const [bid, list] of Object.entries(sc.per)) lines.push(`${brand ? "" : `${bid}: `}sources ${list.join(", ")} (--source ${list.join(",")})`);
-        for (const b of discoveryOnly(sc)) lines.push(`${brand ? "" : `${b.id}: `}no source this run: automatic keyword research (discovery) on Google + the ticked platforms the skill enables (--source none)`);
-        if (!brand) lines.push("only the brands listed above (brands with no source ticked and discovery off are skipped)");
-        lines.push("each ticked source is crawled smartly from its registry (new or partial: to the end of the page, resumable; complete: top check only)");
-      }
-      if (sc.ext.length) lines.push(`external sources for: ${sc.ext.map((b) => b.id).join(", ")} (every source of the brand is fully crawled and no suggestion is pending: after the top check, run EXTRA STEP 1.4b, which only suggests new pages, nothing is crawled from them)`);
-      if (plSome) lines.push(`platforms ${pl.join(", ")} only (--platforms ${pl.join(",")}): sources of other platforms are not crawled, discovery and the external search are restricted to these platforms`);
-      lines.push("discovery follows the brand's skill config (research.discovery: runs after the sources only if enabled there)");
-      if (max > 0) lines.push(`target ${max} new posts per brand: sources first, then discovery if the skill enables it (--max-posts ${max})`);
-    } else {
-      const pub = /publish approved/i.test(prMode);
-      const count = parseInt($("#prCount").value, 10), win = pub ? $("#prWindow").value : "", start = pub ? $("#prStart").value : "";
-      if (prItem && !pub) lines.push(`from library item ${prItem.id} (--items ${prItem.id})`);
-      else if (count > 0) lines.push(/publish approved/i.test(prMode) ? `send exactly min(${count}, approved posts not on Metricool yet) posts IN TOTAL over all brands in scope, oldest approved first (--limit ${count}); fewer available than ${count}: send those and say "Hết stock: chỉ còn X bài đã duyệt (bạn chọn ${count})"; the report says "requested ${count}, done M"` : `${count} posts per brand (pipeline.mjs create --count ${count}); the report says "requested ${count}, done M"; fewer possible than ${count}: make those and say "Hết stock: chỉ còn X bài khả dụng (bạn chọn ${count})"`);
-      if (prItem && !pub && $("#prSwap").checked) lines.push(SWAP_LINE(prItem.id));
-      if (!pub) lines.push(`images by ${chosenEngine() === "flow" ? "Google Flow" : chosenEngine() === "antigravity" ? "Antigravity tạo ảnh (không qua Flow)" : "Codex"} (pipeline.mjs create --image-engine ${chosenEngine()}; this run only)`);
-      const imf = pub ? "" : imgFlag(), alf = pub ? "" : albFlag();
-      if (imf) lines.push(/^\d$/.test(imf) ? `exactly ${imf} image${imf === "1" ? "" : "s"} (pipeline.mjs create --images ${imf}; this run only)` : `${imf.replace("-", " to ")} images per post (--images ${imf}; this run only)`);
-      else if (!pub) lines.push(`images per post: random ${defIpp().join(" to ")}`);
-      if (!pub && imgPairVal()[1] > 1) lines.push(alf ? `album types: ${alf === "angle" ? "angle only" : "scene only"} (--album ${alf}; this run only)` : "album types: random between angle and scene");
-      if (win) lines.push(`time window ${$("#prWindow").selectedOptions[0].textContent.toLowerCase()} (--window ${win})`);
-      if (start) lines.push("start today at the next best time, 15 min safety margin (--start today)");
-    }
-    if ((isResearch(prMode) || (!/publish approved/i.test(prMode) && chosenEngine() === "flow"))) lines.push(`browser: the tool's OWN already logged-in browser, no Connect step, nothing to wait for: the Playwright MCP of THIS session must be started with --browser chrome --user-data-dir ${browserState?.profile_dir || "<tool>/workspace/browser-profile"}${browserState?.headless === false ? "" : " --headless"} ${browserState?.flow_account ? ` For Google Flow use ONLY the already logged-in Google account ${browserState.flow_account} (docs/flow-images.md "Google account"); ` : ""}(a login wall or checkpoint: stop and report, the person re-opens Browser > Open browser to log in)`);
-    return lines.length ? lines.join("; ") : "defaults";
-  }
-  // Everything runs in ONE background sub-agent: the Claude Code prompt always starts with this line. Codex has no
-  // sub-agent tool (own session) and ChatGPT runs nothing, so neither gets the line.
-  const SUB_LINE = "Run this whole task in ONE background sub-agent (Agent tool, general-purpose) with the prompt below; keep this chat free; when it finishes, relay its 'Report' section to me.";
-  const subAllowed = () => /claude code/i.test($("#prAgent").value || ""); // the sub-agent lead line is for Claude Code only
   const agyPicked = () => /antigravity/i.test($("#prAgent").value || "");
-  const runAllowed = () => subAllowed() || agyPicked(); // Run now: Claude Code or Antigravity (Codex = copy prompt only)
-  // The image engine of this run (Run tab, Images): the saved settings image_engine.
+  const runAllowed = () => /claude code/i.test($("#prAgent").value || "") || agyPicked(); // the Agent of the run: Claude Code or Antigravity
 
   // The Run tab pickers (Agent, Images) are stored in settings image_engine and agent.research / agent.create (agentCfg, cfgImage); Settings only holds the models.
   const AGENT_NAME = { claude: "Claude", antigravity: "Antigravity" };
   const agentOfCfg = (a, mk) => { const v = a?.[mk === "research" ? "research" : "create"]; return mk !== "research" && mk !== "create" ? "claude" : v === "antigravity" || v === "claude" ? v : a?.backend === "antigravity" ? "antigravity" : "claude"; };
   const agentOfMode = (mk) => agentOfCfg(agentCfg || {}, mk);
-  const chosenEngine = () => { const v = $("#prImages").value; if (v === "antigravity-flow") return "flow"; return v === "flow" || v === "codex" || v === "antigravity" ? v : promptData.image_engine === "flow" ? "flow" : "codex"; };
+  const chosenEngine = () => { const v = $("#prImages").value; if (v === "antigravity-flow") return "flow"; return v === "flow" || v === "codex" || v === "antigravity" ? v : runData.image_engine === "flow" ? "flow" : "codex"; };
   const syncFlowOnly = () => { const el = $("#prChrome"); if (el) el.dataset.flow = chosenEngine() === "flow" ? "1" : "0"; };
-  let prBlock = ""; // research with nothing to run: the reason (no prompt is made)
-  function buildPrompt() {
-    prBlock = researchBlock();
-    extHint();
-    if (prBlock) return prBlock;
-    if (!prBase) return "No prompt in docs/scheduled-prompt.md.";
-    // Antigravity copy prompt: the same text plus the tool note the runner adds itself (a Run now prompt gets it from the runner).
-    const mk = modeKey(prMode), an = promptData.agy_notes || {};
-    const th = howNow() === "copy" && (mk === "create" || mk === "research") && runAllowed() && !(mk === "research" && agyPicked()) && threadsVal() > 1 ? String((promptData.threads_notes || {})[mk === "research" ? "claude-research" : (agyPicked() ? "agy" : "claude") + "-" + chosenEngine()] || "").split("{N}").join(threadsVal()) : ""; // the same THREADS text the runner adds to Run now
-    const lead = subAllowed() ? SUB_LINE + "\n" + th : agyPicked() && howNow() === "copy" ? ((mk === "research" || (mk === "create" && chosenEngine() === "flow") ? an.browser : mk === "create" && chosenEngine() === "antigravity" ? an.images : an.plain) || "") + th : "";
-    return lead + buildTask();
-  }
-  function buildTask() {
-    const scope = az(arr(promptData.brands).filter(brandIn), (x) => x.id);
-    // skill_line comes from the server (scripts/prompts.mjs skillLine): legacy skill folder, or brand folder (brands/<id>: project and data together) + skill root + --brand <id>.
-    const skills = scope.map((x) => x.skill_line || `SKILL: ${x.id} → ${x.dir} (read its SKILL.md + project/project.md + project/social.json)`).join("\n") || "SKILL: (no linked, usable brand)";
-    // {{IMAGES}}: the Google Flow lines for Flow, the Antigravity lines for Antigravity (text from the server, scripts/prompts.mjs); nothing for codex.
-    const images = chosenEngine() === "flow" ? (promptData.images_text || "") + (agyPicked() ? "\n  REGISTER: Flow is driven by Antigravity: add --engine antigravity-flow to every register-image command." : "") : chosenEngine() === "antigravity" ? promptData.images_text_agy || "" : "";
-    return prBase.replace(/\n?\{\{IMAGES\}\}/g, () => (images ? "\n" + images : "")).replace(/\n?\{\{EXTERNAL\}\}/g, () => (isResearch(prMode) && srcScope().ext.length ? "\n" + (promptData.external_text || "") : "")).replace(/\{\{SKILLS\}\}/g, () => skills).replace(/\{\{TOOL\}\}/g, promptData.tool_root || "the social-autopilot folder").replace(/\{\{BRAND\}\}/g, brandPick.join(", ") || promptData.all_brands || "all usable brands").replace(/\{\{OPTIONS\}\}/g, options());
-  }
-  // Count line above the prompt box (the box itself fills the leftover page height by CSS).
-  function prBoxSync() {
-    const v = $("#prText").value, n = v ? v.split("\n").length : 0, first = (v.split("\n")[0] || "").trim();
-    $("#prTextCount").textContent = `${v.length.toLocaleString("en-US")} characters · ${n} lines`;
-  }
-  function fitPrompt() { const t = $("#prText"); t.style.height = ""; }
-  // An option changed: the prompt is rebuilt (read-only; no hand edits).
-  function regenerate() { $("#prText").value = buildPrompt(); prBoxSync(); try { showModeCounts(); arDraw(); } catch {} }
+  let prBlock = ""; // research with nothing to run: the reason (Run is greyed)
+  // An option changed: re-check the run (what Run needs, the hints, the mode counts and the live panel).
+  function refreshRun() { prBlock = researchBlock(); extHint(); try { showModeCounts(); arDraw(); } catch {} }
+  // What the page sends when Run is pressed: only the options, the server builds the run text from them.
+  const runSpec = () => ({
+    mode: modeKey(prMode), brand_pick: brandPick.slice(), agent: agyPicked() ? "antigravity" : "claude", image_engine: chosenEngine(), threads: threadsVal(),
+    src_off: [...srcOff], sug_on: [...sugOn], plats_off: [...platOff], max: $("#prMax").value,
+    count: $("#prCount").value, item: prItem ? { brand: prItem.brand, id: prItem.id } : null, swap: !!prItem && $("#prSwap").checked,
+    images: [$("#prImgMin").value, $("#prImgMax").value], albums_off: [...albOff], window: $("#prWindow").value, start: $("#prStart").value,
+  });
   // Mode button counts (selected brand, or all brands), each = items in that state now: Research = available library items;
   // Create = posts to review; Publish = approved posts not sent yet. Posts still needed for Plan ahead: Overview card.
   const modeKey = (m) => (/research/i.test(m) ? "research" : /publish approved/i.test(m) ? "publish" : "create");
@@ -1149,18 +1058,17 @@
   }
   let regSig = "";
   async function loadModeCounts() {
-    const r = await getJson("/api/prompt-counts").catch(() => ({}));
-    if (r.brands) { const first = !Object.keys(modeCounts).length; modeCounts = r.brands; showModeCounts(); const sig = JSON.stringify(Object.values(modeCounts).map((c) => c.registry)); if ((first || sig !== regSig) && arr(promptData.prompts).length) drawPrompt(); regSig = sig; }
+    const r = await getJson("/api/run-counts").catch(() => ({}));
+    if (r.brands) { const first = !Object.keys(modeCounts).length; modeCounts = r.brands; showModeCounts(); const sig = JSON.stringify(Object.values(modeCounts).map((c) => c.registry)); if ((first || sig !== regSig) && runData.ready) drawRun(); regSig = sig; }
   }
-  const loadPrompts = safely("#prMsg", async () => {
+  const loadRun = safely("#prMsg", async () => {
     try { blRefresh(); } catch {}
     loadModeCounts();
-    const r = await getJson("/api/prompts").catch(() => offline);
-    if (r.error) { $("#prText").value = r.error; prBoxSync(); return; }
-    if (!Array.isArray(r.prompts)) throw new Error("prompts missing");
-    promptData = r;
-    hint = baseHint.replace("the tool folder", r.tool_root || "the tool folder"); $("#prMsg").textContent = hint;
-    drawPrompt(); applyHow();
+    const r = await getJson("/api/run-options").catch(() => offline);
+    if (r.error) { flash(r.error); return; }
+    if (!Array.isArray(r.brands)) throw new Error("brands missing");
+    runData = { ...r, ready: true };
+    drawRun();
   });
   // Run tab: read-only line with what the next run uses (chosen in Settings > Claude).
   // Models of both agents come from the server (/api/agent-models): the Claude list, and Codex's live `codex debug models` (cached fallback).
@@ -1171,8 +1079,7 @@
   let agentCfg = null, cfgImage = "";
   const agFlat = () => (agentModels?.agy || []).flatMap((g) => g.models);
   const agName = (id) => { const m = agFlat().find((x) => x.id === id); return m ? `${m.name} (${m.id})` : id; };
-  const appAgent = () => (agyPicked() ? "Antigravity" : "Claude Code"); // who "Run in the app" starts for this mode (Run tab, Agent)
-  const cxName = (slug) => { const m = (agentModels?.codex || []).find((x) => x.slug === slug); return m ? `${m.name}${m.hidden ? " (hidden)" : ""} (${m.slug})` : slug; };
+  const appAgent = () => (agyPicked() ? "Antigravity" : "Claude Code"); // who Run starts for this mode (Run tab, Agent)
   let runningModel = "";
   // "In use": one short line, never wrapped (model without its id, effort only when set and not already in the model name); the full text with ids is the tooltip.
   const showRunModel = () => {
@@ -1185,17 +1092,16 @@
     let r;
     if (/antigravity/i.test(ag)) { const m = a.agy_model || ""; r = line($("#prImages").value === "antigravity-flow" && modeKey(prMode) === "create" ? "Antigravity (Flow)" : "Antigravity", m ? short(agName(m)) : "", m ? agName(m) : "default model", lvl(m, a.agy_effort)); }
     else if (/claude/i.test(ag)) { const m = a.claude_model || "claude-sonnet-4-6"; r = line("", short(clName(m)), clName(m), a.claude_effort); }
-    else if (/codex/i.test(ag)) { const m = a.codex_model || ""; r = line("Codex", m ? short(cxName(m)) : "", m ? cxName(m) : "default model", a.codex_effort); }
-    else r = { text: "—", full: "Set in the agent you paste into" };
+    else r = { text: "—", full: "" };
     el.textContent = r.text; el.title = r.full;
   };
   // Run tab pickers Agent (Claude Code / Antigravity) and Images (Codex / Flow / Antigravity) are stored in settings image_engine and agent.research / agent.create.
   // Flow needs Claude, Antigravity images need Antigravity (the server rejects other combinations, the pickers keep them consistent).
   const syncRunPickers = () => {
     const im = $("#prImages"), ag = $("#prAgent"); if (!im) return;
-    const e = cfgImage || promptData?.image_engine || "codex";
+    const e = cfgImage || runData?.image_engine || "codex";
     im.value = e === "flow" ? (agentOfMode("create") === "antigravity" ? "antigravity-flow" : "flow") : e === "antigravity" ? "antigravity" : "codex";
-    // the Agent select follows agent.* (Codex / ChatGPT are copy-only choices and never change them)
+    // the Agent select follows agent.*
     if (ag && (ag.value === "Claude Code" || ag.value === "Antigravity")) { const want = agentOfMode(modeKey(prMode)) === "antigravity" && [...ag.options].some((o) => o.value === "Antigravity") ? "Antigravity" : "Claude Code"; if (ag.value !== want) { ag.value = want; store.set("prAgent", want); } }
     // Flow needs Claude: Antigravity is not offered for Create while Images = Flow (Research keeps its own agent); Threads is for Claude Code / Antigravity only.
     if (ag) { const o = [...ag.options].find((x) => x.value === "Antigravity"); if (o) { o.disabled = false; o.title = ""; } }
@@ -1216,21 +1122,18 @@
   };
   $("#prImages").onchange = async () => {
     await saveRunAI("images");
-    // Antigravity images need the Antigravity agent: a Codex / ChatGPT paste target moves to it (quietly).
-    { const ag = $("#prAgent"); if (/^antigravity/.test($("#prImages").value) && !runAllowed() && [...ag.options].some((o) => o.value === "Antigravity")) { ag.value = "Antigravity"; store.set("prAgent", "Antigravity"); drawPrompt(); applyHow(); } }
-    regenerate();
+    drawRun();
   };
-  // Threads (Create only): remembered in this browser, sent with the run request, counted in the prompt as THREADS: N.
+  // Threads (Create only): remembered in this browser, sent with the run request.
   const threadsVal = () => Math.min(4, Math.max(1, Math.trunc(Number($("#prThreads").value)) || 1));
   { const t = Number(store.get("prThreads")); if (Number.isInteger(t) && t >= 1 && t <= 4) $("#prThreads").value = t; }
-  $("#prThreads").onchange = () => { $("#prThreads").value = threadsVal(); store.set("prThreads", threadsVal()); regenerate(); };
-  const loadAgentCfg = async () => { const [r] = await Promise.all([getJson("/api/settings").catch(() => null), loadAgentModels()]); if (r?.settings) { agentCfg = r.settings.agent || {}; cfgImage = r.settings.image_engine || ""; } showRunModel(); try { syncRunPickers(); syncFlowOnly(); regenerate(); } catch {} };
+  $("#prThreads").onchange = () => { $("#prThreads").value = threadsVal(); store.set("prThreads", threadsVal()); refreshRun(); };
+  const loadAgentCfg = async () => { const [r] = await Promise.all([getJson("/api/settings").catch(() => null), loadAgentModels()]); if (r?.settings) { agentCfg = r.settings.agent || {}; cfgImage = r.settings.image_engine || ""; } showRunModel(); try { syncRunPickers(); syncFlowOnly(); refreshRun(); } catch {} };
   loadAgentCfg();
   $("#prAgent").onchange = async () => {
     store.set("prAgent", $("#prAgent").value);
-    if (runAllowed() && modeKey(prMode) !== "publish") await saveRunAI("agent");
-    else if (!runAllowed() && /^antigravity/.test($("#prImages").value)) { $("#prImages").value = "codex"; await saveRunAI("images"); } // Codex cannot use the image-generator: Images go back to Codex
-    showRunModel(); drawPrompt(); applyHow();
+    if (modeKey(prMode) !== "publish") await saveRunAI("agent");
+    showRunModel(); drawRun();
   };
   document.addEventListener("click", (e) => { for (const [box, field] of [["#prSrcBox", "#prSrcField"], ["#prPlatBox", "#prPlatField"], ["#prAlbBox", "#prAlbField"], ["#prBrandBox", "#prBrandField"]]) if ($(box).open && !e.target.closest(field)) $(box).open = false; });
   for (const id of ["#prMax", "#prCount", "#prWindow", "#prStart", "#prSwap", "#prImgMin", "#prImgMax"]) $(id).onchange = () => {
@@ -1242,13 +1145,11 @@
       const [a, b] = imgPairVal(id === "#prImgMax" ? "max" : "min"), d = defIpp(); $("#prImgMin").value = a; $("#prImgMax").value = b;
       store.set("prImg", JSON.stringify([a, b]));
     }
-    regenerate();
+    refreshRun();
   };
-  for (const id of ["#prImgMin", "#prImgMax"]) $(id).oninput = regenerate;
-  $("#prItemClear").onclick = () => { prItem = null; $("#prCount").value = ""; drawPrompt(); };
+  for (const id of ["#prImgMin", "#prImgMax"]) $(id).oninput = refreshRun;
+  $("#prItemClear").onclick = () => { prItem = null; $("#prCount").value = ""; drawRun(); };
 
-  const baseHint = $("#prMsg").textContent;
-  let hint = baseHint;
   const toast = (text, kind = "error", ms = 0) => {
     let box = $("#toasts"); if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.append(box); }
     const el = document.createElement("div"); el.className = "toast" + (kind === "ok" ? " ok" : ""); el.textContent = String(text || "Something went wrong.").slice(0, 400);
@@ -1260,9 +1161,9 @@
     if (r.error) { toast(r.error); onFail(); } else onDone(r);
     return r;
   };
-  const flash = (t) => { $("#prMsg").textContent = t; setTimeout(() => { $("#prMsg").textContent = hint; }, 1800); };
-  // Ticked suggested sources become ordinary sources (POST /api/sources/accept) at the moment of Copy prompt / Run now, never while the prompt text is built;
-  // then the brands are reloaded so the prompt is rebuilt with them as real sources. Returns false when it failed (nothing is run).
+  const flash = (t) => { $("#prMsg").textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => { $("#prMsg").textContent = ""; }, 1800); };
+  // Ticked suggested sources become ordinary sources (POST /api/sources/accept) at the moment Run is pressed, never before;
+  // then the brands are reloaded so the run sees them as real sources. Returns false when it failed (nothing is run).
   async function acceptTicked() {
     if (!isResearch(prMode) || prBlock) return true;
     const by = {};
@@ -1272,22 +1173,10 @@
       if (r.error) { toast(r.error); flash(r.error); return false; }
       for (const id of ids) sugOn.delete(`${bid}:${id}`);
     }
-    if (Object.keys(by).length) { store.set("prSugOn", JSON.stringify([...sugOn])); await loadPrompts(); }
+    if (Object.keys(by).length) { store.set("prSugOn", JSON.stringify([...sugOn])); await loadRun(); }
     return true;
   }
-  $("#prCopy").onclick = async () => {
-    if (prBlock) { flash(prBlock); return; }
-    if (!(await acceptTicked())) return;
-    if (prBlock) { flash(prBlock); return; }
-    try { await navigator.clipboard.writeText($("#prText").value); } catch { $("#prText").select(); document.execCommand("copy"); }
-    { const v = $("#prText").value; clearTimeout(flash.t); $("#prMsg").classList.add("copied"); $("#prMsg").textContent = `Copied · ${v.length.toLocaleString("en-US")} characters`; flash.t = setTimeout(() => { $("#prMsg").classList.remove("copied"); $("#prMsg").textContent = hint; }, 3000); }
-    // A new pending run of this mode: the panel starts over and waits for the agent (brands.mjs --run, Setup).
-    const brands = arr(promptData.brands).filter(brandIn).map((x) => x.id);
-    await postJson("/api/progress", { mode: modeKey(prMode), brands, agent: $("#prAgent").value || "" }).catch(() => {});
-    loadProgress();
-  };
-
-  // ----- Run now: starts the headless agent (Claude Code or Antigravity) with the same prompt Copy prompt gives (POST /api/agent-run); status polled every 3 s -----
+  // ----- Run: starts the headless agent (Claude Code or Antigravity) from the options of this page (POST /api/agent-run); status polled every 3 s -----
   const AR_CHIP = { running: ["Running", "running"], done: ["Done", ""], failed: ["Failed", "error"], stopped: ["Stopped", "waiting"], timeout: ["Timeout", "waiting"] };
   let browserState = null;
   // Flow profile/account check (everyday-Chrome mode). Google flags a whole Chrome PROFILE, so: WARN when the chosen profile holds several
@@ -1303,62 +1192,51 @@
     if (level === "ok") parts.push(`${prof} has 1 account: Flow uses ${want || acc[0]}.`);
     return { level, text: parts.join(" ") };
   }
-  // This Run now / the stopped run to continue makes images in Google Flow.
+  // This Run / the stopped run to continue makes images in Google Flow.
   const flowRunNow = () => modeKey(prMode) === "create" && chosenEngine() === "flow";
-  const flowResume = (rs) => !!rs?.available && rs.mode === "create" && (rs.image_engine === "flow" || (!rs.image_engine && promptData?.image_engine === "flow"));
+  const flowResume = (rs) => !!rs?.available && rs.mode === "create" && (rs.image_engine === "flow" || (!rs.image_engine && runData?.image_engine === "flow"));
   const FC_TAG = { ok: ["ok", "OK"], warn: ["waiting", "Warning"], block: ["error", "Flow run blocked"] };
   function flowCheckDraw() {
     const c = flowCheck(), put = (el, show) => { if (!el) return; const sig = show ? c.level + "|" + c.text : ""; if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !show; el.classList.toggle("is-warn", !!show && c.level === "warn"); el.classList.toggle("is-block", !!show && c.level === "block"); el.innerHTML = show ? `<span class="status-text" data-state="${FC_TAG[c.level][0]}">${FC_TAG[c.level][1]}</span><span>${esc(c.text)}</span>` : ""; };
     put($("#prFlowCheck"), !!c);
-    put($("#prFlowRunHint"), !!c && c.level !== "ok" && (flowRunNow() || (howNow() === "app" && flowResume(arState?.resume))));
+    put($("#prFlowRunHint"), !!c && c.level !== "ok" && (flowRunNow() || flowResume(arState?.resume)));
   }
   let arTimer = 0, arState = null; const arToldProblem = new Set();
-  // How to run: "Run in the app" (Run now + live panel) or "Copy prompt" (prompt box). Default Copy prompt until the user picks the app once. Only hides; #prText keeps being regenerated.
-  const howNow = () => (store.get("prHow") === "app" ? "app" : "copy");
-  function applyHow() {
-    const app = howNow() === "app", busy = !!arState?.active, claude = runAllowed();
-    for (const b of $$("#prHow button")) b.setAttribute("aria-pressed", String(b.dataset.how === howNow()));
-    for (const id of ["#prCopy", "#prMsg", "#prTextBox"]) $(id).hidden = app;
-    // The Chrome connection section is for Run in the app (Run now needs the connection); with Copy prompt it is not shown.
-    // Only where a browser is used: Research, and Create & publish with Google Flow (Publish approved opens none).
-    { const mk = modeKey(prMode); $("#prChrome").hidden = !app || !(mk === "research" || (mk === "create" && chosenEngine() === "flow")); }
+  // The parts of the page that follow the chosen mode / agent / engine: Browser section, the hint beside the buttons.
+  function syncRunUi() {
+    const claude = runAllowed();
+    // The Chrome connection section: only where a browser is used: Research, and Create & publish with Google Flow (Publish approved opens none).
+    { const mk = modeKey(prMode); $("#prChrome").hidden = !(mk === "research" || (mk === "create" && chosenEngine() === "flow")); }
     syncFlowOnly(); try { syncRunPickers(); } catch {}
-    $("#prRunNow").hidden = !app; $("#prResume").hidden = !app; if (!app) $("#prStop").hidden = true;
     showRunModel();
-    $("#prAppHint").hidden = !app;
-    { const ext = $("#prExtHint"), extTxt = ext && !ext.hidden ? ext.textContent : ""; if (ext) ext.dataset.fold = app ? "1" : "";
-      $("#prAppHint").textContent = claude ? `Starts ${appAgent()} for you; the live panel below shows progress.` + (extTxt ? " " + extTxt + "." : "") : "Choose the Claude Code or Antigravity Agent to run in the app"; }
-    $("#prAppHint").style.color = claude ? "" : "#b06000";
-    $("#prRunPill").hidden = app || !busy;
+    $("#prAppHint").textContent = !claude ? "Choose the Claude Code or Antigravity Agent" : prBlock ? prBlock : `Starts ${appAgent()} for you; the live panel below shows progress.` + (extHintText ? " " + extHintText + "." : "");
+    $("#prAppHint").style.color = !claude || prBlock ? "#b06000" : "";
   }
-  for (const b of $$("#prHow button")) b.onclick = () => { store.set("prHow", b.dataset.how); regenerate(); };
-  $("#prRunPillGo").onclick = () => { store.set("prHow", "app"); regenerate(); };
-  // Run progress: Copy prompt mode keeps "waiting or going"; Run in the app shows it only for an app run or recent steps.
+  // Run progress: shown only for an app run that is going or has recent steps.
   let progState = null, progSteps = null, arTick = 0;
-  function prRunVis() { const p = progState; $("#prRun").hidden = !p || (howNow() === "app" ? !(arState?.active || p.stepped) : !p.active); }
+  function prRunVis() { const p = progState; $("#prRun").hidden = !p || !(arState?.active || p.stepped); }
   const arClock = (n) => (n < 60 ? `${n} s` : `${Math.floor(n / 60)} min ${n % 60} s`);
   function arDraw() {
     const r = arState, claude = runAllowed();
-    applyHow(); try { blDraw(); } catch {}
+    syncRunUi(); try { blDraw(); } catch {}
     const busy = !!r?.active, noCli = r && (agyPicked() ? r.agy && !r.agy.found : r.cli && !r.cli.found);
     { const m = r?.active ? r.model_in_use || "" : ""; if (m !== runningModel) { runningModel = m; showRunModel(); } }
     // No brand to run for: the chosen brand is not usable, or (All) no brand is usable.
-    const noBrand = promptData?.brands && !arr(promptData.brands).some((x) => x.usable && (!brandPick.length || brandPick.includes(x.id)));
+    const noBrand = runData?.brands && !arr(runData.brands).some((x) => x.usable && (!brandPick.length || brandPick.includes(x.id)));
     setDisabled($("#prRunNow"), busy || noCli || !claude || !!prBlock || noBrand, prBlock ? prBlock : busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : noBrand ? "No usable brand: link a skill on Overview first" : `Choose the Claude Code or Antigravity Agent`);
-    setDisabled($("#prCopy"), !!prBlock, prBlock);
     // Continue the previous run (GET /api/agent-run resume): enabled only when the last run stopped / failed midway; same inputs, only the missing work.
     { const rs = r?.resume, ok = !!rs?.available && !busy && !noCli && claude, btn = $("#prResume");
       const what = rs?.available ? rs.redo ? `${redoRunName(rs.redo)} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : `${{ research: "Research", create: "Create & publish", publish: "Publish approved" }[rs.mode] || rs.mode}${rs.brands?.length ? " · " + rs.brands.join(", ") : ""} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : "";
       setDisabled(btn, !ok, busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : rs?.available ? (noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : "Choose the Claude Code or Antigravity Agent") : "No stopped run to continue: the last run finished or none was started from the app");
       if (ok) btn.title = `Continues the previous run with the same options, without redoing finished work: ${what}`; }
-    { const st = stockInfo(); if (st.zero) { setDisabled($("#prRunNow"), true, st.msg); setDisabled($("#prCopy"), true, st.msg); } }
+    { const st = stockInfo(); if (st.zero) setDisabled($("#prRunNow"), true, st.msg); }
     // Flow run whose Flow account is not signed in to the chosen profile: blocked (a warning alone never blocks).
     { const c = flowCheck(); if (c?.level === "block") { if (flowRunNow()) setDisabled($("#prRunNow"), true, c.text); if (flowResume(r?.resume)) setDisabled($("#prResume"), true, c.text); } }
     try { flowCheckDraw(); } catch {}
-    $("#prStop").hidden = !busy || howNow() !== "app";
+    $("#prStop").hidden = !busy;
     const box = $("#prAgentRun"), show = !!r && (noCli || (r.status && r.status !== "idle"));
-    box.hidden = howNow() !== "app"; prRunVis();
-    if (!show) { $("#arBar").hidden = true; $("#arChip").hidden = true; $("#arElapsed").textContent = ""; $("#arLast").textContent = "No run yet. Press Run now to start one."; $("#arLast").className = "meta ar-last ar-result"; $("#arLogBox").hidden = true; $("#arPostsBox").hidden = true; $("#arCur").hidden = true; box.classList.remove("has-log"); return; }
+    box.hidden = false; prRunVis();
+    if (!show) { $("#arBar").hidden = true; $("#arChip").hidden = true; $("#arElapsed").textContent = ""; $("#arLast").textContent = "No run yet. Press Run to start one."; $("#arLast").className = "meta ar-last ar-result"; $("#arLogBox").hidden = true; $("#arPostsBox").hidden = true; $("#arCur").hidden = true; box.classList.remove("has-log"); return; }
     $("#arLast").className = "ar-last ar-result"; $("#arLogBox").hidden = false; box.classList.add("has-log");
     if (noCli) { $("#arPostsBox").hidden = true; $("#arCur").hidden = true; $("#arBar").hidden = true; $("#arChip").hidden = true; $("#arElapsed").textContent = ""; $("#arLast").textContent = agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json"; $("#arLog").textContent = ""; return; }
     const endedAt = r.started ? Date.parse(r.started) + (r.elapsed_s || 0) * 1000 : 0;
@@ -1384,7 +1262,7 @@
   function arPostsDraw(r) {
     const p = r.progress || {}, posts = arr(p.posts), cur = r.active && p.current ? String(p.current) : "";
     $("#arCur").hidden = !cur; $("#arCur").textContent = cur ? "Working on: " + cur : "";
-    const box = $("#arPostsBox"), html = posts.map((x) => `<li class="${esc(x.state)}" title="${esc(x.id)}"><span class="ic">${AR_POST_IC[x.state] || "○"}</span><span class="id">${esc(x.id)}</span><span class="nm">${p.redo ? `whole post redo · image ${Number(x.images) || 0}/${Number(x.total) || 0}` : `image ${Number(x.images) || 0}/${Number(x.total) || 0} · caption ${x.caption ? "✔" : "–"}`}</span><button class="btn copy-id" type="button" data-copy="${esc(x.id)}" title="Copy ${esc(x.id)}">Copy</button></li>`).join("");
+    const box = $("#arPostsBox"), html = posts.map((x) => `<li class="${esc(x.state)}" title="${esc(x.id)}"><span class="ic">${AR_POST_IC[x.state] || "○"}</span><span class="id">${esc(x.id)}</span><span class="nm">${p.redo ? `whole post redo · image ${Number(x.images) || 0}/${Number(x.total) || 0}` : `image ${Number(x.images) || 0}/${Number(x.total) || 0} · caption ${x.caption ? "✔" : "–"}`}</span></li>`).join("");
     box.hidden = !posts.length;
     if ($("#arPosts").dataset.sig !== html) { $("#arPosts").innerHTML = html; $("#arPosts").dataset.sig = html; }
   }
@@ -1494,7 +1372,7 @@
     }
     if (okRes) arFails = 0; else arFails++;
     runLockSync();
-    if (arState?.active) arTimer = setTimeout(loadAgentRun, $("#page-prompt").hidden ? 5000 : 3000);
+    if (arState?.active) arTimer = setTimeout(loadAgentRun, $("#page-run").hidden ? 5000 : 3000);
   }
   // ----- Run lock: one central function. setRunLock(true) disables, setRunLock(false) restores exactly what it disabled -----
   // Only elements that were enabled are locked and marked (data-run-locked); on unlock only marked elements are enabled again, with their old title,
@@ -1502,8 +1380,8 @@
   // Any other control can opt in with data-runlock. runGuard() is the JS guard at the top of every mutating click handler.
   const RUN_LOCK_HEAD = "A run is active: stop it or wait for it to finish";
   const RUN_LOCK_BANNER = "A run is active \u2014 controls are locked until it finishes. Stop is available in the Run tab.";
-  const RUN_LOCK_RUN_SEL = "#page-prompt button, #page-prompt input, #page-prompt select, #page-prompt textarea";
-  const RUN_LOCK_KEEP = "#prStop, #prRunPillGo, #prText, #prAgentRun, #prAgentRun *, #runLockBar";
+  const RUN_LOCK_RUN_SEL = "#page-run button, #page-run input, #page-run select, #page-run textarea";
+  const RUN_LOCK_KEEP = "#prStop, #prAgentRun, #prAgentRun *, #runLockBar";
   const RUN_LOCK_DATA_SEL = "[data-runlock], #brandSave, #addSrc, [data-install], [data-link], [data-unlink], [data-rmsrc], [data-recrawl], [data-accept], [data-dismiss], [data-confirm], [data-act=approve], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-act=unreview], [data-restore], [data-reject]";
   const RUN_LOCK_HEAD_SEL = "header .reload, header .config, header [data-runlock-head]";
   let arFails = 0;
@@ -1519,7 +1397,7 @@
     for (const el of $$(RUN_LOCK_RUN_SEL)) if (!el.matches(RUN_LOCK_KEEP)) runLockOne(el, RUN_LOCK_MSG);
     for (const el of $$(RUN_LOCK_DATA_SEL)) if (!el.closest("#prAgentRun")) runLockOne(el, RUN_LOCK_MSG);
     for (const el of $$(RUN_LOCK_HEAD_SEL)) runLockOne(el, RUN_LOCK_HEAD);
-    for (const d of $$("#page-prompt .field details")) { d.open = false; d.classList.add("run-locked"); } // pickers: closed and not openable
+    for (const d of $$("#page-run .field details")) { d.open = false; d.classList.add("run-locked"); } // pickers: closed and not openable
   }
   function releaseRunLock() {
     for (const el of $$("[data-run-locked]")) {
@@ -1532,7 +1410,7 @@
   function runLockBanner() {
     const bar = $("#runLockBar"), pill = $("#runLockPill"); if (!bar || !pill) return;
     const secs = arState?.started ? Math.max(0, Math.round((Date.now() - Date.parse(arState.started)) / 1000)) : 0;
-    const onRun = !$("#page-prompt").hidden;
+    const onRun = !$("#page-run").hidden;
     bar.hidden = !(runLocked && onRun); pill.hidden = !(runLocked && !onRun);
     if (runLocked) { bar.textContent = RUN_LOCK_BANNER; const rc = rpState && rpState.started === arState?.started ? rpText(rpState) : ""; pill.textContent = "Run active \u00b7 " + arMmss(secs) + (rc ? " \u00b7 " + rc : "") + " \u00b7 controls locked"; pill.title = RUN_LOCK_BANNER; }
   }
@@ -1548,7 +1426,7 @@
     new MutationObserver(() => { if (!runLocked || queued) return; queued = true; queueMicrotask(() => { queued = false; applyRunLock(); }); }).observe(document.body, { childList: true, subtree: true }); }
   setInterval(() => { if (runLocked) runLockBanner(); }, 1000);
   document.addEventListener("click", (e) => {
-    if (runLocked && e.target.closest?.("#page-prompt .field details > summary")) { e.preventDefault(); e.stopPropagation(); return; } // pickers cannot be opened
+    if (runLocked && e.target.closest?.("#page-run .field details > summary")) { e.preventDefault(); e.stopPropagation(); return; } // pickers cannot be opened
     if (e.target.closest?.("[data-page], #home")) setTimeout(runLockBanner, 0);
   }, true);
   function arEnded(r) {
@@ -1569,15 +1447,11 @@
     { const n = blNeed(); if (n.length) toast(`Not logged in: ${n.join(", ")}. The run starts anyway; those sources will likely fail. Run > Browser > Log in.`); }
     if (flowRunNow()) { const c = flowCheck(); if (c?.level === "block") { flash(c.text); toast(c.text); return; } if (c?.level === "warn") toast(c.text); }
     const key = modeKey(prMode);
-    // The same text Copy prompt copies, minus the sub-agent lead line (a headless run is its own agent, so that line means nothing to it).
-    let text = $("#prText").value;
-    if (text.startsWith(SUB_LINE)) text = text.slice(SUB_LINE.length).replace(/^\s+/, "");
-    if (!text.startsWith("TASK:")) { flash("Could not build the prompt: it does not start with TASK:."); return; }
-    const brands = arr(promptData.brands).filter(brandIn).map((x) => x.id);
+    const brands = arr(runData.brands).filter(brandIn).map((x) => x.id);
     const btn = $("#prRunNow"), label = btn.textContent;
     btn.disabled = true; btn.textContent = "Starting…"; // instant feedback: the click is registered while the app starts Claude
     try {
-      const r = await postJson("/api/agent-run", { mode: key, prompt: text, brands, ...(key === "create" ? { image_engine: chosenEngine(), threads: threadsVal() } : key === "research" ? { threads: threadsVal() } : {}) }).catch(() => ({ error: "The app did not answer." }));
+      const r = await postJson("/api/agent-run", runSpec()).catch(() => ({ error: "The app did not answer." }));
       if (r.error) { flash(r.error); toast(r.error); await loadAgentRun(); return; }
       await postJson("/api/progress", { mode: key, brands, agent: $("#prAgent").value || "" }).catch(() => {});
       await loadAgentRun(); loadProgress();
@@ -1695,7 +1569,7 @@
     clearTimeout(browserTimer); browserTimer = 0;
     const sum = $("#prChromeSum");
     const bi = await getJson("/api/browser").catch(() => offline);
-    if (!bi.error) { const first = !browserState; browserState = bi; if (first) regenerate(); }
+    if (!bi.error) { const first = !browserState; browserState = bi; if (first) refreshRun(); }
     { const fa = $("#prFlowAccount");
       if (fa && !bi.error && document.activeElement !== fa && fa.dataset.dirty !== "1") {
         const list = [...new Set([...((bi.mode === "extension" && Array.isArray(bi.profile_accounts) && bi.profile_accounts.length) ? bi.profile_accounts : (bi.google_accounts || [])), ...(bi.flow_account ? [bi.flow_account.toLowerCase()] : [])])];
@@ -1709,7 +1583,7 @@
     bst.textContent = line;
     login.disabled = busy || !!bi.window_open; login.title = busy ? "A headless run holds the profile: wait for it or press Stop" : bi.window_open ? "The login window is already open" : login.title;
     sum.innerHTML = bi.error ? '<span class="status-text" data-state="waiting">unavailable</span>' : `<span class="status-text" data-state="${bi.window_open ? "waiting" : bi.profile_exists ? "ok" : "waiting"}">own browser:${esc(bi.window_open ? "login window open" : bi.profile_exists ? "ready" : "log in once")}</span>`;
-    if (!$("#page-prompt").hidden) browserTimer = setTimeout(loadBrowser, 3000);
+    if (!$("#page-run").hidden) browserTimer = setTimeout(loadBrowser, 3000);
   });
   // Browser mode + Chrome profile picker (profiles read from this machine's Local State).
   // The Flow account follows the profile: exactly one signed-in Google account = that account; several = keep the current one when it is
@@ -1822,7 +1696,7 @@
     if (r.error) { $("#prRunSum").innerHTML = errLine(r.error); return; }
     if (!Array.isArray(r.steps)) throw new Error("progress missing");
     const run = r.run && Array.isArray(r.run.steps) ? r.run : null;
-    let active = !!r.active; // a copied prompt nobody started (no step begun) is not 'waiting' after 30 min
+    let active = !!r.active; // a run nobody started (no step begun) is not 'waiting' after 30 min
     if (active && run && !run.steps.some((x) => x.state !== "pending") && Date.now() - Date.parse(run.updated || run.created || 0) > 30 * 60000) active = false;
     const states = run ? run.steps : r.steps.map((x) => ({ ...x, state: "pending", detail: "" }));
     const lastBegun = states.reduce((a, x, i) => (x.state !== "pending" ? i : a), -1);
@@ -1837,28 +1711,24 @@
     const logLink = `<a href="#" data-goto-log>see Log</a>`;
     const parts = [];
     if (run && active) {
-      const begun = lastBegun >= 0;
-      const cur = states.find((x) => x.state === "running") || states[lastBegun];
-      const app = howNow() === "app"; // Run in the app: state, step and time are already in the live panel (chip, bar); only the counter is unique here
-      if (!app) parts.push(begun ? `<span>${esc(RUN_TEXT[cur?.state] || "Running")}${cur ? ` · step ${cur.n} ${esc(cur.name)}` : ""}</span>` : `<span>Waiting for the agent (prompt copied ${esc(clock(run.created))})</span>`);
+      // state, step and time are already in the live panel (chip, bar); only the counter is unique here
       if (run.items?.label) parts.push(`<span>${esc(run.items.label)} ${run.items.done}${run.items.total === null || run.items.total === undefined ? "" : "/" + run.items.total}</span>`);
-      if (begun && !app) parts.push(`<span class="meta">${esc(took(run.started))}</span>`);
     } else if (run && run.finished) {
       parts.push(`<span>Last run ${run.result === "stopped" ? "stopped" : "finished"} ${esc(when(run.finished))}${run.started ? ` <span class="meta">(${esc(took(run.started, run.finished))})</span>` : ""} — ${logLink}</span>`);
     } else if (run && r.stale) {
       parts.push(`<span><span class="warn-text">Last run stopped updating ${esc(when(run.updated))} (no run log)</span> — ${logLink}</span>`);
     } else if (r.last_log) {
       parts.push(`<span>Last run finished ${esc(when(r.last_log.ended))} — ${logLink}</span>`);
-    } else parts.push(`<span class="meta">No run yet. Copy the prompt and paste it into the agent.</span>`);
+    } else parts.push(`<span class="meta">No run yet. Press Run to start one.</span>`);
     $("#prRunSum").innerHTML = parts.join("");
-    // Run progress only shows while a run is waiting or going (after Copy prompt or from a running agent); the history is in the Log tab.
+    // Run progress only shows while a run is going; the history is in the Log tab.
     progState = { active, stepped: !!run && run.steps.some((x) => x.state !== "pending") && Date.now() - Date.parse(run.updated || run.created || 0) < 5 * 60000 };
     prRunVis();
     $("#prRunDetail").textContent = active || run?.finished ? run?.detail || "" : "";
     $("#prRunDetail").title = $("#prRunDetail").textContent;
     for (const a of $$("#prRunSum [data-goto-log]")) a.onclick = (e) => { e.preventDefault(); lgMode = mode; store.set("lgMode", mode); show("log"); };
     // Poll while the run is active and the Run tab is open.
-    if (active && !$("#page-prompt").hidden) runTimer = setTimeout(loadProgress, 3000);
+    if (active && !$("#page-run").hidden) runTimer = setTimeout(loadProgress, 3000);
   });
 
   // ----- Log: every agent run (scripts/runlog.mjs), newest first; a click opens the per-brand / per-source detail -----
@@ -2076,17 +1946,17 @@
   });
   let drList = [];
   const draftThumb = (d) => (d.image_exists ? d.image : arr(d.preview?.media).find((m) => m.type !== "video")?.path || "");
-  // ----- Post id / image tag + Copy (every place a draft or its images are listed: Posts tiles, Preview, lightbox, Run tab rows) -----
+  // ----- Post id / image tag, shown as text (every place a draft or its images are listed: Posts tiles, Preview, lightbox, Run tab rows) -----
   // Image tag = "<draft>#<n>" (n = 1 cover, 2-4 extras), the same tag the agent and flow-pace use.
   const imgTag = (id, n) => `${id}#${n}`;
-  const idRow = (text) => `<div class="idrow"><code title="${esc(text)}">${esc(text)}</code><button class="btn copy-id" type="button" data-copy="${esc(text)}" title="Copy ${esc(text)}">Copy</button></div>`;
+  const idRow = (text) => `<div class="idrow"><code title="${esc(text)}">${esc(text)}</code></div>`;
   async function copyText(t) {
     try { await navigator.clipboard.writeText(t); return true; } catch {}
     try { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.top = "0"; a.style.opacity = "0"; document.body.append(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } catch { return false; }
   }
   // Capture phase: tiles stop the click of their own buttons from bubbling (wireTiles), so the copy is handled before that.
   document.addEventListener("click", async (e) => {
-    const b = e.target.closest?.(".copy-link, .copy-id");
+    const b = e.target.closest?.(".copy-link");
     if (!b || b.disabled) return;
     e.preventDefault();
     const t = b.textContent, ok = await copyText(b.dataset.copy || "");
@@ -2112,7 +1982,7 @@
       const r = await postJson("/api/redo/run", {}).catch(() => offline);
       if (r.error) { toast(r.error); btn.disabled = false; btn.textContent = label; return; }
       toast(`Redo started for ${r.posts || n} posts (${r.images} images). Follow it on the Run tab.`, "ok");
-      await loadAgentRun(); show("prompt");
+      await loadAgentRun(); show("run");
     };
   }
   // Preview side panel block: the post id, the images (thumb opens it, tag + Copy), then ONE post-level control:
@@ -2209,7 +2079,7 @@ function draftTags(d) {
       const media = m.type === "video" ? `<video src="${img(m.path)}" controls autoplay></video>` : `<img src="${img(m.path)}" alt="${esc(m.label)}">`;
       openOverlay(`${esc(m.label)}${items.length > 1 ? ` · ${i + 1}/${items.length}` : ""}${m.copy ? ` · <code>${esc(m.copy)}</code>` : ""}`,
         `<div class="lb-stage">${items.length > 1 ? `<button class="btn lb-nav" type="button" data-step="-1" aria-label="Previous">‹</button>` : ""}${media}${items.length > 1 ? `<button class="btn lb-nav" type="button" data-step="1" aria-label="Next">›</button>` : ""}</div>`,
-        (step) => { i = (i + step + items.length) % items.length; draw(); }, m.copy ? `<button class="btn copy-id" type="button" data-copy="${esc(m.copy)}" title="Copy ${esc(m.copy)}">Copy image ID</button>` : "");
+        (step) => { i = (i + step + items.length) % items.length; draw(); });
       for (const b of $$(".lb-nav", overlay)) b.onclick = (e) => { e.stopPropagation(); lbKeys(Number(b.dataset.step)); };
     };
     draw();
@@ -2463,7 +2333,7 @@ function draftTags(d) {
     const r = await postJson("/api/settings", { settings: body }).catch(() => offline);
     if (r.error) { aiMark(errLine(r.error)); if (aiSaved) renderAI(aiSaved); return; }
     aiMark(`<span class="ok-text">Saved</span>`);
-    const g = await getJson("/api/settings").catch(() => null); if (g?.settings) { aiSaved = g.settings; agentCfg = g.settings.agent || {}; cfgImage = g.settings.image_engine || ""; showRunModel(); try { syncRunPickers(); syncFlowOnly(); regenerate(); } catch {} }
+    const g = await getJson("/api/settings").catch(() => null); if (g?.settings) { aiSaved = g.settings; agentCfg = g.settings.agent || {}; cfgImage = g.settings.image_engine || ""; showRunModel(); try { syncRunPickers(); syncFlowOnly(); refreshRun(); } catch {} }
   }
   const loadSettings = safely("#settingsView", async () => {
     loadAccounts();
@@ -2483,7 +2353,7 @@ function draftTags(d) {
       ${arr(r.times?.table).length ? row("Posting times", `<details><summary>Ranked hours per day (best first)</summary><div class="table-wrap"><table class="edit times"><thead><tr><th>Day</th><th>Primary</th><th>Backup</th><th>Acceptable</th></tr></thead><tbody>${r.times.table.map((t) => `<tr><td>${esc(DAY_NAME[t.day] || t.day)}</td>${["primary", "backup", "acceptable"].map((k) => `<td>${t[k].map((h, i) => `<span class="meta">${i + 1}.</span>${esc(h)}`).join(" ")}</td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="meta">Primary: the studies' best hours; Backup: their next-best hours for that day (Sprout Social, Buffer, Hootsuite); Acceptable: the rest of 07:00–22:00 by the overall Facebook engagement curve. Research table (America/New_York); Metricool's best times replace Primary and lead Backup once synced. Edit in config/best-times.json.</div></details>`) : ""}
       ${row("Metricool brands", `${arr(mb.brands).filter((b) => !b.removed).length}${mb.updated_at ? ` <span class="meta">updated ${esc(String(mb.updated_at).slice(0, 16).replace("T", " "))}</span>` : ` <span class="meta">loaded on the next Create &amp; publish run</span>`}`)}</dl>`;
     // Everything else (pauses, Codex, ffmpeg, folders, image repo) is standard: edited only in workspace/settings.json (README "Settings file").
-    agentCfg = s.agent || {}; cfgImage = s.image_engine || ""; showRunModel(); try { syncFlowOnly(); regenerate(); } catch {}
+    agentCfg = s.agent || {}; cfgImage = s.image_engine || ""; showRunModel(); try { syncFlowOnly(); refreshRun(); } catch {}
     await loadAgentModels();
     renderAI(s);
     $("#settingsForm").innerHTML = `<div class="fields">
@@ -2509,7 +2379,8 @@ function draftTags(d) {
     if (!err) { $("#settingsEditor").hidden = true; $("#settingsEdit").textContent = "Edit"; loadSettings(); }
   };
 
-  show(store.get("page") || "overview");
+  try { localStorage.removeItem("prHow"); } catch {} // an old choice of an earlier version, no longer used
+  show(store.get("page") || "overview"); // a page that no longer exists (an old saved or linked one) opens Overview
   // No reload button per tab: a tab reloads when opened and when a filter changes, and every 45 s while it is visible,
   // except while the preview is open, the window is hidden or something is being typed.
   setInterval(() => {
@@ -2519,7 +2390,7 @@ function draftTags(d) {
     if (!$("#page-overview").hidden) loadOverview();
     else if (!$("#page-store").hidden) loadResearch();
     else if (!$("#page-posts").hidden) loadDrafts();
-    else if (!$("#page-prompt").hidden) loadModeCounts();
+    else if (!$("#page-run").hidden) loadModeCounts();
   }, 45000);
 })();
 </script>

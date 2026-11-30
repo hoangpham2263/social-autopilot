@@ -32,7 +32,7 @@ function log(line) {
     fs.appendFileSync(path.join(workspace, 'logs', `${today()}.log`), `[${stamp()}] ${path.basename(process.argv[1] || '')} ${process.argv.slice(2).join(' ')} -> ${line}\n`);
   } catch {}
 }
-// Each result also moves the run progress of the app's Prompt tab (progress.mjs: script + command -> step).
+// Each result also moves the run progress of the app's Run page (progress.mjs: script + command -> step).
 const progressOf = (ok, data) => { try { trackCli(process.argv[1], parseArgs(), ok, data); } catch {} };
 // A closed pipe (| head) must not crash the script.
 process.stdout.on('error', (e) => { if (e && e.code === 'EPIPE') process.exit(0); throw e; });
@@ -212,7 +212,7 @@ export function saveSettings(input = {}) {
       if (a.claude_effort !== undefined) { if (!['', ...CLAUDE_EFFORTS].includes(a.claude_effort)) throw new Error('agent.claude_effort không hợp lệ.'); next.agent.claude_effort = a.claude_effort; }
       if (a.codex_model !== undefined) { if (!validCodexValue(a.codex_model)) throw new Error('agent.codex_model không hợp lệ.'); next.agent.codex_model = a.codex_model; }
       if (a.codex_effort !== undefined) { if (!validCodexValue(a.codex_effort)) throw new Error('agent.codex_effort không hợp lệ.'); next.agent.codex_effort = a.codex_effort; }
-      // Antigravity (agy): backend of "Run now" (claude | antigravity), its model id ('' = agy default) and effort.
+      // Antigravity (agy): backend of the Run button (claude | antigravity), its model id ('' = agy default) and effort.
       // Per-task agent (Run tab, Agent). The old single agent.backend is turned into research/create here and dropped.
       for (const k of ['research', 'create']) if (a[k] !== undefined) { if (!AGENT_PICK.includes(a[k])) throw new Error('agent.' + k + ' phải là claude hoặc antigravity.'); next.agent[k] = a[k]; }
       // The old single choice, still accepted: it sets research and create (unless they are sent too), it is never stored.

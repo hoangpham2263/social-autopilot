@@ -1,7 +1,7 @@
-// Run progress for the app's Prompt tab: one small file per mode, workspace/runs/current-<mode>.json
+// Run progress for the app's Run page: one small file per mode, workspace/runs/current-<mode>.json
 //   { run_id, mode, brands, agent, created, started, updated, finished, result,
 //     steps: [{ n, key, name, state: pending|running|done|failed|stopped, detail, at }], items: { label, done, total } }
-// The step numbers are the prompt's (docs/scheduled-prompt.md, RUNBOOK.md). The app's Copy prompt makes a new pending run
+// The step numbers are the prompt's (docs/scheduled-prompt.md, RUNBOOK.md). The app's Run button makes a new pending run
 // (POST /api/progress); `brands.mjs --run <mode>` (Setup) reuses it or starts one; every step script then reports through
 // lib.mjs out()/fail() (trackCli below: one table, script + command -> step), and the long ones (image-batch)
 // also report live. runlog.mjs add ends the run. Writes are atomic (writeJson) under a short lock and never throw:
@@ -58,7 +58,7 @@ export const readRun = (mode, key) => { try { return readJson(progressFile(mode,
 export const isActive = (run, now = Date.now()) => !!run && !run.finished && now - Date.parse(run.updated || run.created || 0) < STALE_MS;
 const begun = (run) => run.steps.some((s) => s.state !== 'pending');
 
-// A new pending run (the app's Copy prompt, or a run started without one): resets the panel.
+// A new pending run (the app's Run button, or a run started without one): resets the panel.
 export function newRun(mode, { brands = [], agent = '', key = '' } = {}) {
   const now = stamp();
   const run = { run_id: `${now.replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}-${mode}`, mode: validMode(mode), brands: [].concat(brands).map(String).filter(Boolean), agent: String(agent || ''), created: now, started: now, updated: now, finished: null, result: null, steps: template(mode), items: null, item_parts: {} };
@@ -134,7 +134,7 @@ export function track(key, { state = 'running', detail = '', brand = '', items =
   } catch { return null; }
 }
 
-// Setup (brands.mjs --run <mode>): the active run of the mode (the pending one the app's Copy prompt made, or the one
+// Setup (brands.mjs --run <mode>): the active run of the mode (the pending one the app's Run button made, or the one
 // already going: per-brand sub-agents of a parallel run join it), or a new one when none is active. Setup of a run
 // already past it does not move it back.
 export function beginRun(mode, { brands = [], agent = '' } = {}) {
@@ -202,7 +202,7 @@ const madeItems = (cmd) => (run, brand) => {
   return { label: 'Images', done: made.filter((d) => fs.existsSync(path.join(d.dir, 'image.png'))).length, total: made.length };
 };
 
-// The Prompt tab's panel: the fixed steps of the mode, the current run (if any) and whether it is still running.
+// The Run page panel: the fixed steps of the mode, the current run (if any) and whether it is still running.
 export function progressView(mode, now = Date.now(), key = '') {
   const run = readRun(mode, key);
   return { mode: validMode(mode), steps: template(mode).map(({ n, key, name }) => ({ n, key, name })), run, active: isActive(run, now), stale: !!run && !run.finished && !isActive(run, now) };

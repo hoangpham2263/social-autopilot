@@ -1,4 +1,4 @@
-// Read-only counters of the current (or last) Run now run, derived from the files the run already writes (never from model text):
+// Read-only counters of the current (or last) Run button run, derived from the files the run already writes (never from model text):
 // research = runs/<brand>/<date>/run.json (sources done, posts found / kept vs the brand target), create = pipeline/create.json + drafts
 // (posts, captions, images present vs to make), publish = the queue report (scheduled on Metricool vs approved).
 // GET /api/run-progress (the detailed rows) and the `progress {done,total,label}` of GET /api/agent-run (what the live bar draws). Nothing is written.
