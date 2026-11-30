@@ -1,13 +1,14 @@
 // "Scan latest": the Skill block of a brand (Overview card and the brand's page), View, the readable diff, Accept / Discard, Add brand.
-// Buttons only: no prompt text. Everything goes through /api/skill/* (src/skill-routes.mjs). Created by the page: window.createSkillScan({ esc, getJson, postJson, icon }).
+// Buttons only: no prompt text. Everything goes through /api/skill/* (src/skill-routes.mjs). Created by the page: window.createSkillScan({ esc, getJson, postJson, icon, openView, closeView }).
 window.createSkillScan = function (ctx) {
   const { esc, getJson, postJson } = ctx;
+  const openView = (o) => ctx.openView(o), closeView = () => ctx.closeView(); // the shared large overlay of the page
   const icon = ctx.icon || (() => "");
   const arr = (x) => (Array.isArray(x) ? x : []);
   let status = { brands: {}, busy: false, current: null };
   let timer = null, lastSig = "";
   const listeners = new Set();
-  const PARTS = [["all", "All"], ["products", "Products"], ["store", "Store info"], ["voice", "Brand voice"]];
+  const ALL_PARTS = ["products", "store", "voice"]; // Scan latest always scans everything
   const PART_TEXT = { products: "Products", store: "Store info", voice: "Brand voice" };
   const STATE = { ready: ["ok", "dot-green", "Ready"], outdated: ["waiting", "dot-amber", ""], missing: ["error", "dot-red", "Missing"], draft: ["waiting", "dot-amber", "Draft waiting"] };
 
@@ -38,30 +39,30 @@ window.createSkillScan = function (ctx) {
   // The block as HTML. s = the skill (brand) object of /api/brands; used inside a <dl> as dt/dd on the card, or alone on the brand page (wrap = true).
   function block(id, { wrap = false } = {}) {
     const b = status.brands?.[id];
-    const inner = `<div class="skill-box" data-skill="${esc(id)}">${boxInner(id, b)}</div>`;
+    const inner = `<div class="skill-box" data-skill="${esc(id)}"${wrap ? " data-page" : ""}>${boxInner(id, b, wrap)}</div>`;
     return wrap ? inner : `<dt>Skill</dt><dd>${inner}</dd>`;
   }
-  function boxInner(id, b) {
+  function boxInner(id, b, page = false) {
     if (!b) return `<span class="muted">No skill status yet</span>`;
     const [state, dot, text] = STATE[b.status] || STATE.ready;
     const label = b.status === "outdated" ? b.label : text;
     const cur = status.current && status.current.id === id ? status.current : null;
     const other = status.busy && !cur;
     const draft = b.draft;
-    const last = b.last_scan ? `last scan ${ago(b.last_scan)}${b.parts?.length ? ` · ${b.parts.map((p) => PART_TEXT[p] || p).join(", ")}` : ""}` : (b.last_scan_guess && b.days != null ? `skill edited ${b.days} day${b.days === 1 ? "" : "s"} ago, never scanned` : "never scanned");
-    return `<div class="skill-line"><span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span></div>
-      ${b.website ? `<div class="skill-site meta">${esc(b.website)}${arr(b.networks).length ? ` · ${esc(arr(b.networks).join(", "))}` : ""}</div>` : `<div class="skill-site"><input class="skill-site-in" type="url" data-sk-site placeholder="Website, https://example.com" aria-label="Website" title="Metricool has no website for this brand: type it once"><button class="btn" type="button" data-sk-save-site>Save</button></div>`}
+    const last = b.last_scan ? `scanned ${ago(b.last_scan)}` : (b.last_scan_guess && b.days != null ? `skill edited ${b.days} day${b.days === 1 ? "" : "s"} ago, never scanned` : "never scanned");
+    const dis = cur || other ? " disabled" : "";
+    // One row: chip, last scan, Scan latest, View (icon); Changes / Accept / Discard only while a draft waits.
+    return `<div class="skill-line"><span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span>
+      <span class="skill-acts">
+        <button class="btn" type="button" data-variant="soft" data-sk-scan title="Scans everything (products, store info, brand voice) from the brand's own website. Products update at once; text changes wait for Accept"${dis}>${icon("refresh", "ico")}<span>Scan latest</span></button>
+        ${draft ? `<button class="btn" type="button" data-variant="outline" data-sk-diff>Changes</button><button class="btn primary" type="button" data-sk-accept${cur ? " disabled" : ""}>Accept</button><button class="btn" type="button" data-variant="outline" data-sk-discard${cur ? " disabled" : ""}>Discard</button>` : ""}
+        <button class="btn" type="button" data-variant="ghost" data-size="icon" data-sk-view title="View the brief and the rules (read only)" aria-label="View the brief and the rules">${icon("eye", "ico")}</button>
+      </span></div>
+      ${b.website ? (page ? `<div class="skill-site meta">${esc(b.website)}</div>` : "") : `<div class="skill-site"><input class="skill-site-in" type="url" data-sk-site placeholder="Website, https://example.com" aria-label="Website" title="Metricool has no website for this brand: type it once"><button class="btn" type="button" data-sk-save-site>Save</button></div>`}
       ${b.problems?.length ? `<ul class="missing flush skill-problems">${b.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
       ${b.last_error ? `<div class="skill-err bad-text">Last scan failed: ${esc(b.last_error)}</div>` : ""}
       ${draft ? `<div class="skill-draft meta">Draft from ${esc(ago(draft.created))}: ${draft.files.map((f) => `${esc(f.file)} <span class="add-text">+${f.added}</span> <span class="del-text">−${f.removed}</span>`).join(" · ")}</div>` : ""}
-      <div class="skill-acts">
-        <select class="skill-parts" data-sk-parts aria-label="What to scan" title="What Scan latest fetches (read only): the product list, the store info, or the brand voice"${cur || other ? " disabled" : ""}>${PARTS.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("")}</select>
-        <button class="btn" type="button" data-sk-scan title="Fetches the newest information from the brand's own website. Products update at once; text changes wait for Accept"${cur || other ? " disabled" : ""}>${icon("refresh", "ico")}<span>Scan latest</span></button>
-        <button class="btn" type="button" data-sk-view title="Read-only view of the brief and the rules">View</button>
-        ${draft ? `<button class="btn" type="button" data-sk-diff>Changes</button><button class="btn primary" type="button" data-sk-accept${cur ? " disabled" : ""}>Accept</button><button class="btn" type="button" data-sk-discard${cur ? " disabled" : ""}>Discard</button>` : ""}
-      </div>
-      <div class="skill-progress meta" role="status"${cur ? "" : " hidden"}>${cur ? esc(phaseText(cur)) : ""}</div>
-      <div class="skill-panel" data-sk-panel hidden></div>`;
+      <div class="skill-progress meta" role="status"${cur ? "" : " hidden"}>${cur ? esc(phaseText(cur)) : ""}</div>`;
   }
 
   // ----- rendering of View and diff -----
@@ -79,45 +80,68 @@ window.createSkillScan = function (ctx) {
     if (list) out.push("</ul>");
     return out.join("");
   }
-  const renderView = (v) => `<div class="skill-view"><div class="skill-view-head"><strong>${esc(v.id)}</strong><span class="meta">read only</span><button class="btn" type="button" data-sk-close>Close</button></div>
-    <details open><summary>Brief (brief.md)</summary><div class="md">${md(v.brief)}</div></details>
-    <details><summary>Rules${v.rules.length ? ` (${v.rules.length})` : ""}</summary>${v.rules.map((r) => `<div class="md"><div class="meta">${esc(r.name)}</div>${/\.json$/i.test(r.name) ? `<pre>${esc(r.text)}</pre>` : md(r.text) || '<p class="muted">(empty)</p>'}</div>`).join("") || '<p class="muted">No rules files.</p>'}</details>
-    <details><summary>Context (context.md)</summary><div class="md">${md(v.context)}</div></details></div>`;
-  const renderDiff = (d) => !d ? `<div class="meta">No draft.</div>` : `<div class="skill-view"><div class="skill-view-head"><strong>Changes waiting for Accept</strong><span class="meta">${esc(arr(d.parts).map((p) => PART_TEXT[p] || p).join(", "))}</span><button class="btn" type="button" data-sk-close>Close</button></div>
-    ${arr(d.diff?.notes).length ? `<ul class="missing flush">${d.diff.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-    ${arr(d.applied?.products ? [d.applied.products] : []).map((p) => `<div class="meta">Products already updated: ${p.products} products, ${p.collections} collections (was ${p.before}).</div>`).join("")}
-    ${arr(d.diff?.files).map((f) => `<details open><summary>${esc(f.file)} <span class="add-text">+${f.added}</span> <span class="del-text">−${f.removed}</span> <span class="meta">${esc(f.status)}</span></summary>
-      <pre class="skill-diff">${arr(f.hunks).map((h) => h.lines.map((x) => `<span class="ln ${x.t === "+" ? "add" : x.t === "-" ? "del" : "ctx"}">${x.t === " " ? "  " : x.t + " "}${esc(x.s)}</span>`).join("")).join('<span class="ln gap">…</span>')}</pre></details>`).join("")}</div>`;
+  const viewBody = (v) => `<details open><summary>Brief (brief.md)</summary><div class="md">${md(v.brief)}</div></details>
+    <details><summary>Rules${v.rules.length ? ` (${v.rules.length})` : ""}</summary>${v.rules.map((r) => `<div class="md"><div class="meta">${esc(r.name)}</div>${/.json$/i.test(r.name) ? `<pre>${esc(r.text)}</pre>` : md(r.text) || '<p class="muted">(empty)</p>'}</div>`).join("") || '<p class="muted">No rules files.</p>'}</details>
+    <details><summary>Context (context.md)</summary><div class="md">${md(v.context)}</div></details>`;
+  const openSkillView = (v) => openView({ title: `Skill · ${esc(v.id)} <span class="meta">read only</span>`, details: viewBody(v) });
+
+  // Diff of one file: side by side (before | after, a line pair per row) or unified; both line-number gutters; hunks split by a "…" row.
+  const lineNo = (n) => `<span class="df-n">${n == null ? "" : n}</span>`;
+  const cell = (x, cls) => `<span class="df-t ${cls}">${x ? esc(x.s) || " " : ""}</span>`;
+  function sideRows(lines) { // runs of - and + are paired line by line
+    const rows = []; let del = [], add = [];
+    const flush = () => { for (let i = 0; i < Math.max(del.length, add.length); i++) rows.push(`<div class="df-row">${lineNo(del[i]?.a)}${cell(del[i], del[i] ? "del" : "none")}${lineNo(add[i]?.b)}${cell(add[i], add[i] ? "add" : "none")}</div>`); del = []; add = []; };
+    for (const x of lines) { if (x.t === "-") del.push(x); else if (x.t === "+") add.push(x); else { flush(); rows.push(`<div class="df-row">${lineNo(x.a)}${cell(x, "")}${lineNo(x.b)}${cell(x, "")}</div>`); } }
+    flush(); return rows.join("");
+  }
+  const uniRows = (lines) => lines.map((x) => `<div class="df-row uni">${lineNo(x.a)}${lineNo(x.b)}${cell(x, x.t === "+" ? "add" : x.t === "-" ? "del" : "")}</div>`).join("");
+  const diffFile = (f, uni) => `<section class="df"><div class="df-head"><strong>${esc(f.file)}</strong> <span class="add-text">+${f.added}</span> <span class="del-text">−${f.removed}</span> <span class="meta">${esc(f.status)}</span></div>
+    <div class="df-body">${arr(f.hunks).map((h) => (uni ? uniRows(h.lines) : sideRows(h.lines))).join('<div class="df-gap">…</div>') || '<div class="df-gap">No line changes.</div>'}</div></section>`;
+  function openDiff(id, d) {
+    if (!d) { openView({ title: "Changes", details: `<div class="meta">No draft.</div>` }); return; }
+    let uni = window.innerWidth < 1024, busy = false;
+    const draw = (msg = "") => {
+      const notes = arr(d.diff?.notes).length ? `<ul class="missing flush">${d.diff.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
+      const applied = arr(d.applied?.products ? [d.applied.products] : []).map((p) => `<div class="meta">Products already updated: ${p.products} products, ${p.collections} collections (was ${p.before}).</div>`).join("");
+      openView({
+        title: `Changes waiting for Accept · ${esc(id)} <span class="meta">${esc(arr(d.parts).map((p) => PART_TEXT[p] || p).join(", "))}</span>`,
+        extra: `<nav class="segmented" aria-label="Diff layout"><button type="button" data-df="side" aria-pressed="${!uni}">Side by side</button><button type="button" data-df="uni" aria-pressed="${uni}">Unified</button></nav>`,
+        details: `${notes}${applied}${arr(d.diff?.files).map((f) => diffFile(f, uni)).join("") || '<div class="meta">No file changes.</div>'}`,
+        actions: `<button class="btn primary" type="button" data-df-accept${busy ? " disabled" : ""}>Accept</button><button class="btn" type="button" data-df-discard${busy ? " disabled" : ""}>Discard</button><span class="meta" role="status">${esc(msg)}</span>`,
+      });
+      const root = document.querySelector(".preview-panel");
+      for (const b of root.querySelectorAll("[data-df]")) b.onclick = () => { uni = b.dataset.df === "uni"; draw(); };
+      const act = (sel, path, text) => { root.querySelector(sel).onclick = async () => { busy = true; draw(text); const r = await postJson(path, { brand: id }).catch((e) => ({ error: e.message })); busy = false; if (r.error) { draw(r.error); return; } closeView(); await load(); }; };
+      act("[data-df-accept]", "/api/skill/accept", "Applying…");
+      act("[data-df-discard]", "/api/skill/discard", "Discarding…");
+    };
+    draw();
+  }
 
   // ----- wiring -----
   function bind(root) {
     for (const box of root.querySelectorAll("[data-skill]")) {
-      const id = box.dataset.skill, panel = () => box.querySelector("[data-sk-panel]"), msg = (t) => { const p = box.querySelector(".skill-progress"); if (p) { p.hidden = !t; p.textContent = t || ""; } };
+      const id = box.dataset.skill, msg = (t) => { const p = box.querySelector(".skill-progress"); if (p) { p.hidden = !t; p.textContent = t || ""; } };
       const on = (sel, f) => { const el = box.querySelector(sel); if (el) el.onclick = f; };
-      const openPanel = (html) => { const p = panel(); p.innerHTML = html; p.hidden = false; const c = p.querySelector("[data-sk-close]"); if (c) c.onclick = () => { p.hidden = true; }; };
       on("[data-sk-save-site]", async () => { const v = box.querySelector("[data-sk-site]").value; const r = await postJson("/api/skill/website", { brand: id, website: v }).catch((e) => ({ error: e.message })); if (r.error) { msg(r.error); return; } await load(); lastSig = ""; await load(); });
       on("[data-sk-scan]", async () => {
         if (!status.brands?.[id]?.website) { const i = box.querySelector("[data-sk-site]"); msg("Type the website first (once), then Scan latest."); if (i) i.focus(); return; }
-        const v = box.querySelector("[data-sk-parts]").value, parts = v === "all" ? ["products", "store", "voice"] : [v];
         msg("Starting…");
-        const r = await postJson("/api/skill/scan", { brand: id, parts }).catch((e) => ({ error: e.message }));
+        const r = await postJson("/api/skill/scan", { brand: id, parts: ALL_PARTS }).catch((e) => ({ error: e.message }));
         if (r.error) { msg(r.error); return; }
         await load(); poll();
       });
-      on("[data-sk-view]", async () => { const v = await getJson(`/api/skill/view?brand=${encodeURIComponent(id)}`).catch((e) => ({ error: e.message })); openPanel(v.error ? `<div class="bad-text">${esc(v.error)}</div>` : renderView(v)); });
-      on("[data-sk-diff]", async () => { const r = await getJson(`/api/skill/draft?brand=${encodeURIComponent(id)}`).catch((e) => ({ error: e.message })); openPanel(r.error ? `<div class="bad-text">${esc(r.error)}</div>` : renderDiff(r.draft)); });
+      on("[data-sk-view]", async () => { const v = await getJson(`/api/skill/view?brand=${encodeURIComponent(id)}`).catch((e) => ({ error: e.message })); if (v.error) msg(v.error); else openSkillView(v); });
+      on("[data-sk-diff]", async () => { const r = await getJson(`/api/skill/draft?brand=${encodeURIComponent(id)}`).catch((e) => ({ error: e.message })); if (r.error) msg(r.error); else openDiff(id, r.draft); });
       on("[data-sk-accept]", async () => { msg("Applying…"); const r = await postJson("/api/skill/accept", { brand: id }).catch((e) => ({ error: e.message })); if (r.error) { msg(r.error); return; } await load(); });
       on("[data-sk-discard]", async () => { const r = await postJson("/api/skill/discard", { brand: id }).catch((e) => ({ error: e.message })); if (r.error) { msg(r.error); return; } await load(); });
     }
     if (status.busy) poll();
   }
-  // Re-draws every block on the page from the latest status (panels that are open stay open).
+  // Re-draws every block on the page from the latest status.
   function refreshBlocks(root = document) {
     for (const box of root.querySelectorAll("[data-skill]")) {
-      const open = box.querySelector("[data-sk-panel]:not([hidden])"), keep = open ? open.innerHTML : null, sel = box.querySelector("[data-sk-parts]")?.value;
-      box.innerHTML = boxInner(box.dataset.skill, status.brands?.[box.dataset.skill]);
-      if (keep) { const p = box.querySelector("[data-sk-panel]"); p.innerHTML = keep; p.hidden = false; const c = p.querySelector("[data-sk-close]"); if (c) c.onclick = () => { p.hidden = true; }; }
-      const s = box.querySelector("[data-sk-parts]"); if (s && sel) s.value = sel;
+      box.innerHTML = boxInner(box.dataset.skill, status.brands?.[box.dataset.skill], box.hasAttribute("data-page"));
     }
     bind(root);
   }
@@ -141,7 +165,7 @@ window.createSkillScan = function (ctx) {
     const ids = Object.values(status.brands || {}).filter((b) => b.status === "outdated" && b.website).map((b) => b.id);
     for (const id of ids) {
       onStep(id);
-      const r = await postJson("/api/skill/scan", { brand: id, parts: ["products", "store", "voice"] }).catch((e) => ({ error: e.message }));
+      const r = await postJson("/api/skill/scan", { brand: id, parts: ALL_PARTS }).catch((e) => ({ error: e.message }));
       if (r.error) return r;
       for (let i = 0; i < 600; i++) { await new Promise((x) => setTimeout(x, 2000)); const s = await load(); if (!s.busy) break; }
     }

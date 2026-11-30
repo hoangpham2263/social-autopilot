@@ -14,7 +14,7 @@ import { createConfigApi } from "../core/setup/config-api.mjs";
 import { PWSH, toolEnv, psCommand, findTool, runTool } from "../core/platform.mjs";
 import { CODEX_FALLBACK, CLAUDE_GROUPS, parseCodexModels, AGY_FALLBACK, agyGroups, parseAgyModels } from "../scripts/agent-models.mjs";
 import { homedir } from "node:os";
-import { withReadSnapshot, workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, linkMetricool, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
+import { withReadSnapshot, workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
 import { summary } from "../scripts/draft-lib.mjs";
 import { sendBody, sendStatic, thumbOf, sendThumb, thumbWidth, fingerprint } from "./perf.mjs";
 import { previewOf } from "../scripts/preview.mjs";
@@ -25,7 +25,6 @@ import { runProgress, progressOf, useQueueSource } from "./run-progress.mjs";
 import { createCaptionPump } from "./caption-pump.mjs";
 import { listItems, setItemStatus, readProgress, storeDir, storeIdeasFile, duplicatesFile, sourceAvatar, registryAll, resetRegistry } from "../scripts/store.mjs";
 import { runPromptFor as runPromptForSpec, runBrands as runBrandsOf } from "../scripts/run-prompt.mjs";
-import { listSources, defaultSource } from "../scripts/skills.mjs";
 import { REGISTRY as PLATFORM_REGISTRY } from "../scripts/platforms/index.mjs";
 import { redeem, tokenFor, MAX_BODY } from "../scripts/collect-transfer.mjs";
 import { accounts } from "../core/setup/accounts.mjs";
@@ -343,13 +342,6 @@ async function handle(req, res) {
   if (path === "/api/brands") return api(res, () => cached("brands", () => { const found = discovered(); return { ...found, metricool: brandOverview(found) }; }));
   if (path === "/api/metricool-brands" && req.method === "GET") return api(res, () => metricoolBrands());
   if (path === "/api/metricool-brands" && req.method === "POST") return api(res, async () => saveMetricoolBrands(await body(req)));
-  // Tổng quan, Chọn skill / Đổi skill / Kết nối / Ngắt kết nối: { name, skill_path } links a Metricool brand to a skill
-  // folder in place (nothing copied); skill_path null = unlink (the folder and the store stay).
-  if (path === "/api/metricool-link" && req.method === "POST") return api(res, async () => {
-    const b = await body(req);
-    try { return linkMetricool(String(b.name ?? ""), b.skill_path ? String(b.skill_path) : null, { confirm: b.confirm === true }); }
-    catch (e) { if (e.code === "MISMATCH") return { needs_confirm: true, message: e.message }; throw e; }
-  });
   if (path === "/api/brand" && req.method === "GET") return api(res, () => {
     if (!get("id")) throw new Error("Missing brand id (id).");
     return cached(`brand:${get("id")}`, () => readSocial(get("id")));
@@ -573,15 +565,13 @@ async function handle(req, res) {
     const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].filter((d) => fb.days?.[d]);
     const table = days.map((d) => { const t = dayTimes(d, { best: null, research: researchTimes(), network: "facebook" }); return { day: d, primary: t.times.map((x) => x.slice(0, 5)), backup: t.backup.map((x) => x.time.slice(0, 5)), acceptable: t.acceptable.map((x) => x.time.slice(0, 5)) }; });
     const sp = (k) => { const n = table.map((r) => r[k].length); return n.length ? [Math.min(...n), Math.max(...n)] : [0, 0]; };
-    return { settings: rawSettings(), skillsRootResolved: settings().skillsRoot, times: { primary: sp("primary"), backup: sp("backup"), acceptable: sp("acceptable"), table } };
+    return { settings: rawSettings(), times: { primary: sp("primary"), backup: sp("backup"), acceptable: sp("acceptable"), table } };
   });
   if (path === "/api/settings" && req.method === "POST") return api(res, async () => {
     const b = await body(req);
     if (!isObject(b.settings)) throw new Error("Missing settings (settings must be a JSON object).");
     return { settings: saveSettings(b.settings) };
   });
-  // Tổng quan, Chọn skill / Đổi skill: the skill folders found in a source folder (default the tool's skills/brands folder).
-  // POST (session token), so no other page can list folders on this machine.
   // Own browser (core/setup/own-browser.mjs): status, the visible login window (fixed site URLs only, refused while a headless run holds the profile),
   // and the login state per site from cookie METADATA (names/expiry of allow-listed cookies; never values, never logged). Same guards as every /api route.
   if (path === "/api/chrome-profiles" && req.method === "GET") return api(res, () => { const r = localChromeProfiles({ settings: settings() }), withTok = new Set(tokenProfiles(workspace)); return { ...r, profiles: r.profiles.map((p) => ({ ...p, token_saved: withTok.has(p.folder) })), mode: browserSettings(settings(), root).mode, flow_account: String(settings().browser?.flow_account || "") }; });
@@ -605,9 +595,7 @@ async function handle(req, res) {
   // Settings, Accounts and Requirements (core/setup/accounts.mjs): names only, never a token.
   // Three CLI checks (~0.6 s): kept 30 s (any write through this server drops it).
   if (path === "/api/accounts" && req.method === "GET") return api(res, () => cached("accounts", () => { const p = accounts({ metricool: (() => { try { return metricoolBrands(); } catch { return {}; } })() }); p.catch(() => cache.delete("accounts")); return p; }, 30000));
-  if (path === "/api/skills" && req.method === "GET") return api(res, () => ({ default_source: defaultSource() }));
-  if (path === "/api/skills/sources" && req.method === "POST") return api(res, async () => listSources(String((await body(req)).from || "").trim() || defaultSource()));
-  // A brand's avatar (previews, Overview): only the avatar file inside a linked skill folder (lib.mjs brandAvatar).
+  // A brand's avatar (previews, Overview): only the avatar file inside the brand folder (lib.mjs brandAvatar).
   if (path === "/avatar") { const b = discovered().brands.find((x) => x.id === get("brand")); const a = b ? brandAvatar(b.dir) : ""; if (!a) return (res.writeHead(404), res.end()); const t = IMAGE_EXT.includes(extname(a).toLowerCase()) ? await thumbOf(a, 160, join(workspace, "cache", "thumbs")).catch(() => null) : null; return t ? sendThumb(req, res, t) : sendFile(res, a, "private, no-cache"); } // avatars are shown at 20-40 px: a 160 px copy
   if (path === "/file") return allowedFile(get("path")) ? sendFile(res, resolve(get("path")), "private, no-cache") : (res.writeHead(404), res.end());
   // A small cached WebP of a library / post image for cards and lists (the original stays on /file for the lightbox). Same path rule as /file;

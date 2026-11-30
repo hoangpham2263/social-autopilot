@@ -77,7 +77,7 @@ export function mcpPlan(brandArg = 'all') {
   const list = metricoolBrands().brands || [];
   const calls = [{ tool: 'getBrandSettings', args: {}, save_to: 'workspace/tmp/brand-settings.json' }];
   for (const id of scope) {
-    const m = list.find((b) => !b.removed && (b.skill_id === id || path.basename(String(b.skill_path || '')).replace(/-skills$/, '') === id));
+    const m = list.find((b) => !b.removed && b.skill_id === id);
     if (!m) { calls.push({ brand: id, note: 'no Metricool brand linked: skipped' }); continue; }
     const tz = m.timezone || 'America/New_York';
     // tomorrow 00:00 .. the 7th day from tomorrow 23:59, in the brand's Metricool timezone (RUNBOOK 2.0)

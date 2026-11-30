@@ -91,10 +91,13 @@ export function lineDiff(a, b, ctx = 2) {
   }
   const all = [...x.slice(0, s).map((t) => [' ', t]), ...ops, ...x.slice(x.length - e).map((t) => [' ', t])];
   const added = all.filter((o) => o[0] === '+').length, removed = all.filter((o) => o[0] === '-').length;
+  // a / b = the line number in the old / new text (the Changes overlay shows both gutters)
+  let na = 0, nb = 0; const num = all.map((p) => (p[0] === '+' ? [null, ++nb] : p[0] === '-' ? [++na, null] : [++na, ++nb]));
+  const ln = (k) => ({ t: all[k][0], s: all[k][1], a: num[k][0], b: num[k][1] });
   const hunks = []; let cur = null, tail = 0;
   all.forEach((o, k) => {
-    if (o[0] !== ' ') { if (!cur) { cur = { lines: all.slice(Math.max(0, k - ctx), k).map((p) => ({ t: p[0], s: p[1] })) }; hunks.push(cur); } cur.lines.push({ t: o[0], s: o[1] }); tail = 0; }
-    else if (cur) { if (tail < ctx) { cur.lines.push({ t: ' ', s: o[1] }); tail++; } else { cur = null; } }
+    if (o[0] !== ' ') { if (!cur) { cur = { lines: Array.from({ length: k - Math.max(0, k - ctx) }, (_, j) => ln(Math.max(0, k - ctx) + j)) }; hunks.push(cur); } cur.lines.push(ln(k)); tail = 0; }
+    else if (cur) { if (tail < ctx) { cur.lines.push(ln(k)); tail++; } else { cur = null; } }
   });
   return { added, removed, hunks: hunks.slice(0, 60) };
 }
@@ -320,7 +323,7 @@ export function createBrand({ name, site = '', id: wantId = '', metricool = null
   const out = brandDirOf(id);
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`The brand "${id}" already exists.`);
   const tpl = (f) => read(path.join(coreDirOf(), 'templates', f)) ?? '';
-  if (!tpl('brief.md') || !tpl('brand.json')) throw new Error('skills/_core/templates is missing brief.md or brand.json: run scripts/migrate-skills.mjs --apply first.');
+  if (!tpl('brief.md') || !tpl('brand.json')) throw new Error('skills/_core/templates is missing brief.md or brand.json (restore skills/_core/templates).');
   const username = plain(name).replace(/[^a-z0-9]/g, '');
   const fill = (t) => t.replaceAll('{{TEN_DU_AN}}', name).replaceAll('{{NGAY}}', today()).replaceAll('{{USERNAME}}', username);
   const put = (p, t) => { fs.mkdirSync(path.dirname(path.join(out, p)), { recursive: true }); fs.writeFileSync(path.join(out, p), t); };
@@ -340,7 +343,7 @@ export function createBrand({ name, site = '', id: wantId = '', metricool = null
 
 // ----- Metricool is the default source of brands -----
 // After a sync (and on demand): every Metricool brand that is still in the account gets a brand folder skills/brands/<id>/ made from the CORE templates
-// (enabled: false). The link is stored both ways: brand.json metricool { blog_id, user_id, name, networks } and metricool-brands.json skill_id / skill_path.
+// (enabled: false). The link is stored both ways: brand.json metricool { blog_id, user_id, name, networks } and metricool-brands.json skill_id.
 // Existing folders are matched by blog_id (or the stored skill_id) and keep their id; nothing is ever enabled, scanned or posted here.
 const slugOf = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export function mapMetricoolBrands() {
@@ -372,10 +375,9 @@ export function mapMetricoolBrands() {
       }
       if (b.skill_id !== id) out.linked.push(id);
     }
-    const sp = 'skills/brands/' + id;
-    if (b.skill_id === id && (b.skill_path === sp || (b.skill_path && !String(b.skill_path).includes('brand-content-skills')))) return b;
+    if (b.skill_id === id) return b;
     changed = true;
-    return { ...b, skill_id: id, skill_path: sp };
+    return { ...b, skill_id: id };
   });
   if (changed) saveMetricoolBrands({ ...cfg, brands });
   return out;

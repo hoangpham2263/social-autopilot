@@ -1,7 +1,8 @@
 // One-off, idempotent: bring the brand skills INSIDE the tool (skills/). Never deletes anything, never writes into the source folder.
 //   node scripts/migrate-skills.mjs [--from <brand-content-skills>] [--to <skills folder>] [--brands a,b] [--dry-run | --apply]
-//        [--workspace-config [--workspace <dir>]] [--force]
-//   (no flag = dry run; --apply writes into --to only; --workspace-config also rewrites workspace/settings.json and workspace/metricool-brands.json)
+//        [--workspace-config [--workspace <dir>]] [--workspace-only] [--force]
+//   (no flag = dry run; --apply writes into --to only; --workspace-config also cleans workspace/settings.json (drops the old skillsRoot / brandsRoot keys) and workspace/metricool-brands.json (drops skill_path: a brand
+//   is mapped to skills/brands/<skill_id> only), keeping a .bak-skills copy; idempotent; --workspace-only does just that step, without the source folder)
 // Source S = brand-content-skills (SKILL.md, README.md, standard/, references/, templates/, agents/, brands/<id>/{project,context.md,products.json,...}).
 // Target (default <tool>/skills): _core/ (the shared CORE) and brands/<id>/ {brand.json, brief.md, rules/, context.md, sources/, assets/}.
 // COPIED per brand: project/project.md -> brief.md, project/social.json -> brand.json, project/website-products.json -> rules/website-products.json (the selection rules),
@@ -105,27 +106,26 @@ const coreHeader = (text) => text.replace(/^(---\r?\n[\s\S]*?\r?\n---\r?\n)/, `$
 > Bài (\`posts/\`, \`published/\`, \`covers/\`, \`catalog.json\`, \`local/\`) KHÔNG nằm trong skill: là dữ liệu chạy của tool ở \`workspace/\`; bỏ qua các dòng nhắc \`brands/<id>/posts|published|covers|local|catalog.json\` và làm bước đó bằng script của tool.
 `);
 
-// Where workspace/settings.json and workspace/metricool-brands.json change (only with --workspace-config).
+// Where workspace/settings.json and workspace/metricool-brands.json change (only with --workspace-config): skillsRoot / brandsRoot and skill_path are dropped (nothing points a brand outside skills/brands/<skill_id>).
 export function workspacePlan(workspace, to) {
   const changes = [];
   const sf = path.join(workspace, 'settings.json');
   if (fs.existsSync(sf)) {
     const s = readJson(sf, {});
     const next = { ...s };
-    if (s.skillsRoot !== 'skills') next.skillsRoot = 'skills';
-    if ('brandsRoot' in next) delete next.brandsRoot;
-    if (JSON.stringify(next) !== JSON.stringify(s)) changes.push({ file: sf, key: 'skillsRoot', from: s.skillsRoot, to: next.skillsRoot, ...('brandsRoot' in s ? { removed: { brandsRoot: s.brandsRoot } } : {}), next });
+    const removed = {};
+    for (const k of ['skillsRoot', 'brandsRoot']) if (k in next) { removed[k] = next[k]; delete next[k]; }
+    if (Object.keys(removed).length) changes.push({ file: sf, removed, next });
   }
   const mf = path.join(workspace, 'metricool-brands.json');
   if (fs.existsSync(mf)) {
     const m = readJson(mf, {});
     const list = [];
     const brands = (m.brands || []).map((b) => {
-      if (!b.skill_id || !b.skill_path) return b;
-      const want = `skills/brands/${b.skill_id}`;
-      if (b.skill_path === want) return b;
-      list.push({ name: b.name, skill_id: b.skill_id, from: b.skill_path, to: want, target_exists: fs.existsSync(path.join(to, 'brands', b.skill_id, 'brand.json')) });
-      return { ...b, skill_path: want };
+      if (!('skill_path' in b)) return b;
+      const { skill_path, ...rest } = b;
+      list.push({ name: b.name, skill_id: b.skill_id || null, dropped_skill_path: skill_path, target_exists: !!b.skill_id && fs.existsSync(path.join(to, 'brands', b.skill_id, 'brand.json')) });
+      return rest;
     });
     if (list.length) changes.push({ file: mf, brands: list, next: { ...m, brands } });
   }
@@ -133,6 +133,12 @@ export function workspacePlan(workspace, to) {
 }
 
 export function run(args) {
+  if (args['workspace-only'] === true) {
+    const to = path.resolve(toolRoot, String(args.to || 'skills')), apply = args.apply === true && args['dry-run'] !== true;
+    const workspace = path.resolve(toolRoot, String(args.workspace || 'workspace')), ch = workspacePlan(workspace, to);
+    if (apply) for (const c of ch) { fs.copyFileSync(c.file, c.file + '.bak-skills'); writeJson(c.file, c.next); }
+    return { mode: apply ? 'apply' : 'dry-run', workspace_config: ch.map(({ next, ...rest }) => rest) };
+  }
   const from = path.resolve(toolRoot, String(args.from || '../../vaniecom-workspace/brand-content-skills'));
   const to = path.resolve(toolRoot, String(args.to || 'skills'));
   const apply = args.apply === true && args['dry-run'] !== true;

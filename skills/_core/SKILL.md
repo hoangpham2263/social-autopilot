@@ -18,7 +18,7 @@ Một skill dùng chung cho mọi thương hiệu. Quy trình và quy tắc chun
 4. Mọi script chạy từ gốc skill kèm `--brand <id>` (vd `node scripts/skill/check-skill.mjs --brand dreamyvows`). Bỏ `--brand` chỉ chạy được khi `brands/` có đúng một thương hiệu.
 5. Đường dẫn bên trong file thương hiệu: `brand.json` (`project/...`) và `catalog.json` (`posts/...`, `published/...`, `covers/...`, `local/...`, cả các trường trỏ `project/...`) đều tính từ thư mục thương hiệu `brands/<id>/`.
 
-Đường dẫn ở các mục dưới tính từ thư mục chứa SKILL.md (gốc skill): `brands/<id>/...`, `references/`, `scripts/`, `templates/` (đổi thư mục chứa `<id>/` bằng biến môi trường `BRANDS_ROOT`). Dữ kiện thương hiệu chỉ lấy từ `brands/<id>/`, không hard-code trong skill.
+Đường dẫn ở các mục dưới tính từ thư mục chứa SKILL.md (gốc skill): `brands/<id>/...`, `references/`, `scripts/`, `templates/`. Dữ kiện thương hiệu chỉ lấy từ `brands/<id>/`, không hard-code trong skill.
 
 ## Cấu trúc
 

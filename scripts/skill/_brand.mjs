@@ -1,6 +1,6 @@
 // Shared by the skill scripts (check-skill, check-post, manifest, mark-published, product-source, sync-product-links, new-brand).
 // The skills live in the tool: <skillsRoot>/_core (the shared CORE) and <skillsRoot>/brands/<id>/ (brand.json, brief.md, rules/, context.md, sources/, assets/).
-// skillsRoot = the tool's setting (default "skills", relative to the tool folder; env SA_SKILLS_ROOT overrides it). Posts are NOT here: workspace/posts/<id>/.
+// skillsRoot = the tool's skills/ folder (fixed; env SA_SKILLS_ROOT is test-only). Posts are NOT here: workspace/posts/<id>/.
 // `--brand <id>` (or `--brand=<id>`); omitted with exactly one brand = that brand, else an error (Vietnamese, as before).
 import fs from 'node:fs';
 import path from 'node:path';

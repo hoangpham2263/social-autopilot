@@ -87,11 +87,12 @@ test('the prompt line names the brand folder, the CORE, rules/manual.md and --br
   assert.doesNotMatch(line, /vaniecom|brand-content-skills\/brands|project\/project\.md/);
 });
 
-test('a link left from before the move (…/brand-content-skills/brands/<id>) follows to skills/brands/<id>', () => {
-  const m = { name: 'Demo MC', skill_id: 'demo', skill_path: 'C:/old/vaniecom-workspace/brand-content-skills/brands/demo' };
-  assert.equal(lib.linkedDir(m), B);
-  assert.equal(lib.linkedDir({ skill_id: 'demo', skill_path: 'skills/brands/demo' }), path.join(tool, 'skills', 'brands', 'demo'), 'a relative skill_path is relative to the tool folder');
-  assert.equal(lib.linkedDir({ skill_id: 'demo' }), B);
+test('a Metricool brand maps to skills/brands/<skill_id> only: a leftover skill_path is ignored, no outside folder, skillsRoot is not a setting', () => {
+  assert.equal(lib.brandDirOfMetricool({ skill_id: 'demo' }), B);
+  assert.equal(lib.brandDirOfMetricool({ skill_id: 'demo', skill_path: 'C:/old/vaniecom-workspace/brand-content-skills/brands/demo' }), B, 'a leftover skill_path key is ignored');
+  assert.equal(lib.brandDirOfMetricool({ skill_id: null }), '');
+  assert.equal('skillsRoot' in lib.rawSettings(), false, 'skillsRoot is not a setting any more');
+  assert.equal('skillsRoot' in lib.saveSettings({ image_engine: 'codex' }), false);
 });
 
 // ----- migration -----
@@ -152,7 +153,7 @@ test('migrate-skills: idempotent; an in-tool edit is kept; --force restores the 
   assert.throws(() => M.run({ from: ext, to: path.join(ext, 'inside') }), /outside the source/);
 });
 
-test('migrate-skills --workspace-config: settings.skillsRoot and skill_path rewritten with a backup; plan only without --apply', () => {
+test('migrate-skills --workspace-config: skillsRoot / brandsRoot and skill_path dropped with a backup; plan only without --apply; idempotent', () => {
   const ext = path.join(tmp, 'ext'), to = path.join(tmp, 'migrated'), w2 = path.join(tmp, 'ws2');
   write(path.join(w2, 'settings.json'), JSON.stringify({ skillsRoot: '../../vaniecom-workspace', brandsRoot: '../x', image_engine: 'flow' }));
   write(path.join(w2, 'metricool-brands.json'), JSON.stringify({ brands: [{ name: 'A', skill_id: 'alpha', skill_path: 'C:/hoangpq/vaniecom-workspace/brand-content-skills/brands/alpha' }, { name: 'B', skill_id: null }] }));
@@ -160,8 +161,9 @@ test('migrate-skills --workspace-config: settings.skillsRoot and skill_path rewr
   assert.equal(dry.workspace_config.length, 2); assert.match(read(path.join(w2, 'settings.json')), /vaniecom/);
   M.run({ from: ext, to, apply: true, 'workspace-config': true, workspace: w2 });
   const s = JSON.parse(read(path.join(w2, 'settings.json'))), m = JSON.parse(read(path.join(w2, 'metricool-brands.json')));
-  assert.equal(s.skillsRoot, 'skills'); assert.equal('brandsRoot' in s, false); assert.equal(s.image_engine, 'flow');
-  assert.equal(m.brands[0].skill_path, 'skills/brands/alpha'); assert.equal(m.brands[1].skill_id, null);
+  assert.equal('skillsRoot' in s, false); assert.equal('brandsRoot' in s, false); assert.equal(s.image_engine, 'flow');
+  assert.equal('skill_path' in m.brands[0], false); assert.equal(m.brands[0].skill_id, 'alpha'); assert.equal(m.brands[1].skill_id, null);
+  assert.equal(M.run({ 'workspace-only': true, to, apply: true, workspace: w2 }).workspace_config.length, 0, 'a second run changes nothing');
   assert.ok(fs.existsSync(path.join(w2, 'settings.json.bak-skills')) && fs.existsSync(path.join(w2, 'metricool-brands.json.bak-skills')));
 });
 
@@ -411,7 +413,7 @@ test('Metricool brands become brand folders: ids stable, mapped both ways, disab
   const r = D.mapMetricoolBrands();
   assert.deepEqual(r.created.sort(), ['fortera-apparel', 'no-site-co']);
   const cfg = JSON.parse(read(file)).brands;
-  assert.equal(cfg[0].skill_id, 'demo'); assert.equal(cfg[1].skill_id, 'fortera-apparel'); assert.equal(cfg[1].skill_path, 'skills/brands/fortera-apparel'); assert.equal(cfg[3].skill_id, null, 'a removed brand gets nothing');
+  assert.equal(cfg[0].skill_id, 'demo'); assert.equal(cfg[1].skill_id, 'fortera-apparel'); assert.equal('skill_path' in cfg[1], false); assert.equal(cfg[3].skill_id, null, 'a removed brand gets nothing');
   const f = JSON.parse(read(path.join(skills, 'brands', 'fortera-apparel', 'brand.json')));
   assert.equal(f.enabled, false); assert.equal(f.website, 'https://fortera.example/'); assert.deepEqual([f.metricool.blog_id, f.metricool.user_id, f.metricool.name], ['222', '55', 'Fortera Apparel']);
   assert.equal(JSON.parse(read(path.join(B, 'brand.json'))).metricool.blog_id, '111', 'an existing brand is mapped by its link and gets the blog id');

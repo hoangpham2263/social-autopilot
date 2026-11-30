@@ -154,5 +154,13 @@
     "posts_per_day": 1,
     "timezone": "America/New_York"
   },
-  "metricool": {}
+  "metricool": {
+    "blog_id": "8243755",
+    "user_id": "5726530",
+    "name": "Signlurex",
+    "networks": [
+      "facebook",
+      "linkedin"
+    ]
+  }
 }

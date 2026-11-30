@@ -144,10 +144,9 @@ const merge = (a, b) => {
 export function settings() {
   // SA_SETTINGS = the snapshot of settings the app's runner took when THIS run started: another window's later change never alters a live run.
   const s = merge(readJson(path.join(toolRoot, 'config', 'settings.json')), readJson(process.env.SA_SETTINGS || path.join(workspace, 'settings.json'), {}));
-  const root = process.env.SA_SKILLS_ROOT || s.skillsRoot;
-  s.skillsRoot = path.resolve(toolRoot, root);
-  // A machine setting left over from before the skills moved into the tool (it points outside the tool and holds no _core/): use skills/ until scripts/migrate-skills.mjs --workspace-config rewrites it.
-  if (!process.env.SA_SKILLS_ROOT && !fs.existsSync(path.join(s.skillsRoot, '_core', 'SKILL.md')) && fs.existsSync(path.join(toolRoot, 'skills', '_core', 'SKILL.md'))) s.skillsRoot = path.join(toolRoot, 'skills');
+  // The skills live in the tool: skills/ next to the scripts, a fixed folder (not a setting; a leftover skillsRoot key in a settings file is ignored).
+  // SA_SKILLS_ROOT is TEST-ONLY (the tests point the tool at a temp skills/ folder); nothing in the app or the docs sets it.
+  s.skillsRoot = process.env.SA_SKILLS_ROOT ? path.resolve(process.env.SA_SKILLS_ROOT) : path.join(toolRoot, 'skills');
   return s;
 }
 
@@ -157,7 +156,9 @@ export const imageEngine = (s = settings()) => (IMAGE_ENGINES.includes(s?.image_
 
 // The settings as stored (defaults + this machine's workspace/settings.json), without resolving paths.
 export function rawSettings() {
-  return merge(readJson(path.join(toolRoot, 'config', 'settings.json')), readJson(path.join(workspace, 'settings.json'), {}));
+  const r = merge(readJson(path.join(toolRoot, 'config', 'settings.json')), readJson(path.join(workspace, 'settings.json'), {}));
+  delete r.skillsRoot; // no longer a setting (the skills are skills/ in the tool); an old key in a settings file is ignored
+  return r;
 }
 
 // Saves this machine's settings to workspace/settings.json (config/settings.json stays the default in git). Only the
@@ -182,7 +183,6 @@ export function saveSettings(input = {}) {
     // Metricool: always real scheduling (no draft mode any more); an old metricool.default_mode is dropped.
     void mc;
     const changes = {
-      skillsRoot: str(input.skillsRoot ?? cur.skillsRoot, 'skillsRoot'),
       image_engine: (() => { const v = input.image_engine ?? cur.image_engine ?? 'codex'; if (!IMAGE_ENGINES.includes(v)) throw new Error('image_engine phải là codex, flow hoặc antigravity.'); return v; })(),
       // Plan ahead (days): Create & publish makes enough posts to cover this many days at posts_per_day.
       planning: { ahead_days: int(pl.ahead_days ?? cur.planning?.ahead_days ?? 7, 'planning.ahead_days', 1) },
@@ -210,8 +210,8 @@ export function saveSettings(input = {}) {
       if (Object.keys(v).length || Object.keys(cv).length) host.verify = { ...cv, ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, int(x, `imageHost.verify.${k}`, k === 'attempts' ? 1 : 0)])) };
       changes.imageHost = host;
     }
-    if (!fs.existsSync(path.resolve(toolRoot, changes.skillsRoot))) throw new Error(`skillsRoot không tồn tại: ${path.resolve(toolRoot, changes.skillsRoot)}`);
     const next = merge(cur, changes);
+    delete next.skillsRoot;
     // Images per post (Settings > Tool settings): [min, max], 1..4, a random count in that range for every post (default [1, 4]).
     if (input.posts?.images_per_post !== undefined) {
       const ipp = input.posts.images_per_post.map(Number);
@@ -261,8 +261,8 @@ export function saveSettings(input = {}) {
 
 // ----- Metricool brands: workspace/metricool-brands.json (this machine and this Metricool account; never in git) -----
 // Refreshed at the start of every Create & publish run from the agent's Metricool getBrandSettings (metricool-mcp.mjs
-// sync-brands), so the tool works with any account. Each brand: name, blog_id, timezone, networks, skill_id/skill_path
-// (link to a brand skill, set on Overview), removed (gone from the account). Every brand is included: it gets posts
+// sync-brands), so the tool works with any account. Each brand: name, blog_id, timezone, networks, skill_id
+// (the id of its folder skills/brands/<id>, set by mapMetricoolBrands), removed (gone from the account). Every brand is included: it gets posts
 // only when it is linked to a usable skill.
 // config/metricool-brands.example.json shows the shape. No file yet = no brands ("Run once to load Metricool brands").
 export const metricoolFile = () => path.join(workspace, 'metricool-brands.json');
@@ -300,9 +300,7 @@ export function saveMetricoolBrands(input) {
     if (!validTimeZone(timezone)) throw new Error(`Brand "${name}": timezone "${timezone}" không phải múi giờ IANA hợp lệ (e.g. America/New_York).`);
     const skill_id = b.skill_id ? String(b.skill_id).trim() : null;
     if (skill_id) { if (skills.has(skill_id)) throw new Error(`skill_id "${skill_id}" gắn cho hơn một brand.`); skills.add(skill_id); }
-    // skill_path (optional): the linked skill folder when it is not a sub-folder of skillsRoot (Tổng quan, Chọn skill).
-    const skill_path = skill_id && typeof b.skill_path === 'string' && b.skill_path.trim() ? b.skill_path.trim() : undefined;
-    return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), skill_id, ...(skill_path ? { skill_path } : {}), ...(normalizeWebsite(b.website) ? { website: normalizeWebsite(b.website) } : {}),
+    return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), skill_id, ...(normalizeWebsite(b.website) ? { website: normalizeWebsite(b.website) } : {}),
       ...(b.removed === true ? { removed: true } : {}), last_checked: String(b.last_checked || '').trim() };
   });
   const next = { version: 1, account, brands, ...(input.updated_at || current.updated_at ? { updated_at: String(input.updated_at || current.updated_at) } : {}) };
@@ -311,7 +309,7 @@ export function saveMetricoolBrands(input) {
   return next;
 }
 // sync-brands: the agent's Metricool getBrandSettings answer (any JSON shape it returns: an array, or { data | brands |
-// items: [...] }) rewrites workspace/metricool-brands.json. Kept per blog_id: skill_id/skill_path (the skill links). A brand gone from the account stays listed with removed: true (and is never sent to); new brands come in
+// items: [...] }) rewrites workspace/metricool-brands.json. Kept per blog_id: skill_id. A brand gone from the account stays listed with removed: true (and is never sent to); new brands come in
 // unlinked. Only names/ids/timezones/networks are read; nothing that looks like a token is stored.
 const NET_KEYS = ['facebook', 'instagram', 'twitter', 'linkedin', 'tiktok', 'youtube', 'pinterest', 'threads', 'bluesky', 'gmb'];
 // A website from Metricool or typed by the person: http(s) URL (a bare domain gets https://); '' when it is not one.
@@ -348,7 +346,7 @@ export function syncMetricoolBrands(raw, now = new Date()) {
     const o = old.get(f.blog_id) || {};
     const timezone = validTimeZone(f.timezone) ? f.timezone : validTimeZone(o.timezone) ? o.timezone : DEFAULT_TZ;
     return { name: f.name, blog_id: f.blog_id, timezone, networks: f.networks.length ? f.networks : (o.networks || []), skill_id: o.skill_id || null,
-      ...(o.skill_path ? { skill_path: o.skill_path } : {}), ...(f.website || o.website ? { website: f.website || o.website } : {}), last_checked: today(TOOL_TZ, now) };
+      ...(f.website || o.website ? { website: f.website || o.website } : {}), last_checked: today(TOOL_TZ, now) };
   });
   const removed = (cur.brands || []).filter((b) => !found.some((f) => f.blog_id === String(b.blog_id))).map((b) => ({ ...b, removed: true, skill_id: b.skill_id || null }));
   const user = found.find((f) => f.user_id)?.user_id;
@@ -359,7 +357,7 @@ export function syncMetricoolBrands(raw, now = new Date()) {
   return { ...saved, added: brands.filter((b) => !old.has(b.blog_id)).map((b) => b.name), removed: removed.map((b) => b.name) };
 }
 
-// The skills live INSIDE the tool (skills/, setting skillsRoot, relative to the tool folder; env SA_SKILLS_ROOT for tests):
+// The skills live INSIDE the tool (skills/, a fixed folder in the tool; env SA_SKILLS_ROOT is test-only):
 //   <skillsRoot>/_core/            the shared CORE (SKILL.md, README.md, standard/, references/, templates/, agents/), read-only for the scan
 //   <skillsRoot>/brands/<id>/      one brand ("dir"): brand.json, brief.md, rules/ (manual.md = hand-written, never overwritten), context.md, sources/, assets/
 //   scripts/skill/                 the shared scripts (check-skill, check-post, clean-image, manifest, ...), called with --brand <id>
@@ -382,94 +380,24 @@ export const skillLabelOf = (dir) => 'skills / ' + skillIdOf(dir);
 export const brandDirsIn = (brandsDir) => dirsOf(brandsDir, (d) => fs.existsSync(path.join(d, 'brand.json')));
 
 const samePath = (x, y) => path.resolve(x).toLowerCase() === path.resolve(y).toLowerCase();
-// Chọn skill / Đổi skill / Ngắt kết nối (Tổng quan): links one Metricool brand to a skill folder BY PATH, in place
-// (nothing is copied: the tool reads and writes that folder). skill_path is the source of truth; skill_id (the folder
-// name without -skills) is kept as the brand's id for scripts and stores. skillDir null = unlink (the folder is never
-// touched; the tool stops making and sending posts for that Metricool brand).
-// Does a skill belong to this Metricool brand? Its brand.json metricool.blog_id decides when it has one; otherwise its
-// metricool.brand_name or brand name, compared without case, spaces and punctuation ("GRENHEIM" = "Grenheim").
-const normName = (t) => String(t || '').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-export function skillMatches(social, m) {
-  const blog = String(social?.metricool?.blog_id || '').trim();
-  if (blog) return blog === String(m.blog_id);
-  const names = [social?.metricool?.brand_name, social?.brand].map(normName).filter(Boolean);
-  return names.includes(normName(m.name));
-}
-const socialOf = (dir) => { try { return readJson(path.join(dir, 'brand.json')); } catch { return {}; } };
+// The brand folder of a Metricool brand: its skill_id (a key of metricool-brands.json) names skills/brands/<skill_id>. Nothing else points a brand at a folder.
+export const brandDirOfMetricool = (m, s = settings()) => (m?.skill_id ? path.join(brandsDirOf(s), m.skill_id) : '');
 
-// confirm: linking a skill that does not match the brand (another blog_id or brand name) must be confirmed; a brand gone
-// from the account (removed) is never linked.
-export function linkMetricool(name, skillDir, { confirm = false } = {}) {
-  const cfg = metricoolBrands();
-  const b = (cfg.brands || []).find((x) => x.name === name);
-  if (!b) throw new Error(`Unknown Metricool brand "${name}".`);
-  if (skillDir && b.removed) throw new Error(`"${name}" is no longer in the Metricool account: no skill can be linked to it.`);
-  let skill_id = null, skill_path;
-  if (skillDir) {
-    const dir = path.resolve(String(skillDir).trim());
-    if (!isSkillDir(dir)) throw new Error(`${dir} is not a brand folder of the skills (needs ${BRAND_FILES.join(', ')} and ${coreDirOf()}/SKILL.md).`);
-    skill_id = skillIdOf(dir);
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(skill_id)) throw new Error(`Skill folder name "${path.basename(dir)}" is not valid (lowercase letters, digits, hyphens).`);
-    const other = cfg.brands.find((x) => x !== b && (x.skill_id === skill_id || (x.skill_path && samePath(x.skill_path, dir))));
-    if (other) throw new Error(`Skill "${skill_id}" is already linked to "${other.name}".`);
-    const social = socialOf(dir);
-    if (!confirm && !skillMatches(social, b)) throw Object.assign(new Error(`This skill is for ${social.brand || skill_id}, link it to ${name}?`), { code: 'MISMATCH' });
-    skill_path = (inside(toolRoot, dir) ? path.relative(toolRoot, dir) : dir).split(path.sep).join('/'); // inside the tool: relative (skills/brands/<id>)
-  }
-  return saveMetricoolBrands({ ...cfg, brands: cfg.brands.map((x) => { if (x !== b) return x; const { skill_path: _, ...rest } = x; return { ...rest, skill_id, ...(skill_path ? { skill_path } : {}) }; }) });
-}
-
-// skill_path is relative to the tool folder (skills/brands/<id>) or absolute; an entry with only skill_id means <skillsRoot>/brands/<id>.
-export function linkedDir(m, s = settings()) {
-  const own = m?.skill_id ? path.join(brandsDirOf(s), m.skill_id) : '';
-  if (!m?.skill_path) return own;
-  const d = path.resolve(toolRoot, m.skill_path);
-  // A link left over from before the skills moved into the tool (.../brand-content-skills/brands/<id>) follows to skills/brands/<id> until migrate-skills.mjs --workspace-config rewrites it.
-  if (own && !isSkillDir(d) && isSkillDir(own) && /brand-content-skills[\/]+brands[\/]/.test(m.skill_path)) return own;
-  return d;
-}
-
-// Every brand folder the tool works with: <skillsRoot>/brands/*, plus the folders linked by path (a linked path owns its id: a folder of the same id in skills/brands
-// is not used for it, also when the linked folder is missing, so a brand never silently falls back to another folder).
-export function skillDirs(s = settings()) {
-  const byId = new Map();
-  for (const b of brandDirsIn(brandsDirOf(s))) byId.set(path.basename(b), b);
-  let linked = [];
-  try { linked = metricoolBrands().brands || []; } catch {}
-  for (const m of linked) if (m.skill_id && m.skill_path) {
-    const dir = linkedDir(m, s);
-    if (isSkillDir(dir)) byId.set(m.skill_id, dir); else if (byId.has(m.skill_id) && !samePath(byId.get(m.skill_id), dir)) byId.delete(m.skill_id);
-  }
-  return [...byId.values()];
-}
-// Every brand of the Metricool account with its skill (status, missing items, timezone check), plus the skills that have no
-// Metricool brand yet. The skill is found by the linked folder (skill_path); skill_path_missing = that folder is gone.
+// Every brand of the Metricool account with its skill (status, missing items, timezone check). The skill is found by its skill_id (skills/brands/<skill_id>).
 export function brandOverview(found = discoverBrands()) {
   const cfg = metricoolBrands();
-  const used = new Set();
   const brands = (cfg.brands || []).map((m) => {
-    const dir = m.skill_id ? linkedDir(m) : '';
+    const dir = brandDirOfMetricool(m);
     const skill = dir ? found.brands.find((b) => samePath(b.dir, dir)) : null;
-    if (skill) used.add(skill.id);
     // tz_mismatch (informational): cadence.timezone (audience, where times are planned) differs from the Metricool brand;
     // metricool-csv.mjs converts every posting time, so it is not an error. tz_conflict: the skill's metricool.timezone
     // disagrees with the Metricool brand's timezone (a wrong setting: times would be converted to the wrong zone).
     const tz_mismatch = !!(skill && m.timezone && skill.timezone && skill.timezone !== m.timezone);
     // The Metricool timezone comes only from the synced list; a copy in brand.json is not compared any more.
     const tz_conflict = false;
-    const skill_path_missing = !!(m.skill_id && !isSkillDir(dir));
-    return { ...m, skill: skill ? { id: skill.id, brand: skill.brand, enabled: skill.enabled, ready: skill.ready, usable: skill.usable, problems: skill.problems, timezone: skill.timezone, metricool_timezone: skill.metricool_timezone || '' } : null, skill_missing: !!(m.skill_id && !skill), skill_path_missing, tz_mismatch, tz_conflict };
+    return { ...m, skill: skill ? { id: skill.id, brand: skill.brand, enabled: skill.enabled, ready: skill.ready, usable: skill.usable, problems: skill.problems, timezone: skill.timezone, metricool_timezone: skill.metricool_timezone || '' } : null, skill_missing: !!(m.skill_id && !skill), tz_mismatch, tz_conflict };
   });
-  // An unlinked skill that matches an unlinked Metricool brand (blog_id or name) is suggested on that brand's card
-  // (suggested_skill) instead of getting a card of its own; matched_to tells which brand.
-  const free = found.brands.filter((b) => !used.has(b.id));
-  for (const m of brands) {
-    if (m.skill || m.removed) continue;
-    const hit = free.find((s) => skillMatches(socialOf(s.dir), m));
-    if (hit) m.suggested_skill = { id: hit.id, brand: hit.brand, dir: hit.dir, ready: hit.ready };
-  }
-  return { account: cfg.account || {}, updated_at: cfg.updated_at || null, never_synced: !cfg.updated_at, brands,
-    skills_without_metricool: free.map((b) => ({ id: b.id, brand: b.brand, dir: b.dir, matched_to: brands.find((m) => m.suggested_skill?.id === b.id)?.name || null })) };
+  return { account: cfg.account || {}, updated_at: cfg.updated_at || null, never_synced: !cfg.updated_at, brands };
 }
 
 // ----- text cleaning -----
@@ -778,7 +706,7 @@ export function brandSocial(dir, id = skillIdOf(dir)) {
   return nets.length ? applyBrandOverride(s, { channels: nets }) : s;
 }
 
-// One brand = one brand folder (<skillsRoot>/brands/<id>, or linked by path from Tổng quan) with brief.md and brand.json, and SKILL.md in the CORE (<skillsRoot>/_core).
+// One brand = one brand folder (<skillsRoot>/brands/<id>) with brief.md and brand.json, and SKILL.md in the CORE (<skillsRoot>/_core).
 // Readiness is the skill's own check (scripts/check-skill.mjs --tool-ready, exit 0 = ready); the tool does not
 // re-implement it. Usable (in the run) = enabled: true and ready.
 export function inspectBrand(dir) {
@@ -839,8 +767,8 @@ function readyCache(dir, files) {
 }
 export function discoverBrands(s = settings()) {
   const root = s.skillsRoot;
-  const dirs = skillDirs(s);
-  if (!fs.existsSync(root) && !dirs.length) return { root, brands: [], skipped: [{ dir: root, reason: 'skillsRoot không tồn tại' }] };
+  const dirs = brandDirsIn(brandsDirOf(s));
+  if (!fs.existsSync(root)) return { root, brands: [], skipped: [{ dir: root, reason: 'skillsRoot không tồn tại' }] };
   const brands = [], skipped = [];
   for (const dir of dirs) {
     const b = inspectBrand(dir);

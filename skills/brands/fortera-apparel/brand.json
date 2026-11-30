@@ -1,0 +1,124 @@
+{
+  "_help": "Khai báo social cho tool social-autopilot; giải thích từng trường ở standard/README.md (trong gốc skill) (mục Khai báo social). Không lặp dữ kiện của brief.md, không chứa token/mật khẩu. Trường bắt đầu bằng _ là ghi chú. Kiểm tra đủ cho tool: node scripts/skill/check-skill.mjs --tool-ready.",
+  "_todo": "Điền channels, product_images rồi mới đặt enabled: true. research.sources để [] (nguồn crawl do người dùng thêm trong tool, Overview > Edit; không link mẫu). cadence.slots để trống = tool tự chọn giờ đăng.",
+  "version": 1,
+  "brand": "Fortera Apparel",
+  "enabled": false,
+  "research": {
+    "fb_account": "",
+    "sources": [],
+    "discovery": {
+      "_help": "Tìm thêm bài tham khảo ngoài các nguồn của người dùng: enabled: false = không chạy; đặt true thì tool tự chạy sau các nguồn của người dùng (tab Run không có lựa chọn Discovery); agent tìm theo keywords/hashtags (EN, thị trường của thương hiệu) trên các nền tảng bật, chỉ lấy bài có sản phẩm đúng loại thương hiệu bán (product_fit). Giải thích: README mục Khai báo social.",
+      "enabled": false,
+      "platforms": [
+        {
+          "id": "google",
+          "enabled": true,
+          "notes": "Google Images keyword search (US: hl=en, gl=us); no login; automatic research when no source is ticked; keep only images whose product fits product_fit"
+        },
+        {
+          "id": "instagram",
+          "enabled": true,
+          "notes": ""
+        },
+        {
+          "id": "pinterest",
+          "enabled": true,
+          "notes": ""
+        },
+        {
+          "id": "facebook",
+          "enabled": true,
+          "notes": "search posts + public groups"
+        },
+        {
+          "id": "etsy",
+          "enabled": true,
+          "notes": ""
+        },
+        {
+          "id": "houzz",
+          "enabled": false,
+          "notes": "only furniture / home brands"
+        }
+      ],
+      "keywords": [],
+      "hashtags": [],
+      "product_fit": {
+        "types": [],
+        "must_have": [],
+        "must_not": []
+      }
+    }
+  },
+  "channels": [
+    {
+      "network": "facebook",
+      "account": "forteraapparel",
+      "url": "",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
+    }
+  ],
+  "language_policy": {
+    "mode": "single",
+    "review_langs": [
+      "vn"
+    ],
+    "note": "Chỉ đăng tiếng Anh. Bản tiếng Việt chỉ để người duyệt đọc, không đăng (mặc định cho mọi brand, người dùng 2026-11-21)."
+  },
+  "product_images": {
+    "sources": [
+      {
+        "kind": "real-photos",
+        "path": "assets/photos/",
+        "note": ""
+      }
+    ],
+    "ai_scenes_allowed": true,
+    "watermark": {
+      "enabled": false,
+      "position": "bottom-right",
+      "opacity": 0.6,
+      "file": ""
+    },
+    "reference_redraw": {
+      "enabled": false,
+      "require_logo_removal": true,
+      "only_if_brand_can_produce": true,
+      "_help": "Opt-in: the social-autopilot tool may take a product photo from a research reference (competitor post) and only change the scene. User accepted the copyright/report risk. Shop logos, watermarks, size labels, phone numbers and text overlays must be removed; only designs the brand can actually produce."
+    },
+    "_size_help": "size_source: nơi lấy kích thước thật (vd \"brief.md mục 10, Kích thước\", trang sản phẩm, file dữ liệu sản phẩm cột ...); bắt buộc cho --tool-ready. Ảnh đặt sản phẩm đúng cỡ thật và hợp bối cảnh: nhà ở 40-75 cm ngang, hẹp hơn đồ bên dưới; biển kinh doanh (bar, café, logo, Open) chỉ ở địa điểm kinh doanh thật, cỡ vừa/lớn; bảng ghép loại sản phẩm ↔ bối cảnh ở brief.md mục 10 (references/image-guide.md).",
+    "_sign_text_help": "Chữ trên sản phẩm + bối cảnh: social-autopilot BẬT MẶC ĐỊNH khi brief.md mục 10 có khối \"### Sign wording rules\" có bảng (không cần cờ). Chế độ đọc theo tên cột của bảng: scene_type | sign wording | allowed | forbidden = chữ MỚI hợp cảnh mỗi bài (không placeholder); product (handle) | design | placeholder | scene = chữ giữ chỗ đúng như bảng (vd Your Name). Tuỳ chọn ghi đè: sign_text_mode \"scene\" | \"placeholder\" | \"none\". custom_text: true (cũ) = scene.",
+    "_size_limits_help": "size_limits (tuỳ chọn): giới hạn tỉ lệ cho ảnh, % chiều ngang. object_pct_max: sản phẩm ÷ món đồ so sánh bên dưới/cạnh (mặc định 60); wall_pct_max: ÷ mảng tường nhìn thấy (40); frame_pct_min/frame_pct_max: ÷ khung ảnh (20-35); margin_top_pct: tường trống phía trên ÷ chiều cao sản phẩm (20). null = bỏ giới hạn đó (vd đồ nội thất đặt sàn). Không khai = mặc định của tool (references/image-guide.md mục Tỉ lệ trong khung hình).",
+    "size_source": ""
+  },
+  "caption_rules": {
+    "project_md_sections": [
+      "1. Nhận diện",
+      "3. Giọng viết",
+      "7. Liên hệ và kênh",
+      "8. Content Facebook",
+      "10. Quy tắc riêng sản phẩm",
+      "11. Lưu ý riêng"
+    ]
+  },
+  "cadence": {
+    "posts_per_day": 1,
+    "timezone": "America/New_York"
+  },
+  "metricool": {
+    "blog_id": "7374229",
+    "user_id": "5726530",
+    "name": "Fortera Apparel",
+    "networks": [
+      "facebook",
+      "instagram",
+      "linkedin",
+      "pinterest",
+      "youtube"
+    ]
+  }
+}

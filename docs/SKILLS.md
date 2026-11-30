@@ -22,7 +22,7 @@ workspace/skills-drafts/<id>/<ts>/   scan drafts (git-ignored with workspace/)
 workspace/skills-history/<id>/<ts>/  versions an Accept or a Products apply replaced
 ```
 
-`skillsRoot` (setting, default `skills`, relative to the tool folder; env `SA_SKILLS_ROOT` in tests) is the folder that holds `_core/` and `brands/`. A brand is `skills/brands/<id>/` with `brand.json` and `brief.md`; discovery looks only there (plus brand folders a Metricool brand is linked to by `skill_path`). `skills/.gitignore` keeps `brands/*/local/` and `brands/*/sources/inputs/` (per-job reference images, tens of MB) out of git.
+`skills/` (a fixed folder in the tool, not a setting; env `SA_SKILLS_ROOT` is test-only) holds `_core/` and `brands/`. A brand is `skills/brands/<id>/` with `brand.json` and `brief.md`; discovery looks only there. `skills/.gitignore` keeps `brands/*/local/` and `brands/*/sources/inputs/` (per-job reference images, tens of MB) out of git.
 
 Not in the skill: posts, published posts, covers, the post catalog, runs, drafts, the research store. They are tool data under `workspace/` (posts: `workspace/posts/<brand>/catalog.json` + `<POST-xx>/`).
 
@@ -32,7 +32,7 @@ Not in the skill: posts, published posts, covers, the post catalog, runs, drafts
 - **Scripts** run from the tool folder, one brand per call, always with `--brand <id>` (it may be omitted only when exactly one brand exists): `node scripts/skill/check-skill.mjs --brand <id> [--tool-ready]`, `check-post.mjs --brand <id> <POST-ID|folder|--all>`, `mark-published.mjs --brand <id> <POST-ID> <yyyy-mm-dd> [url]`, `manifest.mjs --brand <id> [--check]`, `product-source.mjs --brand <id> [--limit N]`, `sync-product-links.mjs --brand <id> [--dry]`, `new-brand.mjs "<Name>" [--site <url>]`. `clean-image.mjs` takes no `--brand`.
 - **`scripts/skill/_brand.mjs`** exports `skillsRoot()`, `coreDir()`, `brandsRoot()`, `brandDir(id)`, `postsDir(id)`, `listBrands()`, `resolveBrand()` -> `{ id, dir: skills/brands/<id>, posts: workspace/posts/<id>, args }`.
 - **check-post** runs the tool's own delivery check (`scripts/posts.mjs checkPost(brand, post)`) on the register post; there is no `checkPost(B, post)` over skill files any more.
-- **Tool side**: a Metricool brand is linked by `skill_path` (relative to the tool folder, `skills/brands/<id>`); `brand.dir` = the brand folder, `brand.skillRoot` = `skills/_core`. A normal run (Research, Create, Publish) only reads the skill. The only writers are Scan latest (after Accept; Products at once) and Add brand.
+- **Tool side**: a Metricool brand is mapped by `skill_id` to `skills/brands/<skill_id>` (made from Metricool, never picked by hand); `brand.dir` = the brand folder, `brand.skillRoot` = `skills/_core`. A normal run (Research, Create, Publish) only reads the skill. The only writers are Scan latest (after Accept; Products at once) and Add brand.
 - **Ready** = `brand.json` `enabled: true` and `check-skill --tool-ready` passes. `SA_SKILL_SCRIPTS` replaces `scripts/skill/` in tests.
 
 ## Scan latest
@@ -57,18 +57,18 @@ Dry run: with `SA_SKILL_SCAN_DRY=1` on the server a stand-in agent writes a samp
 
 ## Migration (one-off)
 
-`node scripts/migrate-skills.mjs [--from <brand-content-skills>] [--to <skills>] [--brands a,b] [--dry-run | --apply] [--workspace-config [--workspace <dir>]] [--force]`
+`node scripts/migrate-skills.mjs [--from <brand-content-skills>] [--to <skills>] [--brands a,b] [--dry-run | --apply] [--workspace-config [--workspace <dir>]] [--workspace-only] [--force]`
 
 Idempotent; dry run unless `--apply`; never deletes anything and never writes into the source. Existing files at the target are kept (`--force` overwrites the copies). Copies the CORE (paths rewritten: `project/project.md` -> `brief.md`, `project/social.json` -> `brand.json`, `project/sources/assets/` -> `assets/`, `project/sources/` -> `sources/`, `scripts/x.mjs` -> `scripts/skill/x.mjs`), and per brand `brief.md`, `brand.json`, `rules/website-products.json`, `rules/manual.md` (empty with a header: nothing was separable, the hand-tuned rules are in `brief.md` sections 8, 10, 11), `context.md`, `sources/**` (without `manifest.json`, which is regenerated), `assets/**`, `products.json` -> `sources/website-products.json`, and `sources/inputs/` only when `brand.json` lists it in `product_images.sources` (it stays git-ignored). Not copied: `posts/`, `published/`, `covers/`, `local/`, `catalog.json`, `scripts/`, `TOOL-CONTRACT.md`.
 
-`--workspace-config` also rewrites (with a `.bak-skills` copy) `workspace/settings.json` (`skillsRoot` -> `skills`, drops `brandsRoot`) and `workspace/metricool-brands.json` (`skill_path` -> `skills/brands/<skill_id>`). Without `--apply` it only prints the plan. Until it is run, a stale `skillsRoot` (outside the tool, no `_core/`) falls back to `skills/` and an old `.../brand-content-skills/brands/<id>` link follows to `skills/brands/<id>`.
+`--workspace-config` also cleans (with a `.bak-skills` copy) `workspace/settings.json` (drops `skillsRoot` and `brandsRoot`) and `workspace/metricool-brands.json` (drops `skill_path`, keeps `skill_id`); idempotent. `--workspace-only` does just that step (no source folder needed). Without `--apply` it only prints the plan. The app ignores those keys when they are still there. The app never calls this script.
 
 ## Brands come from Metricool
 
 Metricool is the default source of brands. After "Sync Metricool" (Overview `ovSync`, `scripts/metricool-mcp.mjs sync-brands`, which also runs `mapMetricoolBrands()`), and once automatically when the Overview opens with a brand that has no skill, EVERY Metricool brand still in the account gets a folder `skills/brands/<id>/` made from the CORE templates with `enabled: false`:
 
 - **id** = slug of the Metricool brand name (`Fortera Apparel` -> `fortera-apparel`; if taken, `<slug>-<blog_id>`). It is stable: an existing `skill_id`, or an existing folder whose `brand.json` `metricool.blog_id` matches, keeps its id (Dreamy Vows, Grenheim, Signlurex keep theirs).
-- **Mapping both ways**: `brand.json` `metricool: { blog_id, user_id, name, networks }` (only missing keys are added; networks are read-only from Metricool) and `workspace/metricool-brands.json` `skill_id` + `skill_path` (`skills/brands/<id>`). Brands removed from Metricool are marked `removed` as before and get no folder.
+- **Mapping both ways**: `brand.json` `metricool: { blog_id, user_id, name, networks }` (only missing keys are added; networks are read-only from Metricool) and `workspace/metricool-brands.json` `skill_id` (the folder id in `skills/brands/`). Brands removed from Metricool are marked `removed` as before and get no folder.
 - **Never enabled by the mapping**: a new folder stays `enabled: false` (Missing chip) until its first scan is accepted and the person switches it on; the mapping never posts, scans or enables anything (Fortera gets only a disabled skeleton).
 - **Website**: taken from the Metricool brand data when `getBrandSettings` returns `domain` / `website` / `url` / `siteUrl` / `websiteUrl` (stored in `metricool-brands.json` and in `brand.json` `website`). If Metricool has none, the brand card shows a one-time **Website** field (one text box + Save, validated as an http(s) URL, a bare domain gets https://); it is stored in `brand.json` `website` and the empty Website line of `brief.md`, and never asked again. Scan latest without a website focuses that field instead of failing (the API answers `NO_WEBSITE`).
 - **Scan latest** is one click: website, crawl (Products, Store info, Brand voice), draft, validate, diff, Accept. **Scan all outdated** (Overview) scans every Outdated brand with a website one after the other, respecting the one-run-at-a-time lock.

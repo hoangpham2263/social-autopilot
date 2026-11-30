@@ -1,4 +1,4 @@
-// Step 0: discover the brands of the skills (<skillsRoot>/brands/<id>/: brand.json + brief.md; skillsRoot = the tool's skills/ folder, setting skillsRoot; env SA_SKILLS_ROOT overrides it).
+// Step 0: discover the brands of the skills (<skillsRoot>/brands/<id>/: brand.json + brief.md; skillsRoot = the tool's skills/ folder, fixed; env SA_SKILLS_ROOT is test-only).
 // A brand is in the run (usable) only when brand.json has "enabled": true and `scripts/skill/check-skill.mjs --brand <id> --tool-ready` passes; problems lists what is missing.
 // node scripts/brands.mjs [--run research|create|publish]
 //   --run (Setup, step 1 of every prompt): this run shows in the app's Run page (Run progress); it takes over the

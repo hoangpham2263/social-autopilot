@@ -23,7 +23,7 @@ Tài liệu chung cho mọi tài khoản Metricool. Không ghi id người dùng
 
 ### sync-brands
 - Ghi tên, blogId, múi giờ, mạng của từng brand vào `workspace/metricool-brands.json`.
-- Giữ theo blogId: liên kết skill (`skill_id`, `skill_path`). Brand không còn trong tài khoản: `removed: true`.
+- Giữ theo blogId: `skill_id` (thư mục `skills/brands/<skill_id>`). Brand không còn trong tài khoản: `removed: true`.
 - Brand `removed` không bao giờ là đích của `payload`, `record` hay CSV. Brand chưa trỏ skill: không làm bài, không gửi.
 
 ### payload → createScheduledPost → record

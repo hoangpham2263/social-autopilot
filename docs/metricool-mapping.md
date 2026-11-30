@@ -31,7 +31,7 @@ Nguồn: `<brand>` = thư mục thương hiệu `skills/brands/<id>`; `brand.jso
 
 | Trường Metricool (MCP / CSV) | Bắt buộc | Kiểu, định dạng | Nguồn của tool |
 |---|---|---|---|
-| `blogId` / `Brand name` | Có | id / tên brand chính xác | `brands` (brand đã trỏ tới skill), hoặc `brand.json.metricool.blog_id`. Brand `removed` bị chặn |
+| `blogId` / `Brand name` | Có | id / tên brand chính xác | `brands` (brand Metricool có thư mục skill), hoặc `brand.json.metricool.blog_id`. Brand `removed` bị chặn |
 | `date` (MCP) | Có | ISO kèm offset | Giờ đã lập (`schedule`, hoặc giờ tốt nhất: Metricool, không có thì bảng nghiên cứu) + offset của `cadence.timezone` |
 | `publicationDate.dateTime` / `Date`+`Time` | Có | `YYYY-MM-DDTHH:mm:ss` / `YYYY-MM-DD` + `HH:mm:ss` | Như trên; CSV quy đổi sang múi giờ brand |
 | `publicationDate.timezone` | Có | tên IANA | `cadence.timezone` (múi giờ khách) |
@@ -50,7 +50,7 @@ Nguồn: `<brand>` = thư mục thương hiệu `skills/brands/<id>`; `brand.jso
 
 ### Điều kiện trước khi gửi
 - Catalog `approved` (người dùng đã Approve trong app), có `media_url`/`video_url`, `check-post.mjs` không lỗi, chưa có `metricool.<network>.id`.
-- `brand.json.enabled == true`, brand đã trỏ skill.
+- `brand.json.enabled == true`, brand có thư mục skill `skills/brands/<skill_id>`.
 - Giờ đăng sau hôm nay (theo múi giờ khách).
 
 ## 3. Ví dụ (minh hoạ, không gửi)

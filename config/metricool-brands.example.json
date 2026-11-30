@@ -15,7 +15,6 @@
         "facebook"
       ],
       "skill_id": "<skill id>",
-      "skill_path": "skills/brands/<id> (relative to the tool folder)",
       "last_checked": "<yyyy-mm-dd>"
     },
     {

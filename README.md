@@ -28,12 +28,11 @@ Agent (Claude Code hoặc Codex) làm việc; app chỉ để xem, duyệt và q
 ## Thêm một thương hiệu
 
 1. Tạo brand trong Metricool và nối trang Facebook.
-2. Có sẵn thư mục skill của brand (chuẩn `project-skill-standard`).
-3. Chạy **Create & publish** một lần để tool tải danh sách brand từ Metricool.
-4. Tab **Overview** → **Link skill** → chọn thư mục skill.
+2. Chạy **Create & publish** (hoặc Sync Metricool) một lần để tool tải danh sách brand từ Metricool.
+3. Tab **Overview**: tool tự tạo thư mục skill `skills/brands/<id>` cho brand mới (chưa bật). Nhập Website một lần, bấm **Scan latest**, rồi **Accept**.
    Chấm xanh = sẵn sàng; chấm đỏ = còn thiếu (xem dòng Missing).
 
-Tool không chép skill, chỉ trỏ tới thư mục skill và **chỉ đọc** nó (không bao giờ ghi vào skill). Bài đã duyệt nằm trong sổ bài của tool `workspace/posts/<brand>/`. Brand chưa nối skill thì không bao giờ được làm hay gửi bài.
+Skill nằm trong tool (`skills/`); tool **chỉ đọc** khi chạy (chỉ đổi qua Scan latest + Accept hoặc sửa tay). Bài đã duyệt nằm trong sổ bài của tool `workspace/posts/<brand>/`. Brand chưa có skill sẵn sàng (đang tắt hoặc thiếu mục) thì không bao giờ được làm hay gửi bài.
 
 ## Dùng hằng ngày
 
@@ -90,7 +89,6 @@ Tab **Settings** còn có **Image engine** (`image_engine`): `Codex` (mặc đ�
 | `posts.album_mode` | `random` (mặc định) | `angle` | `scene`: kiểu album của bài từ 2 ảnh: `angle` = cùng cảnh, góc khác; `scene` = cùng sản phẩm, cảnh khác theo bảng của thương hiệu; random = 50/50 mỗi bài, ghi vào `draft.json` `album_mode`. Settings > Album; ô chọn nhiều Image types ở Run tab (Same scene, other angles / Other scenes; mặc định tích cả hai = ngẫu nhiên giữa hai kiểu, không cờ; chỉ tích một = `--album angle` hoặc `--album scene`; luôn giữ ít nhất một; chỉ có tác dụng với bài từ 2 ảnh); CLI `pipeline.mjs create --album angle|scene|random` |
 | `posts.images_per_post` | `[min, max]` (1-4) số ảnh mỗi bài, chọn ngẫu nhiên (mặc định `[1, 4]`, tối đa 4; Settings > Images per post; mỗi lần chạy: hai ô số min/max luôn hiện ở Run tab (mặc định theo Settings = không cờ; min = max = `--images N`; còn lại `--images min-max`); ô chọn nhiều Image types ở Run tab (Same scene, other angles / Other scenes; mặc định tích cả hai = ngẫu nhiên giữa hai kiểu, không cờ; chỉ tích một = `--album angle` hoặc `--album scene`; luôn giữ ít nhất một; chỉ có tác dụng với bài từ 2 ảnh); mặc định lấy từ Settings > Album); thương hiệu đè trong `workspace/brands/<id>.json` `posts.images_per_post`. 1 ảnh = `image.png`; nhiều ảnh = `image-01.png` (bìa), `image-02.png`...; chữ trên ảnh luôn tiếng Anh |
 | `ffmpeg.command` | lệnh ffmpeg (watermark, đọc WebP khi dedupe) |
-| `skillsRoot` | thư mục skill NẰM TRONG tool (mặc định `skills`, tính từ thư mục tool): `skills/_core/` (lõi dùng chung) và `skills/brands/<id>/` (một thương hiệu: `brand.json`, `brief.md`, `rules/`, `context.md`, `sources/`, `assets/`); biến môi trường `SA_SKILLS_ROOT` đè lên khi chạy thử; xem docs/SKILLS.md |
 | `remove_watermark.script` | script xoá metadata ảnh |
 | `imageHost.path`, `imageHost.remote_url`, `imageHost.rawBase` | repo ảnh trong tool (mặc định `workspace/image-host`, repo git riêng, không lên git của tool), link git để tự clone khi máy chưa có, link công khai (https) của ảnh |
 

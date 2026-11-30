@@ -16,8 +16,8 @@ Các quyết định của người dùng dưới đây thắng mọi chỗ khá
 - Hai agent hoặc agent và app có thể chồng nhau: mọi đọc-sửa-ghi file chung có khoá và ghi nguyên tử.
 
 ## 2. Thương hiệu
-- Thương hiệu = một brand trong tài khoản Metricool (đồng bộ bằng `sync-brands` vào `workspace/metricool-brands.json`) trỏ tới một thư mục thương hiệu chuẩn: thương hiệu `skills/brands/<id>` trong tool (`brief.md`, `brand.json`, `rules/`, `context.md`, `sources/`, `assets/`; lõi dùng chung `skills/_core`, script ở `scripts/skill/`). Skill **không bao giờ được chép**: tool chỉ **đọc** thư mục đã trỏ (`skill_path`), không bao giờ ghi vào skill; bài của tool nằm trong sổ bài `workspace/posts/<brand>/`.
-- Overview: Choose skill (tìm trong thư mục nguồn, mặc định `skills/brands`, sâu 2 tầng; mỗi thư mục kèm trạng thái sẵn sàng), nút Scan latest / View / Accept / Discard cho từng thương hiệu (docs/SKILLS.md), Add brand, Change skill, Disconnect (chỉ bỏ liên kết). Sẵn sàng = `enabled: true` + `node scripts/skill/check-skill.mjs --brand <id> --tool-ready` đạt.
+- Thương hiệu = một brand trong tài khoản Metricool (đồng bộ bằng `sync-brands` vào `workspace/metricool-brands.json`); thư mục của nó là `skills/brands/<skill_id>` trong tool (`brief.md`, `brand.json`, `rules/`, `context.md`, `sources/`, `assets/`; lõi dùng chung `skills/_core`, script ở `scripts/skill/`), tự tạo từ Metricool, không ai trỏ tay. Tool chỉ **đọc** skill khi chạy, không bao giờ ghi vào skill; bài của tool nằm trong sổ bài `workspace/posts/<brand>/`.
+- Overview: mỗi brand Metricool một thẻ; nút Scan latest (luôn quét hết) / View / Changes / Accept / Discard cho từng thương hiệu (docs/SKILLS.md), Add brand. Sẵn sàng = `enabled: true` + `node scripts/skill/check-skill.mjs --brand <id> --tool-ready` đạt.
 - Brand chỉ được gửi bài khi đã trỏ tới một skill dùng được; brand chưa trỏ skill thì không.
 - Dữ kiện thương hiệu chỉ nằm trong skill: `research.sources[]`, `research.fb_account`, `channels[]`, `language_policy`, `product_images`, `caption_rules`, `cadence`, `metricool`.
 

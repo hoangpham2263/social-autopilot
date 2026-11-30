@@ -140,8 +140,8 @@
       <div class="ar-line"><span class="status-text" id="arChip"></span> <span class="meta" id="arElapsed"></span></div>
       <div class="ar-resline" id="arResLine" role="status" hidden></div>
       <div id="arLast" class="ar-last ar-result"></div>
-      <div class="ar-resbar" id="arResBar" hidden><button class="btn" type="button" id="arCopyRes">Copy report</button></div>
-      <div class="ar-logbox" id="arLogBox"><span class="label">Live log</span><div class="ar-feed" id="arFeed" aria-live="polite"></div><details class="ar-tech"><summary>Technical details</summary><pre class="ar-log" id="arLog"></pre></details></div>
+      <div class="ar-resbar" id="arResBar" hidden><button class="btn" type="button" id="arCopyRes">Copy report</button><button class="btn" type="button" id="arBigRes">Open large</button></div>
+      <div class="ar-logbox" id="arLogBox"><span class="label">Live log</span><div class="ar-feed" id="arFeed" aria-live="polite"></div><details class="ar-tech"><summary>Technical details</summary><div class="row-actions"><button class="btn" type="button" id="arBigLog">Open large</button></div><pre class="ar-log" id="arLog"></pre></details></div>
     </div>
     <!-- Run progress of the selected mode (scripts/progress.mjs, GET /api/progress): steps, counter, time, last message. -->
     <section class="card" id="prRun"><header><h2>Run progress</h2></header><section class="run-panel">
@@ -225,7 +225,7 @@
   const withCount = (label, n) => `${label}\u00a0(${n ?? 0})`;
   // A control a choice makes meaningless is greyed (tool.css disabled styling) with the reason as its tooltip.
   const setDisabled = (el, on, why = "") => { if (!el) return; el.disabled = !!on; el.classList.toggle("disabled", !!on); el.title = on ? why : ""; const f = el.closest(".field, .slot, label"); if (f) f.title = on ? why : ""; };
-  // Brands are always listed A-Z by name (cards, unlinked skills, every Brand dropdown).
+  // Brands are always listed A-Z by name (cards, every Brand dropdown).
   const byName = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, { sensitivity: "base" });
   const az = (list, name) => arr(list).slice().sort((a, b) => byName(name(a), name(b)));
   // Every request of the page goes through call(): GET without data, POST with it.
@@ -237,7 +237,7 @@
   const call = (url, data) => runBlocked(url, data) ? Promise.resolve({ error: RUN_LOCK_MSG }) : fetch(url, data === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json", "x-sa-token": document.querySelector('meta[name="sa-token"]')?.content || "" }, body: JSON.stringify(data) }).then((r) => r.json());
   const getJson = (url) => call(url);
   const postJson = (url, data) => call(url, data);
-  const SK = window.createSkillScan({ esc, getJson, postJson, icon: (n, c) => icon(n, c) }); // Skill status, Scan latest, View, Accept / Discard (ui/js/skill-scan.js)
+  const SK = window.createSkillScan({ esc, getJson, postJson, icon: (n, c) => icon(n, c), openView: (o) => openView(o), closeView: () => closeOverlay() }); // Skill status, Scan latest, View, Accept / Discard (ui/js/skill-scan.js)
   const img = (p) => `/file?path=${encodeURIComponent(p)}`; // the original: Preview and lightbox only
   const thumb = (p, w = 256) => `/thumb?path=${encodeURIComponent(p)}&w=${w}`; // small cached copy for cards and lists (server falls back to the original)
   const thumbImg = (p, cls, w = 256, alt = "") => `<img class="${cls}" loading="lazy" decoding="async" width="${w}" height="${w}" src="${thumb(p, w)}" srcset="${thumb(p, w)} ${w}w, ${thumb(p, w * 2)} ${w * 2}w" sizes="(max-width: 640px) 50vw, ${w}px" alt="${alt}">`;
@@ -252,6 +252,7 @@
 
   // ----- tabs -----
   const pages = ["overview", "store", "posts", "log", "run", "settings", "brand"];
+  let curBrandId = "";
   $("#home").onclick = (e) => { e.preventDefault(); show("overview"); };
   function show(page) {
     if (!pages.includes(page)) page = "overview";
@@ -259,6 +260,8 @@
     $(`#page-${page}`).append($("#appFoot")); // footer sits after the page content, not pinned to the window
     for (const b of $$("#tabs button")) b.setAttribute("aria-pressed", String(b.dataset.page === (page === "brand" ? "overview" : page)));
     store.set("page", page === "brand" ? "overview" : page);
+    // The address keeps the place: ?page=<page> (and &brand=<id> on a brand page), so a reload or a shared link comes back to the same view.
+    { const q = new URLSearchParams(); q.set("page", page); if (page === "brand" && curBrandId) q.set("brand", curBrandId); history.replaceState(null, "", location.pathname + "?" + q); }
     ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
   }
   for (const b of $$("#tabs button")) b.onclick = () => show(b.dataset.page);
@@ -269,55 +272,6 @@
   let brandData = { brands: [], metricool: { brands: [] } };
   const MC_COLOR = { draft: "waiting", scheduled: "", published: "ok", error: "error", not_sent: "" };
   const MC_TEXT = { draft: "waiting to send (old Metricool draft)", scheduled: "scheduled", published: "published", error: "Metricool error", not_sent: "not sent" };
-  // Skill picker (Choose skill / Change skill): a source folder (or a skill / brand folder path pasted), Find, the brand folders
-  // found with their readiness (one choice; each brand is a folder skills/brands/<brand>), then Link:
-  // the Metricool brand points to that folder. Nothing is copied.
-  let skillSource = "";
-  async function skillPicker(panel, mcName) {
-    if (!panel.hidden) { panel.hidden = true; return; }
-    panel.hidden = false;
-    if (!skillSource) { const r = await getJson("/api/skills").catch(() => ({})); skillSource = r.default_source || ""; }
-    panel.innerHTML = `<div class="fields"><div class="field wide"><label>Skills folder</label><div class="inline-control"><input data-from value="${esc(skillSource)}" title="The tool's brand folders (skills/brands/&lt;brand&gt;), or the path of one brand folder"><button class="btn" type="button" data-find>Find</button></div></div></div>
-      <div class="found"></div><div class="row-actions" data-go-row hidden><button class="btn" type="button" data-link>Link</button></div><div class="msg"></div>`;
-    const msg = panel.querySelector(".msg");
-    panel.querySelector("[data-find]").onclick = async () => {
-      skillSource = panel.querySelector("[data-from]").value.trim();
-      panel.querySelector(".found").innerHTML = `<div class="meta">Checking skills…</div>`;
-      const r = await postJson("/api/skills/sources", { from: skillSource }).catch(() => offline);
-      panel.querySelector("[data-go-row]").hidden = true;
-      if (r.error) { panel.querySelector(".found").innerHTML = errLine(r.error); return; }
-      const list = arr(r.sources).filter((x) => x.valid_id);
-      const taken = (x) => x.linked_to && x.linked_to !== mcName;
-      // Each folder with its readiness (the skill's own check): green Usable, red Missing N (list in the tooltip).
-      const state = (x) => x.ready ? `<span class="dot dot-green"></span><span class="ok-text">Usable</span>` : `<span class="dot dot-red"></span><span class="bad-text" title="${esc(arr(x.problems).join("\n"))}">Missing ${arr(x.problems).length || 1}</span>`;
-      const first = list.findIndex((x) => !taken(x));
-      panel.querySelector(".found").innerHTML = list.map((x, i) => `<label title="${esc(x.dir)}"${taken(x) ? ` class="muted"` : ""}><input type="radio" name="pick-${esc(mcName)}" value="${esc(x.dir)}"${taken(x) ? " disabled" : i === first ? " checked" : ""}> ${esc(x.brand || x.id)} <span class="meta">${esc(x.shared ? x.label : x.id)}${taken(x) ? ` · linked to ${esc(x.linked_to)}` : ""}</span> ${taken(x) ? "" : state(x)}</label>`).join("")
-        || `<div class="meta">No brand folders here.</div>`;
-      panel.querySelector("[data-go-row]").hidden = first < 0;
-    };
-    panel.querySelector("[data-link]").onclick = async (e) => {
-      const dir = panel.querySelector(".found input:checked")?.value;
-      if (!dir) return;
-      e.target.disabled = true;
-      const r = await linkSkill(mcName, dir);
-      e.target.disabled = false;
-      if (r.error) { msg.innerHTML = errLine(r.error); return; }
-      if (r.cancelled) return;
-      panel.hidden = true;
-      cardMsg(mcName, "Linked.");
-    };
-    panel.querySelector("[data-find]").click();
-  }
-  // Link a skill folder to a Metricool brand; a skill made for another brand asks first.
-  async function linkSkill(name, dir) {
-    if (runGuard()) return { cancelled: true };
-    let r = await postJson("/api/metricool-link", { name, skill_path: dir }).catch(() => offline);
-    if (r.needs_confirm) { if (!confirm(r.message)) return { cancelled: true }; r = await postJson("/api/metricool-link", { name, skill_path: dir, confirm: true }).catch(() => offline); }
-    return r;
-  }
-  // An action's result shows inside the card it changed (after the list reloads).
-  let pendingMsg = null;
-  const cardMsg = (key, text, bad = false) => { pendingMsg = { key, html: bad ? errLine(text) : `<span class="ok-text">${esc(text)}</span>` }; loadOverview(); };
   // A publication time (wall clock in the brand timezone) still ahead; compared as text, close enough for "next post".
   // A Metricool publication time (wall clock in the brand's timezone) still ahead of now in that timezone.
   const w_future = (pub, tz) => { let now = new Date().toISOString().slice(0, 16); try { now = new Date().toLocaleString("sv-SE", { timeZone: tz }).replace(" ", "T").slice(0, 16); } catch {} return String(pub).slice(0, 16) >= now; };
@@ -353,14 +307,12 @@
     const mcBrands = arr(b.metricool?.brands).filter((m) => !m.removed).sort((x, y) => byName(x.name, y.name));
     // Metricool is the source of brands: every brand without a skill folder gets one (disabled until its first scan is accepted), then the page reloads once.
     if (!mapTried && mcBrands.some((m) => !m.skill_id)) { mapTried = true; const mr = await postJson("/api/skill/map-brands", {}).catch(() => ({})); if (arr(mr.created).length || arr(mr.linked).length) return loadOverview(); }
-    // One card per Metricool brand. A skill linked to none of them: a matching one is suggested on that brand's card
-    // ("Skill found · Link"); the rest are listed in a small "Unlinked skills" list at the bottom.
+    // One card per Metricool brand; its skill folder is skills/brands/<skill_id> (made from Metricool by /api/skill/map-brands).
     const skills = Object.fromEntries(arr(b.brands).map((s) => [s.id, s]));
     const queue = Object.fromEntries(arr(q.brands).map((x) => [x.brand, x]));
-    const loose = arr(b.metricool?.skills_without_metricool).filter((x) => !x.matched_to).sort((x, y) => byName(x.brand || x.id, y.brand || y.id));
     const missingOf = (m) => {
       const s = skills[m.skill_id || ""], out = [];
-      if (!s) out.push(m.skill_id && m.skill_path_missing ? "Skill folder not found (renamed or moved?)" : "No skill");
+      if (!s) out.push("No skill folder yet (made from Metricool automatically)");
       if (s) {
         if (!s.enabled) out.push("Paused (Edit, untick Paused)");
         // Create takes reference posts from the Library, which Research fills from sources or from keyword discovery: with neither, the Library stays empty and nothing can be made.
@@ -380,17 +332,10 @@
       if (m.timezone && s.timezone && m.timezone !== s.timezone) out.push(`Metricool shows times in ${m.timezone} (the tool plans in ${s.timezone}): change the brand timezone in Metricool, posts are not blocked`);
       return out;
     };
-    // Card actions, one group: linked Edit · Change skill · Unlink; unlinked Link skill.
-    const btn = (attr, v, text, tip = "", cls = "") => `<button class="btn${cls}" type="button" ${attr}="${esc(v)}"${tip ? ` title="${esc(tip)}"` : ""}>${text}</button>`;
-    const actions = (m) => {
-      const s = skills[m.skill_id || ""];
-      if (s) return `<div class="acts">${btn("data-edit", s.id, "Edit")}${btn("data-pick", m.name, "Change skill", "Link this brand to another skill folder")}${btn("data-unlink", m.name, "Unlink", "The tool stops making and sending posts for this brand; the skill folder and library stay")}</div>`;
-      if (m.skill_id) return `<div class="acts">${btn("data-pick", m.name, "Change skill", "Point this brand to the skill folder's new place")}${btn("data-unlink", m.name, "Unlink", "Remove the link to the skill folder")}</div>`;
-      return `<div class="acts">${btn("data-pick", m.name, "Link skill", "Link this brand to a skill folder")}</div>`;
-    };
+    // Card actions: Edit (the brand's overrides) when the brand has a skill folder.
+    const actions = (m) => (skills[m.skill_id || ""] ? `<div class="acts"><button class="btn" type="button" data-edit="${esc(m.skill_id)}">Edit</button></div>` : "");
     const card = (m) => {
       const id = m.skill_id || "", s = skills[id], x = s ? queue[id] : null, miss = missingOf(m), tips = tipsOf(m);
-      const msg = pendingMsg?.key === m.name ? pendingMsg.html : "";
       const st = x?.store, d = x?.drafts || {}, mc = x?.metricool || {};
       const working = num(d, "needs_prompt") + num(d, "generating") + num(d, "needs_caption"), failed = num(d, "check_failed") + num(d, "image_failed");
       const parts = (list) => list.filter(Boolean).join(" · ");
@@ -410,12 +355,11 @@
       const onMc = arr(x?.written).filter((w) => w.metricool !== "published" && liveIds(w).length).length, waiting = Math.max(0, written - posted - onMc);
       const go = (k, n, t) => `<a href="#" data-go="posts" data-state="${k}" data-brand="${esc(id)}">${esc(withCount(t, n))}</a>`;
       const posts = waiting || onMc || review || posted ? [go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join(" · ") + (failed ? ` · <span class="bad-text">${failed} failed</span>` : "") + (working ? ` · <span class="muted">${working} in progress</span>` : "") : working ? `<span class="muted">${working} in progress</span>` : none;
-      const sug = !s && m.suggested_skill ? `<dt>Skill found</dt><dd>${esc(m.suggested_skill.id)} ${btn("data-suggest", m.suggested_skill.dir, "Link", "Link this skill folder to the brand", " primary")}</dd>` : "";
       return `<div class="card ${miss.length || tips.length ? "todo" : "ok"}" data-card="${esc(m.name)}">
         <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}<span class="dot after ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" title="${miss.length ? "Missing" : tips.length ? "Ready (with notes)" : "Ready"}" aria-label="${miss.length ? "Missing" : tips.length ? "Ready (with notes)" : "Ready"}"></span></h3>${actions(m)}</div>
         <dl class="kv">
           <dt>Channels</dt><dd title="Enabled in the skill; Metricool has connected: ${esc(arr(m.networks).map(net).join(", ") || "none")}">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)} ${esc(net(n))}</span>`).join(" ") || "no channels"} · ${esc(m.timezone || "-")}</dd>
-          ${s ? SK.block(s.id) : ""}${sug}
+          ${s ? SK.block(s.id) : ""}
           ${x ? `<dt>Library</dt><dd>${kho}</dd>
           <dt>Posts</dt><dd>${posts}</dd>
           ${x.plan ? `<dt>Plan</dt><dd title="Plan ahead: days × posts per day; only the tool's own posts count">${s?.posts_per_day ? esc(s.posts_per_day) + "/day × " : ""}${esc(x.plan.days)} days · ${esc(scheduled)} scheduled${x.plan.covered - scheduled > 0 ? ` · ${esc(x.plan.covered - scheduled)} in work` : ""} · ${esc(x.plan.need)} to make · <span class="meta">today ${todaySched} scheduled, ${todayMade} created</span></dd>` : ""}
@@ -425,49 +369,17 @@
           ${miss.length ? `<dt>Missing</dt><dd><ul class="missing flush">${miss.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></dd>` : ""}
           ${tips.length ? `<dt>Notes</dt><dd><ul class="missing flush">${tips.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></dd>` : ""}
         </dl>
-        <div class="msg card-msg">${msg}</div>
-        <div class="picker" data-panel hidden></div>
       </div>`;
     };
     const acc = b.metricool || {};
     const synced = acc.never_synced ? `<div class="meta">Run Create &amp; publish once to load the Metricool brands (it refreshes them from Metricool first).</div>` : `<div class="meta">Metricool brands updated ${esc(new Date(acc.updated_at).toLocaleString())}</div>`;
-    const free = mcBrands.filter((m) => !skills[m.skill_id || ""]);
-    const unlinked = loose.length ? `<section class="card unlinked"><header><h2>Unlinked skills</h2></header><section>${loose.map((x) => `<div class="row" data-card="skill:${esc(x.id)}"><span class="name">${esc(x.brand || x.id)} <span class="meta">${esc(x.id)}</span></span>${btn("data-edit", x.id, "Edit")}${free.length ? btn("data-connect", x.dir, "Link", "Link this skill to a Metricool brand") : ""}<div class="picker" data-panel hidden></div></div>`).join("")}</section></section>` : "";
     // Stat row (kit .stat): counts only, from the same queue/brand data the cards use; an empty count is 0.
     const linked = mcBrands.map((m) => queue[m.skill_id || ""]).filter(Boolean), sumOf = (f) => linked.reduce((n, x) => n + (Number(f(x)) || 0), 0);
     const stat = (label, value, ic) => `<div class="stat no-foot"><div class="row1"><span class="lbl" title="${esc(label)}">${esc(label)}</span><span class="chipi">${icon(ic)}</span></div><div class="num">${esc(value)}</div></div>`;
     $("#ovStats").innerHTML = `<div class="cardgrid c4">${stat("Brands", mcBrands.length, "folderOpen")}${stat("Posts to review", sumOf((x) => num(x.drafts, "ready")), "eye")}${stat("Library posts", sumOf((x) => x.store?.total), "images")}${stat("Scheduled", sumOf((x) => num(x.metricool, "scheduled")), "calendarCheck")}</div>`;
-    $("#ovList").innerHTML = synced + (mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`) + unlinked;
+    $("#ovList").innerHTML = synced + (mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`);
     SK.bind($("#ovList"));
-    pendingMsg = null;
     for (const b2 of $$("#ovList [data-edit]")) b2.onclick = () => openBrand(b2.dataset.edit);
-    const keyOf = (el) => el.closest("[data-card]")?.dataset.card || "";
-    for (const b2 of $$("#ovList [data-unlink]")) b2.onclick = async () => {
-      if (runGuard()) return; 
-      if (!confirm(`Unlink "${b2.dataset.unlink}"? The tool stops making and sending posts for this Metricool brand. The skill folder and the library stay.`)) return;
-      const r = await postJson("/api/metricool-link", { name: b2.dataset.unlink, skill_path: null }).catch(() => offline);
-      cardMsg(b2.dataset.unlink, r.error || "Unlinked.", !!r.error);
-    };
-    for (const b2 of $$("#ovList [data-suggest]")) b2.onclick = async () => {
-      const name = keyOf(b2);
-      const r = await linkSkill(name, b2.dataset.suggest);
-      if (!r.cancelled) cardMsg(name, r.error || "Linked.", !!r.error);
-    };
-    const panelOf = (el) => el.closest("[data-card]").querySelector("[data-panel]");
-    for (const b2 of $$("#ovList [data-pick]")) b2.onclick = () => skillPicker(panelOf(b2), b2.dataset.pick);
-    for (const b2 of $$("#ovList [data-connect]")) b2.onclick = () => {
-      const panel = panelOf(b2);
-      if (!panel.hidden) { panel.hidden = true; return; }
-      panel.hidden = false;
-      panel.innerHTML = `<div class="fields"><div class="field wide"><label>Metricool brand</label><div class="inline-control"><select>${az(free, (m) => m.name).map((m) => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join("")}</select><button class="btn primary" type="button">Link</button></div></div></div><div class="msg"></div>`;
-      panel.querySelector("button").onclick = async () => {
-        const name = panel.querySelector("select").value;
-        const r = await linkSkill(name, b2.dataset.connect);
-        if (r.cancelled) return;
-        if (r.error) { panel.querySelector(".msg").innerHTML = errLine(r.error); return; }
-        cardMsg(name, "Linked.");
-      };
-    };
     for (const a of $$("#ovList [data-log]")) a.onclick = (e) => { e.preventDefault(); window.saOpenLog(a.dataset.log); };
     for (const a of $$("#ovList [data-go]")) a.onclick = (e) => {
       e.preventDefault();
@@ -482,6 +394,7 @@
   let editing = null;
   const slug = (u) => "src-" + u.replace(/^https?:\/\/(www\.)?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
   async function openBrand(id) {
+    curBrandId = id;
     $("#brandMsg").textContent = "";
     const r = await getJson(`/api/brand?id=${encodeURIComponent(id)}`).catch(() => offline);
     if (r.error || !r.social) { $("#brandForm").innerHTML = ""; $("#brandTitle").textContent = id; $("#brandMsg").innerHTML = errLine(r.error || RESTART); show("brand"); return; }
@@ -682,7 +595,6 @@
     const draw = () => {
       const it = items[i], imgs = arr(it.image_paths);
       k = Math.min(k, Math.max(0, imgs.length - 1));
-      const nav = itemNav(i, items.length);
       const page = it.store || it.source_id || "?";
       const media = !imgs.length ? `<div class="placeholder-media"></div>`
         : imgs.length === 1 ? `<div class="media n1"><img src="${img(imgs[0])}" alt="" data-big="0"></div>`
@@ -690,11 +602,10 @@
       const post = `<div class="pv fb"><div class="pv-tag">Source post · ${esc(it.source_id)}</div>
         <div class="pv-head"><div class="av">${resAvatars[it.source_id] ? `<img class="av-img" loading="lazy" decoding="async" width="40" height="40" src="${thumb(resAvatars[it.source_id], 160)}" alt="">` : esc(String(page).trim().charAt(0).toUpperCase())}</div><div class="who"><b>${esc(page)}</b><span>${esc(it.posted_date || `captured ${String(it.captured || "").slice(0, 10)}`)} · ${GLOBE}</span></div></div>
         <div class="txt">${it.caption ? postText(it.caption) : `<span class="muted">(no caption)</span>`}</div>${media}<div class="bar"><span>Like</span><span>Comment</span><span>Share</span></div></div>`;
-      const stage = `<div class="pv-stage"><div class="pv-col">${post}</div></div>`;
       const dups = arr(it.duplicates);
       const merged = arr(it.post_keys).length;
       const link = (u, t, ext) => `<a href="${esc(u)}" target="_blank" rel="noopener"${ext ? ' class="ext"' : ""}>${esc(t || u)}${ext ? icon("externalLink", "ico") : ""}</a>`;
-      const side = `<dl class="kv">
+      const side = `<dl class="kv pp-dl">
           <dt>Status</dt><dd><span class="status-text" data-state="${ITEM_COLOR[itemState(it)] || ""}">${ITEM_TEXT[itemState(it)] || esc(it.status)}</span> ${usedTimes(it) ? `<span class="meta">${usedTimes(it)}</span>` : ""} ${removedWhy(it) ? `<span class="meta">Reason: ${esc(removedWhy(it))}</span>` : ""}${it.status === "new" && resRemoveSuggest.includes(it.id) ? `<span class="meta">Used a lot: consider Remove</span>` : ""}</dd>
           ${it.filter ? `<dt>Filter</dt><dd>${it.filter.fit ? "Kept" : "<span class=\"bad-text\">Filtered out</span>"}${it.filter.reason ? `: ${esc(it.filter.reason)}` : ""}${it.filter.restored_at ? ` <span class="meta">(restored by you)</span>` : ""}</dd>` : ""}
           <dt>Platform</dt><dd>${esc(platformName(it.platform) || "—")}</dd>
@@ -710,17 +621,15 @@
           ${usesN(it) ? `<dt>Used for</dt><dd><ul class="sp-dups">${arr(it.uses).map((u) => `<li>${esc(u.draft || u.idea || "?")}${u.scene ? ` · ${esc(u.scene)}` : ""}${u.sign_text ? ` · "${esc(u.sign_text)}"` : ""}${u.image_mode === "scene-swap" ? " · scene-swap" : ""} · ${esc(String(u.at || "").slice(0, 10))}</li>`).join("")}</ul></dd>` : ""}
         </dl>
         <div><div class="meta">Duplicates</div>${dups.length || merged > 1 ? `<ul class="sp-dups">${merged > 1 ? `<li>One post, ${merged} links (merged when captured)</li>` : ""}${dups.map((x) => `<li>${esc(x.reason)}${x.detail ? ` (${esc(x.detail)})` : ""} · ${esc(x.source)} · ${esc(String(x.at).slice(0, 10))}${x.post_url ? ` · ${link(x.post_url, "duplicate")}` : ""}</li>`).join("")}</ul>` : `<div class="meta">No duplicates.</div>`}</div>
-        <div class="row-actions">${it.status === "rejected" ? `<button class="btn" type="button" data-restore>Restore</button>` : it.status === "new" ? `<button class="btn" type="button" data-make title="Run tab: Create & publish, this brand, 1 post from this item (--items ${esc(it.id)})">Make a post from this</button><button class="btn" type="button" data-reject title="Not used anymore (not suitable, or used enough); Restore brings it back">Remove</button>` : ""}</div>
         <div class="reject-box" data-box="rejected" hidden><input type="text" placeholder="Reason (optional, e.g. used enough)"><button class="btn" type="button" data-confirm>Confirm remove</button></div>
         <div class="msg">${msg}</div>`;
-      openOverlay(`Library ${esc(brand)} · ${esc(it.id)}`, `<div class="pv-layout sp-layout">${stage}<div class="pv-side">${side}</div></div>`,
-        imgs.length > 1 ? (s) => { k = (k + s + imgs.length) % imgs.length; $(".car img", overlay).src = img(imgs[k]); $(".car-count", overlay).textContent = `${k + 1}/${imgs.length}`; } : null, nav, go);
-      lbOnClose = () => focusCard("#resBody .media-tile", it.id);
-      for (const b of $$("[data-item]", overlay)) b.onclick = () => go(Number(b.dataset.item));
-      for (const b of $$("[data-img]", overlay)) b.onclick = () => lbKeys(Number(b.dataset.img));
+      const actions = it.status === "rejected" ? `<button class="btn" type="button" data-restore>Restore</button>` : it.status === "new" ? `<button class="btn" type="button" data-make title="Run tab: Create & publish, this brand, 1 post from this item (--items ${esc(it.id)})">Make a post from this</button><button class="btn" type="button" data-reject title="Not used anymore (not suitable, or used enough); Restore brings it back">Remove</button>` : "";
+      openView({ title: `Library ${esc(brand)} · ${esc(it.id)}`, nav: { i, n: items.length, go }, media: post, details: side, actions, onClose: () => focusCard("#resBody .media-tile", it.id),
+        keys: (s) => { if (imgs.length < 2) return false; k = (k + s + imgs.length) % imgs.length; $(".car img", overlay).src = img(imgs[k]); $(".car-count", overlay).textContent = `${k + 1}/${imgs.length}`; } });
+      for (const b of $$("[data-img]", overlay)) b.onclick = () => { k = (k + Number(b.dataset.img) + imgs.length) % imgs.length; $(".car img", overlay).src = img(imgs[k]); $(".car-count", overlay).textContent = `${k + 1}/${imgs.length}`; };
       // The image large (lightbox); closing it comes back to this post.
-      for (const m of $$("[data-big]", overlay)) m.onclick = () => { openLightbox(imgs.map((x, j) => ({ type: "image", path: x, label: `${it.id} ${j + 1}/${imgs.length}` })), k); lbOnClose = draw; };
-      const box = $(".pv-side", overlay);
+      for (const m of $$("[data-big]", overlay)) m.onclick = () => { openLightbox(imgs.map((x, j) => ({ type: "image", path: x, label: `${it.id} ${j + 1}/${imgs.length}` })), k, draw); };
+      const box = $(".pp-details", overlay);
       const setStatus = (status, note = "") => {
         if (runGuard()) return; 
         items[i] = { ...it, status, note }; // shown at once
@@ -1341,6 +1250,10 @@
     $("#arResBar").hidden = !(copyable && arResultRaw.length > 80);
   }
   $("#arCopyRes").onclick = async () => { try { await navigator.clipboard.writeText(arResultRaw); } catch {} const b = $("#arCopyRes"); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy report"; }, 1500); };
+  // The report and the technical log in the large view (wide, readable, copyable; Copy sits in the footer band).
+  const bigCopy = (get) => async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(get()); b.textContent = "Copied"; } catch { b.textContent = "Copy failed"; } setTimeout(() => { b.textContent = "Copy"; }, 1500); };
+  $("#arBigRes").onclick = () => { openView({ title: "Run report", details: `<div class="ar-result rep">${mdLite(arResultRaw, true)}</div>`, actions: `<button class="btn" type="button" data-copy-big>Copy</button>` }); $("[data-copy-big]", overlay).onclick = bigCopy(() => arResultRaw); };
+  $("#arBigLog").onclick = () => { const t = $("#arLog").textContent; openView({ title: "Run log (technical)", details: `<pre class="rep"></pre>`, actions: `<button class="btn" type="button" data-copy-big>Copy</button>` }); $(".pp-details pre", overlay).textContent = t; $("[data-copy-big]", overlay).onclick = bigCopy(() => t); };
   // Live log for the person: friendly Vietnamese lines (r.friendly = [{t, text, n}]), newest at the bottom; scrolls only when the person is already at the bottom.
   function arFeedDraw(r) {
     const feed = $("#arFeed"), all = arr(r.friendly), FILL = /^Đang xử lý…?$/;
@@ -1422,7 +1335,7 @@
   const RUN_LOCK_BANNER = "A run is active \u2014 controls are locked until it finishes. Stop is available in the Run tab.";
   const RUN_LOCK_RUN_SEL = "#page-run button, #page-run input, #page-run select, #page-run textarea";
   const RUN_LOCK_KEEP = "#prStop, #prAgentRun, #prAgentRun *, #runLockBar";
-  const RUN_LOCK_DATA_SEL = "[data-runlock], #brandSave, #addSrc, [data-install], [data-link], [data-unlink], [data-rmsrc], [data-recrawl], [data-accept], [data-dismiss], [data-confirm], [data-act=approve], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-act=unreview], [data-restore], [data-reject]";
+  const RUN_LOCK_DATA_SEL = "[data-runlock], #brandSave, #addSrc, [data-install], [data-rmsrc], [data-recrawl], [data-accept], [data-dismiss], [data-confirm], [data-act=approve], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-act=unreview], [data-restore], [data-reject]";
   const RUN_LOCK_HEAD_SEL = "header .reload, header .config, header [data-runlock-head]";
   let arFails = 0;
   const runGuard = () => { if (!runLocked) return false; toast(RUN_LOCK_MSG); return true; };
@@ -1836,7 +1749,7 @@
       return `<div class="card"><h3>${ext(b.page_url, b.name || b.brand)}</h3>${body}${extraLines}</div>`;
     }).join("");
     const sub = [l.agent, l.duration_s ? `${Math.max(1, Math.round(l.duration_s / 60))} min` : ""].filter(Boolean).join(" · ");
-    openOverlay(`${esc(MODE_TEXT[l.mode] || l.mode)} · ${esc(when(l.ended))} · ${esc(l.headline)}${sub ? ` <span class="meta">${esc(sub)}</span>` : ""}`, `<div class="log-detail"><div class="cards">${brands}</div></div>`);
+    openView({ title: `${esc(MODE_TEXT[l.mode] || l.mode)} · ${esc(when(l.ended))} · ${esc(l.headline)}${sub ? ` <span class="meta">${esc(sub)}</span>` : ""}`, details: `<div class="cards">${brands}</div>` });
   }
   $("#lgBrand").onchange = () => { store.set("lgBrand", $("#lgBrand").value); loadLogs(); };
   window.saOpenLog = (id) => { show("log"); getJson(`/api/runlog?id=${encodeURIComponent(id)}`).then((l) => { if (!l.error) openLog(l); }).catch(() => {}); };
@@ -2078,50 +1991,75 @@ function draftTags(d) {
     return d.image_mode === "scene-swap" && d.reference_image ? [...own, { type: "image", path: d.reference_image, label: "Shop's original" }] : own;
   }
 
-  // ----- Overlay: a near-fullscreen window (lightbox or Preview), always inside the app window -----
+  // ===== Large preview panel: THE one component for everything that shows content to check (same names as the kit's preview-panel) =====
+  // An in-page panel in the content area (under the topbar, right of the sidebar; the menu stays usable, the page behind it is inert).
+  //   openPreviewPanel({ title, items, index, renderMedia, renderDetails, actions, extra, keys, onNavigate, onClose }) -> { close(), go(i), redraw(), index }
+  //   title / renderMedia(item, i) / renderDetails(item, i) / actions(item, i): a string or a function of the item (HTML). Without renderMedia the panel is ONE wide document column.
+  //   items + index: Prev n/N Next in the header, up/down keys (left/right too when keys does not take them); onNavigate(j) replaces the built-in move (reopen, async load).
+  //   extra: header controls before Prev (tabs); keys(step): left/right of an inner choice (images, channel), return false to let the item navigation have the key.
   const overlay = document.createElement("div");
-  overlay.className = "lb";
+  overlay.className = "preview-panel";
   overlay.hidden = true;
-  overlay.innerHTML = `<div class="lb-win" role="dialog" aria-modal="true"><div class="lb-head"><div class="lb-title"></div><span class="lb-extra"></span><button class="btn lb-close" type="button">${icon("x", "ico")}Close</button></div><div class="lb-body"></div></div>`;
-  document.body.append(overlay);
-  let lbKeys = null, lbItemKeys = null, lbOnClose = null;
+  overlay.innerHTML = `<div class="pp-head" role="dialog" aria-modal="false"><div class="pp-title"></div><span class="pp-extra"></span><span class="pp-nav"></span><button class="btn pp-close" type="button">${icon("x", "ico")}Close</button></div><div class="pp-body"></div>`;
+  const mainCol = $(".main-col");
+  mainCol.append(overlay);
+  let ppScroll = 0, ppKeys = null, ppStep = null, ppOnClose = null;
   function closeOverlay() {
-    overlay.hidden = true; for (const c of [".lb-title", ".lb-extra", ".lb-body"]) $(c, overlay).innerHTML = ""; lbKeys = lbItemKeys = null; document.body.style.overflow = "";
-    const f = lbOnClose; lbOnClose = null; f?.();
+    if (overlay.hidden) return;
+    overlay.hidden = true; for (const c of [".pp-title", ".pp-extra", ".pp-nav", ".pp-body"]) $(c, overlay).innerHTML = ""; ppKeys = ppStep = null;
+    mainCol.classList.remove("pp-open"); $("#page").inert = false; window.scrollTo(0, ppScroll);
+    const f = ppOnClose; ppOnClose = null; f?.();
   }
-  // title: the header text; extra: header controls left of Close (channel tabs, Prev / Next); body: the window's
-  // content; keys: left/right (images, channels); itemKeys: up/down (previous/next item of the list).
-  function openOverlay(title, body, keys, extra = "", itemKeys = null) {
-    $(".lb-title", overlay).innerHTML = title;
-    $(".lb-extra", overlay).innerHTML = extra;
-    $(".lb-body", overlay).innerHTML = body;
-    lbKeys = keys || null;
-    lbItemKeys = itemKeys || null;
-    const wasHidden = overlay.hidden;
-    overlay.hidden = false;
-    document.body.style.overflow = "hidden";
-    if (wasHidden) $(".lb-close", overlay).focus();
+  function openPreviewPanel({ title = "", items = [null], index = 0, renderMedia = null, renderDetails = "", actions = "", extra = "", keys = null, onNavigate = null, onClose = null }) {
+    let i = Math.min(Math.max(0, index), Math.max(0, items.length - 1));
+    const val = (x, it) => (typeof x === "function" ? x(it, i) : x == null ? "" : x);
+    const handle = { close: closeOverlay, go(j) { if (j >= 0 && j < items.length) { i = j; draw(); } }, redraw: () => draw(), get index() { return i; } };
+    const step = items.length > 1 ? (d) => { const j = i + d; if (j < 0 || j >= items.length) return; if (onNavigate) onNavigate(j, items[j]); else handle.go(j); } : null;
+    function draw() {
+      const it = items[i], media = renderMedia ? val(renderMedia, it) : "", foot = val(actions, it);
+      $(".pp-title", overlay).innerHTML = val(title, it);
+      $(".pp-extra", overlay).innerHTML = val(extra, it);
+      $(".pp-nav", overlay).innerHTML = step ? itemNav(i, items.length) : "";
+      const body = $(".pp-body", overlay);
+      body.classList.toggle("has-media", !!renderMedia);
+      body.innerHTML = (renderMedia ? `<div class="pp-media"><div class="pp-col">${media}</div></div>` : "") + `<div class="pp-details"><div class="pp-details-body">${val(renderDetails, it)}</div><div class="pp-actions">${foot}</div></div>`;
+      ppKeys = keys; ppStep = step; ppOnClose = onClose;
+      for (const b of $$("[data-item]", overlay)) b.onclick = () => step(Number(b.dataset.item));
+      const wasHidden = overlay.hidden;
+      overlay.hidden = false;
+      if (wasHidden) { ppScroll = window.scrollY; mainCol.classList.add("pp-open"); $("#page").inert = true; window.scrollTo(0, 0); $(".pp-close", overlay).focus(); }
+    }
+    draw();
+    return handle;
   }
-  $(".lb-close", overlay).onclick = closeOverlay;
-  overlay.addEventListener("click", (e) => { if (e.target === overlay || e.target.classList.contains("lb-stage")) closeOverlay(); });
+  // Kept as a short form for the windows that redraw themselves (the object form above is the API).
+  const openView = ({ title, nav = null, extra = "", keys = null, media = null, details = "", actions = "", onClose = null }) =>
+    openPreviewPanel({ title, items: nav ? Array.from({ length: nav.n }) : [null], index: nav ? nav.i : 0, onNavigate: nav ? (j) => nav.go(j - nav.i) : null, extra, keys, renderMedia: media, renderDetails: details, actions, onClose });
+  $(".pp-close", overlay).onclick = closeOverlay;
+  // the menu and the breadcrumb stay clickable: going to another page closes the panel first
+  for (const el of [$("#sidebar"), $("#crumbs")]) el.addEventListener("click", () => closeOverlay(), true);
+  overlay.addEventListener("click", (e) => { if (e.target.classList.contains("pp-stage")) closeOverlay(); });
   document.addEventListener("keydown", (e) => {
     if (overlay.hidden) return;
     if (e.key === "Escape") { closeOverlay(); return; }
     if (e.target.closest?.("input, textarea, select")) return;
-    if (lbKeys && e.key === "ArrowLeft") lbKeys(-1);
-    else if (lbKeys && e.key === "ArrowRight") lbKeys(1);
-    else if (lbItemKeys && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); lbItemKeys(e.key === "ArrowUp" ? -1 : 1); }
+    const dir = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : 0;
+    if (!dir) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") { if (ppStep) { e.preventDefault(); ppStep(dir); } return; }
+    if (!(ppKeys && ppKeys(dir) !== false) && ppStep) ppStep(dir); // left / right: the inner choice (image, channel), else the previous / next item
   });
-  function openLightbox(items, start = 0) {
+  function openLightbox(items, start = 0, onClose = null) {
     if (!items.length) return;
     let i = Math.min(Math.max(0, start), items.length - 1);
     const draw = () => {
       const m = items[i];
       const media = m.type === "video" ? `<video src="${img(m.path)}" controls autoplay></video>` : `<img src="${img(m.path)}" alt="${esc(m.label)}">`;
-      openOverlay(`${esc(m.label)}${items.length > 1 ? ` · ${i + 1}/${items.length}` : ""}${m.copy ? ` · <code>${esc(m.copy)}</code>` : ""}`,
-        `<div class="lb-stage">${items.length > 1 ? `<button class="btn lb-nav" data-size="icon-sm" type="button" data-step="-1" aria-label="Previous">${icon("chevronLeft")}</button>` : ""}${media}${items.length > 1 ? `<button class="btn lb-nav" data-size="icon-sm" type="button" data-step="1" aria-label="Next">${icon("chevronRight")}</button>` : ""}</div>`,
-        (step) => { i = (i + step + items.length) % items.length; draw(); });
-      for (const b of $$(".lb-nav", overlay)) b.onclick = (e) => { e.stopPropagation(); lbKeys(Number(b.dataset.step)); };
+      openPreviewPanel({ title: `${esc(m.label)}${items.length > 1 ? ` · ${i + 1}/${items.length}` : ""}${m.copy ? ` · <code>${esc(m.copy)}</code>` : ""}`, onClose,
+        keys: (step) => { if (items.length < 2) return false; i = (i + step + items.length) % items.length; draw(); } });
+      // the image fills the panel body (stage), Prev / Next chevrons on its sides
+      const body = $(".pp-body", overlay); body.classList.remove("has-media");
+      body.innerHTML = `<div class="pp-stage">${items.length > 1 ? `<button class="btn pp-nav-btn" data-size="icon-sm" type="button" data-step="-1" aria-label="Previous">${icon("chevronLeft")}</button>` : ""}${media}${items.length > 1 ? `<button class="btn pp-nav-btn" data-size="icon-sm" type="button" data-step="1" aria-label="Next">${icon("chevronRight")}</button>` : ""}</div>`;
+      for (const b of $$(".pp-nav-btn", overlay)) b.onclick = (e) => { e.stopPropagation(); ppKeys(Number(b.dataset.step)); };
     };
     draw();
   }
@@ -2188,7 +2126,7 @@ function draftTags(d) {
       const langs = [postedLangs.length ? `<span>${esc(LANG_NAME(postedLangs.join("+")) || "—")} · <span class="ok-text">Posted</span>${o && !o.review ? viewing : ""}</span>` : "", ...review.map((x) => `<span>${esc(LANG_NAME(x.lang))} · <span class="warn-text">Review only</span> <span class="meta">(not posted)</span>${o && o.review && o.lang === x.lang ? viewing : ""}</span>`)].filter(Boolean).join(`<br>`) || "—";
       const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
       const notes = [d.album_mode && arr(d.album_scenes).length ? `Album scenes: ${esc(arr(d.album_scenes).join(" / "))}.` : "", sizeLine(d)].filter(Boolean).join(" ");
-      return `<dl class="kv">
+      return `<dl class="kv pp-dl">
         ${row("Brand", esc(p.page_name || d.brand))}
         ${row("Channels", posts.map((x) => `${esc(NET[x.network] || x.network)}${x.account ? ` <span class="meta">${esc(x.account)}</span>` : ""}`).join(" · ") || "—")}
         ${row("Language", langs)}
@@ -2204,12 +2142,11 @@ function draftTags(d) {
       <div class="meta">${d.inspiration_url ? `<a href="${esc(d.inspiration_url)}" target="_blank" rel="noopener">Reference post</a> · ` : ""}${d.metadata_clean ? `metadata removed${d.metadata_clean.pixels_identical ? "" : " (pixels CHANGED)"}` : "metadata not cleaned"}${d.watermark ? ` · watermark ${esc(d.watermark.position)}` : ""}${swap ? ` · ${d.logo_check ? "logo-free confirmed" : "logo-free not confirmed"}` : ""}</div>
       ${notes ? `<p class="meta pv-notes">${notes}</p>` : ""}
       ${swap && d.reference_image ? `<div class="row-actions"><button class="btn" type="button" data-orig>Shop's original</button></div>` : ""}
-      ${canCancel ? `<div class="row-actions pv-actions">${d.status === "ready" ? `<button class="btn" type="button" data-act="approve" title="Save to the brand and host the image; the next Create &amp; publish run schedules it in Metricool">Approve</button>` : ""}<button class="btn" type="button" data-act="cancel" title="Only before the post is approved">Drop</button></div>
-        <div class="reject-box" hidden><input class="note" placeholder="Reason (optional)"><button class="btn" type="button" data-act="cancel-go">Confirm drop</button></div>` : ""}
-      ${canUnreview ? `<div class="row-actions"><button class="btn" type="button" data-act="unreview" title="Undo the approval: the post goes back to To review and its hosted image is removed">Back to review</button></div>` : ""}
+      ${canCancel ? `<div class="reject-box" hidden><input class="note" placeholder="Reason (optional)"><button class="btn" type="button" data-act="cancel-go">Confirm drop</button></div>` : ""}
       ${redoBlock(d)}
       <div class="msg"></div>`;
     };
+    const actions = canCancel ? `${d.status === "ready" ? `<button class="btn" type="button" data-act="approve" title="Save to the brand and host the image; the next Create &amp; publish run schedules it in Metricool">Approve</button>` : ""}<button class="btn" type="button" data-act="cancel" title="Only before the post is approved">Drop</button>` : canUnreview ? `<button class="btn" type="button" data-act="unreview" title="Undo the approval: the post goes back to To review and its hosted image is removed">Back to review</button>` : "";
     const title = `Preview ${esc(bp?.post || "")} <span class="meta">(mock${bp?.metricool === "published" ? "" : ", not posted"})</span>`;
     let lang = null; // the chosen language, kept when switching channel
     const keyOf = (o) => `${o.review ? "r" : "p"}:${o.lang}`;
@@ -2219,21 +2156,19 @@ function draftTags(d) {
       const o = opts.find((x) => keyOf(x) === lang) || opts[0] || null;
       if (o) lang = keyOf(o);
       const chan = posts.length > 1 ? `<nav class="tabs">${posts.map((x, j) => `<button type="button" data-tab="${j}" aria-pressed="${j === k}">${esc(NET[x.network] || x.network)}</button>`).join("")}</nav>` : "";
-      const langBar = opts.length > 1 ? `<nav class="segmented pv-langs" aria-label="Language">${opts.map((x, j) => `<button type="button" data-lang="${j}" aria-pressed="${x === o}">${esc(LANG_NAME(x.lang) || "?")} · ${x.review ? "Review only" : "Posted"}</button>`).join("")}</nav>` : "";
-      openOverlay(title, `<div class="pv-layout"><div class="pv-stage"><div class="pv-col">${langBar}${post && o ? card(post, o) : `<div class="meta">No channel enabled.</div>`}</div></div><div class="pv-side">${side(post, o)}</div></div>`,
-        posts.length > 1 ? (step) => draw((k + step + posts.length) % posts.length) : null, chan + (nav ? itemNav(nav.i, nav.list.length) : ""), go);
-      if (nav) lbOnClose = () => focusCard("#draftList .media-tile", d.id);
-      for (const b of $$("[data-item]", overlay)) b.onclick = () => go(Number(b.dataset.item));
-      const sideBox = $(".pv-side", overlay);
+      const langBar = opts.length > 1 ? `<nav class="segmented pp-langs" aria-label="Language">${opts.map((x, j) => `<button type="button" data-lang="${j}" aria-pressed="${x === o}">${esc(LANG_NAME(x.lang) || "?")} · ${x.review ? "Review only" : "Posted"}</button>`).join("")}</nav>` : "";
+      openView({ title, extra: chan, nav: nav ? { i: nav.i, n: nav.list.length, go } : null, keys: posts.length > 1 ? (step) => draw((k + step + posts.length) % posts.length) : null,
+        media: `${langBar}${post && o ? card(post, o) : `<div class="meta">No channel enabled.</div>`}`, details: side(post, o), actions, onClose: nav ? () => focusCard("#draftList .media-tile", d.id) : null });
+      const sideBox = $(".pp-details", overlay);
       for (const b of $$("[data-act]", sideBox)) b.onclick = () => cancelDraft(sideBox, d, b.dataset.act, nav);
       redoWire(sideBox, d, (i) => big(i));
       if ($("[data-orig]", sideBox)) $("[data-orig]", sideBox).onclick = () => big(mediaOf(d).length - 1);
       for (const b of $$("[data-tab]", overlay)) b.onclick = () => draw(Number(b.dataset.tab));
       for (const b of $$("[data-lang]", overlay)) b.onclick = () => { lang = keyOf(opts[Number(b.dataset.lang)]); draw(k); };
-      const box = $(".pv-stage", overlay);
+      const box = $(".pp-media", overlay);
       for (const m of $$("[data-pv]", box)) m.onclick = () => big(Number(m.dataset.pv));
     };
-    const big = (start) => { openLightbox(mediaOf(d), start); lbOnClose = () => openPreview(d, nav); };
+    const big = (start) => openLightbox(mediaOf(d), start, () => openPreview(d, nav));
     draw(0);
   }
   // Hosted image (hosting runs automatically after the post is written into the brand): Copy image link, no raw URL.
@@ -2432,13 +2367,13 @@ function draftTags(d) {
   };
 
   try { localStorage.removeItem("prHow"); } catch {} // an old choice of an earlier version, no longer used
-  show(store.get("page") || "overview"); // a page that no longer exists (an old saved or linked one) opens Overview
+  { const q = new URLSearchParams(location.search), qp = q.get("page"), qb = q.get("brand");
+    if (qp === "brand" && qb) openBrand(qb); else show(pages.includes(qp) && qp !== "brand" ? qp : (store.get("page") || "overview")); } // a page that no longer exists (an old saved or linked one) opens Overview
   // No reload button per tab: a tab reloads when opened and when a filter changes, and every 45 s while it is visible,
   // except while the preview is open, the window is hidden or something is being typed.
   setInterval(() => {
     if (document.hidden || !overlay.hidden || document.activeElement?.matches?.("input, textarea, select")) return;
     if ($$("#resBody .reject-box, #draftList .reject-box").some((b) => !b.hidden)) return;
-    if ($$("#ovList [data-panel]").some((p) => !p.hidden)) return;
     if (!$("#page-overview").hidden) loadOverview();
     else if (!$("#page-store").hidden) loadResearch();
     else if (!$("#page-posts").hidden) loadDrafts();

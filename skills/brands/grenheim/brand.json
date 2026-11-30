@@ -190,6 +190,13 @@
     "brand_name": "Grenheim",
     "blog_id": "7972345",
     "user_id": "5726530",
-    "timezone": "America/New_York"
+    "timezone": "America/New_York",
+    "name": "Grenheim",
+    "networks": [
+      "facebook",
+      "instagram",
+      "linkedin",
+      "youtube"
+    ]
   }
 }

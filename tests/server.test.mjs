@@ -64,7 +64,7 @@ test('serves the page, the shell assets and the data APIs', async () => {
   assert.equal(other.skill, null);
   assert.equal(other.tz_mismatch, false);
   assert.equal(brands.metricool.never_synced, true);
-  assert.ok(Array.isArray(brands.metricool.skills_without_metricool));
+  assert.equal('skills_without_metricool' in brands.metricool, false, 'no skill is linked by hand: no unlinked-skills list');
   assert.equal((await (await fetch(`${base}/api/metricool-brands`)).json()).brands.length, 3);
   assert.equal((await (await fetch(`${base}/api/drafts`)).json()).drafts.length, 0);
   const store = await (await fetch(`${base}/api/store`)).json();

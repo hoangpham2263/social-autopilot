@@ -164,6 +164,12 @@
     "brand_name": "Dreamy Vows",
     "blog_id": "7972337",
     "user_id": "5726530",
-    "timezone": "America/New_York"
+    "timezone": "America/New_York",
+    "name": "Dreamy Vows",
+    "networks": [
+      "facebook",
+      "instagram",
+      "linkedin"
+    ]
   }
 }
