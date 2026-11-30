@@ -1,12 +1,13 @@
 ﻿# Opens Social Autopilot on Windows: starts the Node server (src/server.mjs, fixed port 46283) if it is not already running,
-# then opens it in a normal tab of the default browser. The server stays running; stop it with stop-app.cmd.
-#   start-app.cmd           this computer only (127.0.0.1); login always required
-#   start-app.cmd --lan     internal network (0.0.0.0); change the default password first
+# then opens it in a normal tab of the default browser, on this computer's network address (http://<LAN IP>:46283/). The server stays running; stop it with stop-app.cmd.
+#   start-app.cmd           internal network (0.0.0.0), opened by the machine's IP; login always required
+#   start-app.cmd --local   this computer only (127.0.0.1)
+#   (--lan is still accepted and means the default)
 #   start-app.cmd --window  the old WebView2 window (core/launch-window.ps1)
 param([Parameter(ValueFromRemainingArguments = $true)] [string[]]$Rest)
 if ($Rest | Where-Object { $_ -in @('--window', '-window', '/window') }) { & (Join-Path $PSScriptRoot 'launch-window.ps1'); return }
-$lan = [bool]($Rest | Where-Object { $_ -in @('--lan', '-lan', '/lan') })
-if ($lan) { $env:SA_HOST = '0.0.0.0' }
+$local = [bool]($Rest | Where-Object { $_ -in @('--local', '-local', '/local') })
+if ($local) { $env:SA_LOCAL = '1' }
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $root = Split-Path $PSScriptRoot -Parent
@@ -44,9 +45,20 @@ elseif (-not $r -and -not (Test-PortBusy $port)) {
     if ($r) { $mine = $true } elseif (-not $serverProcess.HasExited) { $serverProcess.Kill() }
 }
 if (-not $mine) { Show-Message "Không mở được Social Autopilot: cổng $port đang bị chương trình khác dùng. Đóng chương trình đó rồi mở lại (cổng cố định, không tự đổi sang cổng khác). Xem $logs"; return }
-$ip = $null
-if ($lan) { $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notmatch '^(127|169\.254)\.' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1 -ExpandProperty IPAddress }
-$url = if ($ip) { "http://${ip}:$port/" } else { "http://127.0.0.1:$port/" }
+# Primary private IPv4 (192.168.x.x, 10.x.x.x, 172.16-31.x.x) of the interface that has a default gateway; fallback 127.0.0.1 (also when the running server is --local).
+function Get-LanIp {
+    try {
+        foreach ($c in (Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' })) {
+            foreach ($a in $c.IPv4Address) { if ($a.IPAddress -match '^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)') { return $a.IPAddress } }
+        }
+    } catch { }
+    return $null
+}
+$ip = Get-LanIp
+$lanOn = $true
+try { $lanOn = [bool](Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/root" -TimeoutSec 2).lan } catch { }
+$url = if ($ip -and $lanOn) { "http://$($ip):$port/" } else { "http://127.0.0.1:$port/" }
+Write-Host "Social Autopilot: $url"
 
 # Open in the default browser as a normal tab. The server keeps running in the background (stop it with stop-app.cmd).
 Start-Process $url

@@ -54,20 +54,34 @@
   // Settings: network access (GET /api/network) and the password (POST /api/password)
   var row = function (label, hint, ctl) { return '<div class="srow"><div class="lab"><b>' + esc(label) + "</b>" + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="ctl">' + ctl + "</div></div>"; };
   var notice = function (text) { return '<div class="notice-wrap"><div class="notice">' + svg(ALERT) + "<span>" + esc(text) + "</span></div></div>"; };
+  // Copy: the async clipboard API needs https or localhost, so over the machine's IP it falls back to a hidden textarea.
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+    return new Promise(function (ok, no) {
+      var a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.append(a); a.select();
+      var done = false; try { done = document.execCommand("copy"); } catch (e) { /* none */ } a.remove(); done ? ok() : no(new Error("Copy failed"));
+    });
+  }
   function network() {
     return call("/api/network").then(function (n) {
-      var urls = n.urls && n.urls.length ? n.urls.map(function (u) { return '<a class="mono" href="' + esc(u) + '">' + esc(u) + "</a>"; }).join("") : '<span class="muted">—</span>';
+      var link = function (u) { return '<a class="mono" href="' + esc(u) + '">' + esc(u) + "</a>"; };
+      var first = n.primary || (n.urls && n.urls[0]) || "";
+      var others = (n.urls || []).filter(function (u) { return u !== first; });
+      var main = first ? '<div class="url-list">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">Copy</button></div>' : '<span class="muted">No network address found</span>';
       $("#saNetworkBody").innerHTML =
         row("Mode", "", '<span class="status-text" data-state="' + (n.lan ? "waiting" : "ok") + '">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
-        row("This computer", "", '<div class="url-list"><a class="mono" href="' + esc(n.local) + '">' + esc(n.local) + "</a></div>") +
-        (n.lan ? row("LAN addresses", "Open one of these on another computer in the same network. The login is required there too.", '<div class="url-list">' + urls + "</div>") : "") +
-        row("Switch mode", "Start with start-app.cmd --lan (Windows) or ./start-app.command --lan (macOS) to open the app to the network; start-app.cmd alone keeps it on this computer. Change the default password first.", "") +
+        (n.lan ? row("Address to open", "Use this address on this computer or any other computer in the same network. The login is required everywhere.", main) : "") +
+        (n.lan && others.length ? row("Other addresses", "The same app on this computer's other network connections.", '<div class="url-list">' + others.map(link).join("") + "</div>") : "") +
+        row("This computer", "", '<div class="url-list">' + link(n.local) + "</div>") +
+        row("Switch mode", n.lan ? "Network access is on by default. Start with start-app.cmd --local (Windows) or ./start-app.command --local (macOS) to keep the app on this computer only. If another computer cannot connect, allow Node.js on private networks in Windows Defender Firewall." : "Network access is off (started with --local). Start with start-app.cmd alone to open the app to the network.", "") +
         row("Port", "Fixed.", '<span class="mono">' + esc(n.port) + "</span>");
+      if (n.lan && n.defaultPassword) $("#saNetworkBody").insertAdjacentHTML("afterbegin", notice("The network address is open and the password is still the first-run one (admin123). Change it below so other people on the network cannot sign in."));
+      var b = $("#saCopyUrl"); if (b) b.onclick = function () { copyText(first).then(function () { toast("Address copied."); }, function () { toast("Select the address and copy it by hand.", true); }); };
     }).catch(function (e) { $("#saNetworkBody").innerHTML = notice(e.message); });
   }
   function password() {
     return call("/api/session").then(function (s) {
-      $("#saPasswordBody").innerHTML = (s.defaultPassword ? notice("You are still using the first-run password (admin123). Change it, above all before using --lan.") : "") +
+      $("#saPasswordBody").innerHTML = (s.defaultPassword ? notice("You are still using the first-run password (admin123). Change it, above all while the app is open to the network.") : "") +
         '<form id="saPwForm" autocomplete="off">' +
         row("Current password", "The first-run password is in the README.", '<input class="input" id="saPw0" type="password" autocomplete="current-password" aria-label="Current password">') +
         row("New password", "At least 8 characters.", '<input class="input" id="saPw1" type="password" autocomplete="new-password" aria-label="New password">') +

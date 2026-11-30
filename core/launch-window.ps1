@@ -4,6 +4,7 @@
 param([switch]$Mac)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$env:SA_LOCAL = '1'  # the old window stays on this computer (127.0.0.1)
 $entry = [IO.Path]::GetFullPath((Join-Path $root 'src/server.mjs'))
 if ($Mac) { return $entry }
 

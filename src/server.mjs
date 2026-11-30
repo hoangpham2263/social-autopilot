@@ -1,7 +1,7 @@
 // Social Autopilot's window (ui/) served on localhost, on macOS and Windows alike. A thin layer over scripts/: every
 // read and write goes through the same functions the agents run (scripts/*.mjs), so the UI has no workflow
 // logic of its own. core/launch.ps1 starts this file and finds it by /api/root. ONE fixed port (46283, no fallback;
-// SA_PORT overrides, for tests). Default bind 127.0.0.1; --lan or SA_HOST=0.0.0.0 only changes the bind. A login is ALWAYS
+// SA_PORT overrides, for tests). Default bind 0.0.0.0 (LAN, opened by the machine's IP); --local or SA_LOCAL=1 restricts it to 127.0.0.1 (--lan is still accepted). A login is ALWAYS
 // required (src/auth.mjs): every page and API except the login page, /api/root and the one-time-token collect routes.
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
@@ -44,6 +44,9 @@ const root = resolve(here, "..");
 const BASE_PORT = Number(process.env.SA_PORT || 46283);
 const PORT = BASE_PORT;
 const logs = join(workspace, "logs");
+// LAN is ON by default (src/auth.mjs: bind 0.0.0.0); --local / SA_LOCAL=1 keeps it on this computer.
+// Every address the app answers on, the primary IP first (private ranges, real adapters first) and the local one last (Settings > Network access, workspace/server-address.json).
+const addressUrls = () => { const local = `http://127.0.0.1:${PORT}/`, lan = auth.lan ? lanUrls(PORT) : []; return { primary: lan[0] || "", urls: [...lan, local], local }; };
 const auth = createAuth(workspace);
 // Run now: headless Claude for one mode (core/setup/agent-run.mjs); one run at a time, killed when this server stops.
 // When a run ends the result goes to the run log (Log tab) like a prompt run: the agent normally writes it (runlog.mjs add); this only fills in when it did not (failed, stopped, timeout, or forgot).
@@ -146,15 +149,17 @@ const draftId = (b) => {
 const TOKEN = randomBytes(24).toString("hex");
 const hosts = () => [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
 // Pages and writes: in LAN mode the machine's own addresses answer too (the login guards them); the collect routes stay loopback-only.
-const pageHosts = () => (auth.lan ? [...hosts(), ...lanUrls(PORT).map((u) => new URL(u).host)] : hosts());
+// The kit's hostAllowed() ignores the port: this server answers only on its own port.
+const hostOk = (h) => String(h || "").toLowerCase().endsWith(`:${PORT}`) && auth.hostAllowed(h);
+const originOk = (o) => { try { const u = new URL(o); return u.protocol === "http:" && u.port === String(PORT) && auth.hostAllowed(u.host); } catch { return false; } };
 const BOOT = `<meta name="sa-token" content="${TOKEN}">`;
 const withBoot = (html) => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + BOOT) : BOOT + html);
 const sameToken = (v) => { const a = Buffer.from(String(v || "")), b = Buffer.from(TOKEN); return a.length === b.length && timingSafeEqual(a, b); };
 function refuse(req, path) {
-  if (!pageHosts().includes(String(req.headers.host || "").toLowerCase())) return "This server only accepts requests to its own 127.0.0.1 or localhost address.";
+  if (!hostOk(req.headers.host)) return auth.lan ? "Host not allowed." : "This server only accepts requests to its own 127.0.0.1 or localhost address.";
   if (req.method === "GET" || req.method === "HEAD") return "";
   const origin = req.headers.origin;
-  if (origin !== undefined && !pageHosts().map((h) => `http://${h}`).includes(origin)) return "Requests from other pages are blocked.";
+  if (origin !== undefined && !originOk(origin)) return "Requests from other pages are blocked.";
   // core/launch.ps1 closes the server with a bare POST /api/quit when the window closes: allowed only from a non-browser
   // client (browsers always send Origin and Sec-Fetch-Site on a POST).
   if (path === "/api/quit" && origin === undefined && !req.headers["sec-fetch-site"]) return "";
@@ -252,7 +257,7 @@ async function handle(req, res) {
   if (refused) return send(res, 403, { error: refused });
   if (req.method !== "GET" && req.method !== "HEAD") { cache.clear(); res.on("finish", () => cache.clear()); }
   const ip = clientIp(req), loopback = ip === "::1" || ip.startsWith("127."), authed = auth.validCookie(parseCookies(req.headers.cookie)[COOKIE]);
-  if (path === "/api/root") return send(res, 200, { service: "social-autopilot", protocol: 1, version: version(), pid: process.pid, ...(loopback && !viaProxy(req) ? { root } : {}) });
+  if (path === "/api/root") return send(res, 200, { service: "social-autopilot", protocol: 1, version: version(), pid: process.pid, lan: auth.lan, ...(loopback && !viaProxy(req) ? { root } : {}) });
   if (path === "/api/session" && req.method === "GET") return send(res, 200, { lan: auth.lan, authed, defaultPassword: authed && auth.usingDefault() });
   const fail = (m, status) => Object.assign(new Error(m), { status });
   const authApi = async (fn) => { try { send(res, 200, await fn()); } catch (e) { send(res, e.status || 400, { error: e.message }); } };
@@ -283,7 +288,7 @@ async function handle(req, res) {
   // /login is the clean address of the login page (/login.html redirects there); a signed-in user does not need it.
   if (req.method === "GET" && path === "/login.html") { res.writeHead(301, { Location: "/login" + url.search, "cache-control": "no-store" }); return res.end(); }
   if (req.method === "GET" && path === "/login" && authed) { res.writeHead(302, { Location: "/", "cache-control": "no-store" }); return res.end(); }
-  if (path === "/api/network" && req.method === "GET") return send(res, 200, { lan: auth.lan, host: auth.host, port: PORT, defaultPassword: auth.usingDefault(), urls: auth.lan ? lanUrls(PORT) : [], local: `http://127.0.0.1:${PORT}/` });
+  if (path === "/api/network" && req.method === "GET") { const a = addressUrls(); return send(res, 200, { lan: auth.lan, host: auth.host, port: PORT, defaultPassword: auth.usingDefault(), primary: a.primary, urls: a.urls.filter((u) => u !== a.local), local: a.local }); }
   if (path === "/api/client-error" && req.method === "POST") {
     const { message = "", stack = "" } = await body(req).catch(() => ({}));
     logError("Giao diện Social Autopilot", [message, stack].filter(Boolean).join("\n").slice(0, 4000));
@@ -598,9 +603,10 @@ function listen(attempt = 0) {
     throw e;
   });
   server.listen(PORT, auth.host, () => {
-    try { const f = join(workspace, "server-address.json"), t = `${f}.${process.pid}.tmp`; mkdirSync(workspace, { recursive: true }); writeFileSync(t, JSON.stringify({ root, service: "social-autopilot", port: PORT })); renameSync(t, f); } catch {} // Vaniecom Hub and scripts/collect-transfer.mjs read this
-    console.log(`Social Autopilot: http://127.0.0.1:${PORT}/${auth.lan ? "  (LAN mode, login required)" : ""}`);
-    if (auth.lan) for (const u of lanUrls(PORT)) console.log(`  LAN: ${u}`);
+    const addr = addressUrls();
+    try { const f = join(workspace, "server-address.json"), t = `${f}.${process.pid}.tmp`; mkdirSync(workspace, { recursive: true }); writeFileSync(t, JSON.stringify({ root, service: "social-autopilot", port: PORT, urls: addr.urls })); renameSync(t, f); } catch {} // Vaniecom Hub and scripts/collect-transfer.mjs read this
+    console.log(`Social Autopilot: ${addr.primary || addr.local}${auth.lan ? "  (network access on, login required; --local turns it off)" : "  (this computer only)"}`);
+    if (auth.lan) for (const u of addr.urls) console.log(`  ${u}`);
   });
 }
 listen();

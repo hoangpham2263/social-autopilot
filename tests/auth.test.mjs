@@ -66,9 +66,9 @@ test('login: wrong password refused, right one sets a session cookie that opens 
   assert.equal((await fetch(`${base}/api/brands`, { headers: { cookie } })).status, 200);
   assert.equal((await fetch(`${base}/`, { headers: { cookie } })).status, 200);
   const s = await (await fetch(`${base}/api/session`, { headers: { cookie } })).json();
-  assert.equal(s.authed, true); assert.equal(s.defaultPassword, true); assert.equal(s.lan, false);
+  assert.equal(s.authed, true); assert.equal(s.defaultPassword, true); assert.equal(s.lan, true); // network access is on by default (--local turns it off)
   const n = await (await fetch(`${base}/api/network`, { headers: { cookie } })).json();
-  assert.equal(n.lan, false); assert.deepEqual(n.urls, []);
+  assert.equal(n.lan, true); assert.ok(Array.isArray(n.urls)); assert.equal(n.local, `http://127.0.0.1:${port}/`);
   // the secret file holds a hash, never the password
   const file = fs.readFileSync(path.join(tmp, 'workspace', 'secrets', 'auth.json'), 'utf8');
   assert.doesNotMatch(file, /admin123/);
