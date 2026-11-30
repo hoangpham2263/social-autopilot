@@ -19,14 +19,13 @@
   var svg = function (p) { return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
   var ALERT = '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>';
 
-  // theme: light | dark | system (cookie hp-theme, read by boot.js before first paint)
+  // theme: boot.js owns it (window.applyTheme / themeMode: cookie + localStorage, live OS follow in system mode, other tabs follow).
+  // The button shows the CHOSEN mode (sun / moon / monitor = follow the system), not the resolved light or dark.
   var THEMES = ["light", "dark", "system"];
-  var themeNow = function () { var m = document.cookie.match(/(?:^|; )hp-theme=([^;]*)/); return THEMES.indexOf(m && m[1]) >= 0 ? m[1] : "system"; };
-  var applyTheme = function (v) { document.cookie = "hp-theme=" + v + "; Path=/; Max-Age=31536000; SameSite=Lax"; document.documentElement.classList.toggle("dark", v === "dark" || (v === "system" && matchMedia("(prefers-color-scheme: dark)").matches)); };
-  // the button shows the CHOSEN mode (sun / moon / monitor = follow the system), not the resolved light or dark
-  var themeIcon = function () { var v = themeNow(); $("#theme").innerHTML = svg({ light: SUN, dark: MOON, system: MONITOR }[v]); $("#theme").title = "Theme: " + v; };
-  themeIcon();
-  $("#theme").onclick = function () { applyTheme(THEMES[(THEMES.indexOf(themeNow()) + 1) % 3]); themeIcon(); };
+  var themeIcon = function (v) { $("#theme").innerHTML = svg({ light: SUN, dark: MOON, system: MONITOR }[v] || MONITOR); $("#theme").title = "Theme: " + v; };
+  themeIcon(window.themeMode());
+  document.addEventListener("hp-theme-change", function (e) { themeIcon(e.detail.mode); });
+  $("#theme").onclick = function () { window.applyTheme(THEMES[(THEMES.indexOf(window.themeMode()) + 1) % 3]); };
 
   // sidebar: drawer on phones, collapse on desktop
   var closeDrawer = function () { document.documentElement.dataset.drawer = ""; $("#scrim").hidden = true; };

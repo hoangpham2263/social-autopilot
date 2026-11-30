@@ -1,3 +1,0 @@
-/* Brand tile = the tool icon (icon.svg). The image carries its own squircle: no background, padding or radius here. Loaded after hp.css on every page. */
-.brand-tile { background: transparent; background-image: none; padding: 0; border-radius: 0; }
-.brand-tile img { display: block; width: 2.5rem; height: 2.5rem; }
