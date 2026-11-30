@@ -14,6 +14,7 @@
     });
   };
   var SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M22 12h-2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+  var MONITOR = '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>';
   var MOON = '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>';
   var svg = function (p) { return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
   var ALERT = '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>';
@@ -22,7 +23,8 @@
   var THEMES = ["light", "dark", "system"];
   var themeNow = function () { var m = document.cookie.match(/(?:^|; )hp-theme=([^;]*)/); return THEMES.indexOf(m && m[1]) >= 0 ? m[1] : "system"; };
   var applyTheme = function (v) { document.cookie = "hp-theme=" + v + "; Path=/; Max-Age=31536000; SameSite=Lax"; document.documentElement.classList.toggle("dark", v === "dark" || (v === "system" && matchMedia("(prefers-color-scheme: dark)").matches)); };
-  var themeIcon = function () { $("#theme").innerHTML = svg(document.documentElement.classList.contains("dark") ? MOON : SUN); $("#theme").title = "Theme: " + themeNow(); };
+  // the button shows the CHOSEN mode (sun / moon / monitor = follow the system), not the resolved light or dark
+  var themeIcon = function () { var v = themeNow(); $("#theme").innerHTML = svg({ light: SUN, dark: MOON, system: MONITOR }[v]); $("#theme").title = "Theme: " + v; };
   themeIcon();
   $("#theme").onclick = function () { applyTheme(THEMES[(THEMES.indexOf(themeNow()) + 1) % 3]); themeIcon(); };
 
@@ -56,7 +58,7 @@
     return call("/api/network").then(function (n) {
       var urls = n.urls && n.urls.length ? n.urls.map(function (u) { return '<a class="mono" href="' + esc(u) + '">' + esc(u) + "</a>"; }).join("") : '<span class="muted">—</span>';
       $("#saNetworkBody").innerHTML =
-        row("Mode", "", '<span class="badge ' + (n.lan ? "status-warning" : "status-success") + '">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
+        row("Mode", "", '<span class="status-text" data-state="' + (n.lan ? "waiting" : "ok") + '">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
         row("This computer", "", '<div class="url-list"><a class="mono" href="' + esc(n.local) + '">' + esc(n.local) + "</a></div>") +
         (n.lan ? row("LAN addresses", "Open one of these on another computer in the same network. The login is required there too.", '<div class="url-list">' + urls + "</div>") : "") +
         row("Switch mode", "Start with start-app.cmd --lan (Windows) or ./start-app.command --lan (macOS) to open the app to the network; start-app.cmd alone keeps it on this computer. Change the default password first.", "") +

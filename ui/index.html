@@ -42,7 +42,7 @@
       <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
-        <span class="status-tag c-amber" id="runLockPill" hidden></span>
+        <span class="status-text" data-state="waiting" id="runLockPill" hidden></span>
         <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M22 12h-2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
         <div class="dropdown-menu" id="usermenu">
           <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
@@ -129,7 +129,7 @@
       <span class="meta" id="prMsg">Paste into Claude Code / Codex opened in the tool folder</span>
       <span class="meta" id="prExtHint" hidden></span>
       <span class="meta" id="prAppHint">Starts the chosen Agent for you; the live panel below shows progress.</span>
-      <span class="status-tag c-amber" id="prRunPill" hidden>A run is active in the app <button class="linkbtn" type="button" id="prRunPillGo">show</button></span>
+      <span class="status-text" data-state="waiting" id="prRunPill" hidden>A run is active in the app <button class="linkbtn" type="button" id="prRunPillGo">show</button></span>
     </div>
     <div class="meta" id="prLoginHint" role="status" hidden></div>
     <!-- Run now: live view of the headless Claude run (GET /api/agent-run, polled every 3 s while active). -->
@@ -137,7 +137,7 @@
       <div class="ar-bar" id="arBar" hidden><div class="ar-track" id="arTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="ar-fill" id="arFill"></div><div class="ar-seg" id="arSeg" hidden></div></div><span class="ar-barmeta" id="arBarMeta"></span><span class="ar-count" id="arCount" hidden></span></div>
       <div class="ar-cur" id="arCur" hidden></div>
       <div class="ar-postsbox" id="arPostsBox" hidden><span class="label">Posts in this run</span><ul class="ar-posts" id="arPosts"></ul></div>
-      <div class="ar-line"><span class="status-tag" id="arChip"></span> <span class="meta" id="arElapsed"></span></div>
+      <div class="ar-line"><span class="status-text" id="arChip"></span> <span class="meta" id="arElapsed"></span></div>
       <div class="ar-resline" id="arResLine" role="status" hidden></div>
       <div id="arLast" class="ar-last ar-result"></div>
       <div class="ar-resbar" id="arResBar" hidden><button class="btn" type="button" id="arCopyRes">Copy report</button></div>
@@ -275,7 +275,7 @@
 
   // ----- Overview: per brand, from queue.mjs (library, last research, posts, Metricool) + the skill check -----
   let brandData = { brands: [], metricool: { brands: [] } };
-  const MC_COLOR = { draft: "c-amber", scheduled: "", published: "c-green", error: "c-red", not_sent: "" };
+  const MC_COLOR = { draft: "waiting", scheduled: "", published: "ok", error: "error", not_sent: "" };
   const MC_TEXT = { draft: "waiting to send (old Metricool draft)", scheduled: "scheduled", published: "published", error: "Metricool error", not_sent: "not sent" };
   // Skill picker (Choose skill / Change skill): a source folder (or a skill / brand folder path pasted), Find, the brand folders
   // found with their readiness (one choice; a shared skill lists its brands as "brand-content-skills / dreamyvows"), then Link:
@@ -398,7 +398,7 @@
       const working = num(d, "needs_prompt") + num(d, "generating") + num(d, "needs_caption"), failed = num(d, "check_failed") + num(d, "image_failed");
       const parts = (list) => list.filter(Boolean).join(" · ");
       const none = `<span class="muted">No posts yet</span>`, needed = Number(x?.plan?.need) || 0;
-      const kho = st?.total ? parts([`<a href="#" data-go="store" data-brand="${esc(id)}">${st.total} posts</a>`, `${st.ready ?? st.new} ready`, st.cooling && `${st.cooling} cooling`, st.rejected && `${st.rejected} removed`, needed > 0 && st.new < needed && `<span class="status-tag c-amber" title="Library has fewer posts than the plan needs (${needed})">short by ${needed - st.new}</span>`]) : none;
+      const kho = st?.total ? parts([`<a href="#" data-go="store" data-brand="${esc(id)}">${st.total} posts</a>`, `${st.ready ?? st.new} ready`, st.cooling && `${st.cooling} cooling`, st.rejected && `${st.rejected} removed`, needed > 0 && st.new < needed && `<span class="status-text" data-state="waiting" title="Library has fewer posts than the plan needs (${needed})">short by ${needed - st.new}</span>`]) : none;
       // Today in the brand's timezone: posts the tool scheduled for today, and drafts it created today.
       const tz = m.timezone || s?.timezone || "", dayOf = (v) => { try { return new Date(v).toLocaleDateString("sv-SE", { timeZone: tz || undefined }); } catch { return String(v).slice(0, 10); } };
       const todayKey = dayOf(Date.now());
@@ -584,7 +584,7 @@
   // Items are not used up (one reference may inspire several posts, each from a new angle): Available = can still be used
   // (card: "new" or "used N×"), Removed = not used anymore, with its reason (filter, "used enough" or the user's note).
   const ITEM_TEXT = { new: "Available", rejected: "Removed" };
-  const ITEM_COLOR = { new: "c-green", rejected: "c-red" };
+  const ITEM_COLOR = { new: "ok", rejected: "error" };
   const removedWhy = (it) => (it.status === "rejected" ? (it.filter?.fit === false && it.filter.reason ? `filter: ${it.filter.reason}` : it.note || "") : "");
   const usesN = (it) => arr(it.uses).length;
   const itemState = (it) => it.status;
@@ -599,7 +599,7 @@
   let resFilterInit = false, resShown = 60, resStatus = store.get("resStatus") ?? "new", resAvatars = {}, resRemoveSuggest = [];
   if (!["new", "rejected", ""].includes(resStatus)) resStatus = "new";
   // The one card template: { id, img, title, status (html), sub (one meta line, e.g. the Metricool time), who (brand/page name), actions (html), hint }.
-  const tile = (x) => `<div class="tile" data-id="${esc(x.id)}" tabindex="0">
+  const tile = (x) => `<div class="media-tile" data-id="${esc(x.id)}" tabindex="0">
     ${x.img ? `<img class="tile-img" loading="lazy" src="${img(x.img)}" alt="">` : `<div class="tile-img none">No image</div>`}
     <div class="tile-title"><span class="t" title="${esc(x.title)}">${esc(x.title)}</span>${x.status || ""}</div>
     ${x.idHtml || ""}
@@ -608,7 +608,7 @@
     <div class="msg"></div></div>`;
   // A whole card opens its preview (click or Enter); its buttons do their own thing.
   function wireTiles(box, open) {
-    $$(".tile", box).forEach((card, i) => {
+    $$(".media-tile", box).forEach((card, i) => {
       card.onclick = (e) => { if (e.target.closest("a, button, input, select")) return; open(i, card); };
       card.onkeydown = (e) => { if (e.target === card && e.key === "Enter") { e.preventDefault(); open(i, card); } };
       for (const b of $$("button", card)) b.addEventListener("click", (e) => e.stopPropagation());
@@ -649,13 +649,13 @@
         status: it.status === "rejected" ? `<span class="meta" title="${esc(removedWhy(it))}">Removed</span>` : "",
         subRight: String(it.captured || "").slice(0, 10), subRightTip: it.captured ? `Collected ${String(it.captured).slice(0, 16).replace("T", " ")}` : "",
         sub: it.status === "rejected" ? [removedWhy(it), usedTimes(it)].filter(Boolean).join(" · ") : useTag(it),
-        who: pageOf(it), whoHtml: `${it.platform ? `<span class="status-tag" title="${esc(platformName(it.platform))} · found by ${esc(foundBy(it))}">${esc(platformName(it.platform))}</span> ` : ""}${esc(pageOf(it))}`,
+        who: pageOf(it), whoHtml: `${it.platform ? `<span class="status-text" title="${esc(platformName(it.platform))} · found by ${esc(foundBy(it))}">${esc(platformName(it.platform))}</span> ` : ""}${esc(pageOf(it))}`,
         whoTip: `${platformName(it.platform) ? platformName(it.platform) + " · " : ""}${pageOf(it)} · ${it.id} · found by ${foundBy(it)}${it.posted_date ? ` · ${it.posted_date}` : ""}${it.status === "rejected" && it.note ? ` · ${it.note}` : ""}`,
         actions: it.status === "rejected" ? `<button class="btn" type="button" data-restore>Restore</button>` : it.status === "new" ? `<button class="btn" type="button" data-reject>Remove</button>` : "" })).join("") || `<div class="meta">Nothing matches this filter.</div>`}</div>
       ${items.length > resShown ? `<div class="actions"><button class="btn" type="button" id="resMore">Show more (${items.length - resShown})</button></div>` : ""}`;
     if ($("#resMore")) $("#resMore").onclick = () => { resShown += 60; loadResearch(); };
     resAvatars = c.avatars || {};
-    const cards = $$("#resBody .tile");
+    const cards = $$("#resBody .media-tile");
     wireTiles($("#resBody"), (i) => openStoreItem(c.brand, list.slice(), i));
     for (const card of cards) {
       const it = items.find((x) => x.id === card.dataset.id);
@@ -690,7 +690,7 @@
       const merged = arr(it.post_keys).length;
       const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u)}</a>`;
       const side = `<dl class="kv">
-          <dt>Status</dt><dd><span class="status-tag ${ITEM_COLOR[itemState(it)] || ""}">${ITEM_TEXT[itemState(it)] || esc(it.status)}</span> ${usedTimes(it) ? `<span class="meta">${usedTimes(it)}</span>` : ""} ${removedWhy(it) ? `<span class="meta">Reason: ${esc(removedWhy(it))}</span>` : ""}${it.status === "new" && resRemoveSuggest.includes(it.id) ? `<span class="meta">Used a lot: consider Remove</span>` : ""}</dd>
+          <dt>Status</dt><dd><span class="status-text" data-state="${ITEM_COLOR[itemState(it)] || ""}">${ITEM_TEXT[itemState(it)] || esc(it.status)}</span> ${usedTimes(it) ? `<span class="meta">${usedTimes(it)}</span>` : ""} ${removedWhy(it) ? `<span class="meta">Reason: ${esc(removedWhy(it))}</span>` : ""}${it.status === "new" && resRemoveSuggest.includes(it.id) ? `<span class="meta">Used a lot: consider Remove</span>` : ""}</dd>
           ${it.filter ? `<dt>Filter</dt><dd>${it.filter.fit ? "Kept" : "<span class=\"bad-text\">Filtered out</span>"}${it.filter.reason ? `: ${esc(it.filter.reason)}` : ""}${it.filter.restored_at ? ` <span class="meta">(restored by you)</span>` : ""}</dd>` : ""}
           <dt>Platform</dt><dd>${esc(platformName(it.platform) || "-")}</dd>
           <dt>Found by</dt><dd>${esc(foundBy(it))}</dd>
@@ -710,7 +710,7 @@
         <div class="msg">${msg}</div>`;
       openOverlay(`Library ${esc(brand)} · ${esc(it.id)}`, `<div class="pv-layout sp-layout">${stage}<div class="pv-side">${side}</div></div>`,
         imgs.length > 1 ? (s) => { k = (k + s + imgs.length) % imgs.length; $(".car img", overlay).src = img(imgs[k]); $(".car-count", overlay).textContent = `${k + 1}/${imgs.length}`; } : null, nav, go);
-      lbOnClose = () => focusCard("#resBody .tile", it.id);
+      lbOnClose = () => focusCard("#resBody .media-tile", it.id);
       for (const b of $$("[data-item]", overlay)) b.onclick = () => go(Number(b.dataset.item));
       for (const b of $$("[data-img]", overlay)) b.onclick = () => lbKeys(Number(b.dataset.img));
       // The image large (lightbox); closing it comes back to this post.
@@ -1002,8 +1002,8 @@
     if (modeKey(prMode) !== shownRunMode || !runTimer) loadProgress();
   }
   // Overview "Research": one logo tile per research platform (GET /api/research-platforms), status chip; silent if the endpoint fails.
-  const DOT_OF = { "c-green": "dot-green", "c-amber": "dot-amber", "c-red": "dot-red", "": "dot-grey" };
-  const PLAT_CHIP = { ok: ["Ready", "c-green"], untested: ["Needs check", "c-amber"], broken: ["Blocked", "c-red"] };
+  const DOT_OF = { "ok": "dot-green", "waiting": "dot-amber", "error": "dot-red", "": "dot-grey" };
+  const PLAT_CHIP = { ok: ["Ready", "ok"], untested: ["Needs check", "waiting"], broken: ["Blocked", "error"] };
   // Official platform marks (Simple Icons, CC0 paths) in each brand colour; a platform without one gets a neutral letter.
   const PLAT_LOGO = {
     instagram: ["#FF0069", "M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"],
@@ -1281,7 +1281,7 @@
   };
 
   // ----- Run now: starts the headless agent (Claude Code or Antigravity) with the same prompt Copy prompt gives (POST /api/agent-run); status polled every 3 s -----
-  const AR_CHIP = { running: ["Running", "c-green"], done: ["Done", ""], failed: ["Failed", "c-red"], stopped: ["Stopped", "c-amber"], timeout: ["Timeout", "c-amber"] };
+  const AR_CHIP = { running: ["Running", "running"], done: ["Done", ""], failed: ["Failed", "error"], stopped: ["Stopped", "waiting"], timeout: ["Timeout", "waiting"] };
   let browserState = null;
   // Flow profile/account check (everyday-Chrome mode). Google flags a whole Chrome PROFILE, so: WARN when the chosen profile holds several
   // Google accounts, BLOCK a Flow run when browser.flow_account is not signed in to that profile. null = nothing to check (own browser).
@@ -1299,9 +1299,9 @@
   // This Run now / the stopped run to continue makes images in Google Flow.
   const flowRunNow = () => modeKey(prMode) === "create" && chosenEngine() === "flow";
   const flowResume = (rs) => !!rs?.available && rs.mode === "create" && (rs.image_engine === "flow" || (!rs.image_engine && promptData?.image_engine === "flow"));
-  const FC_TAG = { ok: ["c-green", "OK"], warn: ["c-amber", "Warning"], block: ["c-red", "Flow run blocked"] };
+  const FC_TAG = { ok: ["ok", "OK"], warn: ["waiting", "Warning"], block: ["error", "Flow run blocked"] };
   function flowCheckDraw() {
-    const c = flowCheck(), put = (el, show) => { if (!el) return; const sig = show ? c.level + "|" + c.text : ""; if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !show; el.classList.toggle("is-warn", !!show && c.level === "warn"); el.classList.toggle("is-block", !!show && c.level === "block"); el.innerHTML = show ? `<span class="status-tag ${FC_TAG[c.level][0]}">${FC_TAG[c.level][1]}</span><span>${esc(c.text)}</span>` : ""; };
+    const c = flowCheck(), put = (el, show) => { if (!el) return; const sig = show ? c.level + "|" + c.text : ""; if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !show; el.classList.toggle("is-warn", !!show && c.level === "warn"); el.classList.toggle("is-block", !!show && c.level === "block"); el.innerHTML = show ? `<span class="status-text" data-state="${FC_TAG[c.level][0]}">${FC_TAG[c.level][1]}</span><span>${esc(c.text)}</span>` : ""; };
     put($("#prFlowCheck"), !!c);
     put($("#prFlowRunHint"), !!c && c.level !== "ok" && (flowRunNow() || (howNow() === "app" && flowResume(arState?.resume))));
   }
@@ -1361,7 +1361,7 @@
       $("#arLogBox").hidden = true; $("#arPostsBox").hidden = true; $("#arCur").hidden = true; box.classList.remove("has-log"); return;
     }
     const [txt, cls] = AR_CHIP[r.status] || [r.status, ""];
-    $("#arChip").hidden = false; $("#arChip").className = "status-tag " + cls; $("#arChip").textContent = txt;
+    $("#arChip").hidden = false; $("#arChip").className = "status-text"; $("#arChip").dataset.state = cls; $("#arChip").textContent = txt;
     // Elapsed and the step live in the progress bar only; here just the mode, the limit and the turns (the current action is in the live log).
     $("#arElapsed").textContent = [r.redo ? `${redoRunName(r.redo)}${r.flow ? " (Flow)" : ""}` : `${r.mode}${r.flow ? " (Flow)" : ""}`, r.model && r.model !== "default" ? r.model : "", r.limit_min ? `limit ${r.limit_min} min` : "", r.turns ? `${r.turns} turns` : ""].filter(Boolean).join(" · ");
     const startMsg = r.mode === "research" ? `Starting… ${appAgent()} works in the browser.` : r.mode === "create" ? (chosenEngine() === "antigravity" ? "Starting… Antigravity makes the images and writes drafts." : chosenEngine() === "flow" ? `Starting… ${appAgent() === "Antigravity" ? "Antigravity makes" : "images are made"} the images in Google Flow, drafts are written.` : "Starting… image generation uses the Codex quota and writes drafts.") : "Starting…";
@@ -1701,7 +1701,7 @@
     const line = bi.error ? "Could not read the browser status: " + bi.error : bi.window_open ? "The login window is open: log in, then close it before a run." : busy ? "A run is using the own browser now (headless)." : bi.profile_exists ? "Profile ready" + (bi.last_opened ? ", last opened " + when(bi.last_opened) : "") + (bi.headless ? " · runs in the background" : " · runs with a visible window") : "No profile yet: press Open browser to log in, log in to the sites, then close the window.";
     bst.textContent = line;
     login.disabled = busy || !!bi.window_open; login.title = busy ? "A headless run holds the profile: wait for it or press Stop" : bi.window_open ? "The login window is already open" : login.title;
-    sum.innerHTML = bi.error ? '<span class="status-tag c-amber">unavailable</span>' : `<span class="status-tag ${bi.window_open ? "c-amber" : bi.profile_exists ? "c-green" : "c-amber"}">own browser:${esc(bi.window_open ? "login window open" : bi.profile_exists ? "ready" : "log in once")}</span>`;
+    sum.innerHTML = bi.error ? '<span class="status-text" data-state="waiting">unavailable</span>' : `<span class="status-text" data-state="${bi.window_open ? "waiting" : bi.profile_exists ? "ok" : "waiting"}">own browser:${esc(bi.window_open ? "login window open" : bi.profile_exists ? "ready" : "log in once")}</span>`;
     if (!$("#page-prompt").hidden) browserTimer = setTimeout(loadBrowser, 3000);
   });
   // Browser mode + Chrome profile picker (profiles read from this machine's Local State).
@@ -1928,7 +1928,7 @@
 
   // ----- Posts: image(s), automatic checks, hosted image, Metricool; optional "Drop" before written -----
   const STATUS_TEXT = { ready: "To review", approved: "Approved", published: "Posted", scheduled: "Scheduled", check_failed: "Failed checks", rejected: "Dropped", needs_prompt: "Making", needs_caption: "Making", generating: "Making", image_failed: "Image failed", preparing: "Making" };
-  const STATUS_COLOR = { ready: "c-amber", approved: "c-green", rejected: "", image_failed: "c-red", check_failed: "c-red" };
+  const STATUS_COLOR = { ready: "waiting", approved: "ok", rejected: "", image_failed: "error", check_failed: "error" };
   const MC = (d) => d.brand_post?.metricool;
   // The live Metricool ids of a post (scheduled/published, not an old draft): on Metricool, never sent again.
   function liveIds(bp) { return arr(bp?.metricool_sent).filter((m) => m.id && !m.draft); }
@@ -2035,8 +2035,8 @@
     $("#draftList").innerHTML = list.length ? `<div class="tiles">${list.map((d) => {
       const fail = failedOf(d), review = drState === "review" && !fail, live = liveIds(d.brand_post)[0];
       // Scheduled: "On Metricool" + its time (VN first, ET in brackets); Approved: "Waiting to send".
-      const bad = unhosted(d), hostTag = bad ? `<span class="status-tag c-red" title="${esc(d.brand_post.host_error)}">Image not in repo</span>` : "";
-      const badge = hostTag + (drState === "scheduled" ? `<span class="status-tag c-green" title="Scheduled on Metricool (id ${esc(live?.id || "-")}); never sent again">On Metricool</span>` : drState === "approved" ? `<span class="status-tag c-amber" title="Approved, not on Metricool yet: the next Publish approved sends it">Waiting to send</span>` : "");
+      const bad = unhosted(d), hostTag = bad ? `<span class="status-text" data-state="error" title="${esc(d.brand_post.host_error)}">Image not in repo</span>` : "";
+      const badge = hostTag + (drState === "scheduled" ? `<span class="status-text" data-state="ok" title="Scheduled on Metricool (id ${esc(live?.id || "-")}); never sent again">On Metricool</span>` : drState === "approved" ? `<span class="status-text" data-state="waiting" title="Approved, not on Metricool yet: the next Publish approved sends it">Waiting to send</span>` : "");
       const posted = drState === "posted" && liveIds(d.brand_post)[0];
       const when = live && drState === "scheduled" ? vnEt(live.publication, live.timezone) : posted ? `Posted ${vnEt(posted.publication, posted.timezone)}` : drState === "approved" ? "Not on Metricool yet" : "";
       return tile({ id: d.id, img: draftThumb(d), title: titleOf(d), idHtml: idRow(d.id),
@@ -2046,7 +2046,7 @@
     }).join("")}</div>` : `<div class="meta">Nothing here.</div>`;
     // A tile is tied to its post by id (never by its position): tiles can be removed from the page at once and the list can change.
     wireTiles($("#draftList"), (i, card) => { const j = list.findIndex((x) => x.id === card?.dataset.id); if (j >= 0) openPreview(list[j], { list, i: j }); });
-    $$("#draftList .tile").forEach((card) => {
+    $$("#draftList .media-tile").forEach((card) => {
       for (const btn of $$("[data-act]", card)) btn.onclick = async () => {
         const d = list.find((x) => x.id === card.dataset.id), msg = $(".msg", card);
         if (!d) { loadDrafts(); return; }
@@ -2090,7 +2090,7 @@
   // Run tab name of a redo run (redo = { items, images, posts }): "Tạo lại 3 bài (12 ảnh)".
   function redoRunName(x) { const n = Number(x?.posts) || arr(x?.items).length; return `Redo ${n} posts${x?.images ? ` (${x.images} images)` : ""}`; }
   const redoLeft = (r) => (r.partial ? ` (${arr(r.images).length} images left)` : "");
-  const redoTag = (d) => (d.redo && canRedo(d) ? `<span class="status-tag c-amber" title="Waiting for whole-post redo${redoLeft(d.redo)}${d.redo.note ? " · " + esc(d.redo.note) : ""}">Whole-post redo</span>` : "");
+  const redoTag = (d) => (d.redo && canRedo(d) ? `<span class="status-text" data-state="waiting" title="Waiting for whole-post redo${redoLeft(d.redo)}${d.redo.note ? " · " + esc(d.redo.note) : ""}">Whole-post redo</span>` : "");
   const canRedo = (d) => !d.brand_post && d.status !== "rejected";
   function redoBarDraw(all) {
     const bar = $("#drRedoBar"), items = arr(all).filter((d) => d.redo && canRedo(d)), n = items.length, imgs = items.reduce((a, d) => a + arr(d.redo.images).length, 0);
@@ -2147,9 +2147,9 @@ function sizeLine(d) {
   return `${real} · ${parts} · ${verdict}${sc.tries > 1 ? ` · try ${sc.tries}` : ""}`;
 }
 function draftTags(d) {
-    const bp = d.brand_post, tag = (t, c = "") => `<span class="status-tag ${c}">${esc(t)}</span>`;
-    return tag(STATUS_TEXT[d.status] || d.status, STATUS_COLOR[d.status]) + (arr(d.problems).length ? tag(`${d.problems.length} check problems`, "c-red") : "")
-      + (bp ? tag(bp.media_url ? "Image hosted" : "Image not hosted", bp.media_url ? "c-green" : "c-amber") + tag(MC_TEXT[bp.metricool] || bp.metricool || "-", MC_COLOR[bp.metricool]) : "");
+    const bp = d.brand_post, tag = (t, c = "") => `<span class="status-text" data-state="${c}">${esc(t)}</span>`;
+    return tag(STATUS_TEXT[d.status] || d.status, STATUS_COLOR[d.status]) + (arr(d.problems).length ? tag(`${d.problems.length} check problems`, "error") : "")
+      + (bp ? tag(bp.media_url ? "Image hosted" : "Image not hosted", bp.media_url ? "ok" : "waiting") + tag(MC_TEXT[bp.metricool] || bp.metricool || "-", MC_COLOR[bp.metricool]) : "");
   }
   // Planned time: what Metricool was given (metricool_sent publication), else nothing yet.
   const plannedOf = (d) => { const m = arr(d.brand_post?.metricool_sent).find((x) => x.publication); return m ? `${String(m.publication).slice(0, 16).replace("T", " ")}${m.draft ? " (old draft)" : ""}` : "-"; };
@@ -2293,7 +2293,7 @@ function draftTags(d) {
       const langBar = opts.length > 1 ? `<nav class="tabs pv-langs" aria-label="Language">${opts.map((x, j) => `<button type="button" data-lang="${j}" aria-pressed="${x === o}">${esc(LANG_NAME(x.lang) || "?")} <span class="meta">${x.review ? "Review only" : "Posted"}</span></button>`).join("")}</nav>` : "";
       openOverlay(title, `<div class="pv-layout"><div class="pv-stage"><div class="pv-col">${langBar}${post && o ? card(post, o) : `<div class="meta">No channel enabled.</div>`}</div></div><div class="pv-side">${side(post, o)}</div></div>`,
         posts.length > 1 ? (step) => draw((k + step + posts.length) % posts.length) : null, chan + (nav ? itemNav(nav.i, nav.list.length) : ""), go);
-      if (nav) lbOnClose = () => focusCard("#draftList .tile", d.id);
+      if (nav) lbOnClose = () => focusCard("#draftList .media-tile", d.id);
       for (const b of $$("[data-item]", overlay)) b.onclick = () => go(Number(b.dataset.item));
       const sideBox = $(".pv-side", overlay);
       for (const b of $$("[data-act]", sideBox)) b.onclick = () => cancelDraft(sideBox, d, b.dataset.act, nav);

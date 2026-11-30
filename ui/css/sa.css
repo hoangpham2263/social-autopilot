@@ -93,6 +93,7 @@ textarea.prompt { font: var(--fs-s)/1.5 ui-monospace, SFMono-Regular, Menlo, Con
 #prTokenRow:not([hidden]) { display: flex; flex-direction: column; gap: 0.25rem; }
 #prTokenRow .tok-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 #prTokenRow .tok-row input { flex: 1 1 16rem; min-width: 0; }
+#prTokenRow .tok-row .pw-wrap { flex: 1 1 16rem; min-width: 0; width: auto; }
 
 /* multi-select dropdowns (<details>): same height and border as a select; the list floats over the page */
 details.select, #prBrandBox, #prSrcBox, #prPlatBox, #prAlbBox { position: relative; }
@@ -123,7 +124,7 @@ details.select.disabled > summary { background-color: var(--muted); color: var(-
 .btn[aria-pressed="true"]:not([data-variant]) { border-color: color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
 .btn .ico { flex: none; width: 1rem; height: 1rem; }
 .btn.update, .btn.reload { height: 2rem; padding: 0 0.625rem; border-radius: calc(var(--radius) * 0.8); }
-.tile .tile-foot .btn, .idrow .btn, .redo-post .btn, .ar-resbar .btn { height: 1.5rem; padding: 0 0.5rem; border-radius: calc(var(--radius) * 0.8); }
+.media-tile .tile-foot .btn, .idrow .btn, .redo-post .btn, .ar-resbar .btn { height: 1.5rem; padding: 0 0.5rem; border-radius: calc(var(--radius) * 0.8); }
 .ar-posts .btn { height: 1.25rem; padding: 0 0.375rem; border-radius: calc(var(--radius) * 0.8); }
 .seg { display: inline-flex; align-items: center; gap: 0.125rem; min-height: 2rem; padding: 0.125rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--muted) 40%, transparent); max-width: 100%; flex-wrap: wrap; }
 .seg .btn:not([data-variant]) { height: 1.75rem; border-color: transparent; background: none; color: var(--muted-foreground); }
@@ -156,11 +157,6 @@ button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textare
 .unlinked .row { display: flex; gap: 0.75rem; align-items: center; padding: 0.375rem 0; border-bottom: 1px solid var(--border); }
 .unlinked .row .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-head { display: flex; gap: 0.75rem; align-items: center; } .page-head h2 { font-size: var(--fs-page); }
-/* status = coloured text, no pill (ui-guidelines 1.4; same as hp.css .badge.status-*) */
-.status-tag { display: inline-flex; align-items: center; height: 1.25rem; padding: 0; border: 0; background: none; font-size: var(--fs-s); white-space: nowrap; color: var(--muted-foreground); }
-.status-tag.c-green { color: var(--emerald-700); }
-.status-tag.c-amber { color: var(--amber-700); }
-.status-tag.c-red { color: var(--destructive); }
 .dot { margin-right: 0.375rem; vertical-align: middle; }
 .dot-green { background: var(--emerald-500); } .dot-red { background: var(--destructive); } .dot-grey { background: color-mix(in srgb, var(--muted-foreground) 35%, transparent); } .dot-amber { background: var(--amber-500); } .dot-run { background: var(--primary); }
 h3 .dot.after { margin: 0 0 0 0.5rem; }
@@ -190,7 +186,7 @@ details.sec[open] > summary { margin-bottom: 0.75rem; }
 .bl-lk { display: inline-flex; vertical-align: middle; margin-left: 0.25rem; color: var(--amber-700); cursor: help; } .bl-lk:empty { display: none; }
 #prLoginHint { color: var(--amber-700); }
 .flow-check { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; } .flow-check[hidden] { display: none; }
-.flow-check.is-warn { color: var(--amber-700); } .flow-check.is-block { color: var(--destructive); } .flow-check .status-tag { color: inherit; }
+.flow-check.is-warn { color: var(--amber-700); } .flow-check.is-block { color: var(--destructive); } .flow-check .status-text { color: inherit; }
 
 /* ---- run progress and live panel ---- */
 .run-sum { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; }
@@ -239,16 +235,16 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0 0; max-he
 
 /* ---- card grids: Library and Posts (square image, title row, bottom row pinned) ---- */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.75rem, 1fr)); gap: 0.75rem; }
-.tile { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem; min-width: 0; cursor: pointer; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); text-align: left; font: inherit; color: inherit; }
-.tile:hover, .tile:focus-visible { border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
-.tile .tile-img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--muted); border: 1px solid var(--border); border-radius: 0.5rem; }
-.tile .tile-img.none { display: grid; place-items: center; color: var(--muted-foreground); border-style: dashed; }
-.tile .tile-title { display: flex; align-items: center; gap: 0.375rem; min-width: 0; white-space: nowrap; } .tile .tile-title .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile .tile-title .status-tag { flex: 0 0 auto; }
-.tile .tile-sub { color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 0.5rem; }
-.tile .tile-sub .ts-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .tile .tile-sub .ts-r { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
-.tile .tile-foot { margin-top: auto; display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 1.5rem; }
-.tile .tile-foot .who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
-.tile .msg:empty { display: none; }
+.media-tile { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem; min-width: 0; cursor: pointer; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); text-align: left; font: inherit; color: inherit; }
+.media-tile:hover, .media-tile:focus-visible { border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.media-tile .tile-img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--muted); border: 1px solid var(--border); border-radius: 0.5rem; }
+.media-tile .tile-img.none { display: grid; place-items: center; color: var(--muted-foreground); border-style: dashed; }
+.media-tile .tile-title { display: flex; align-items: center; gap: 0.375rem; min-width: 0; white-space: nowrap; } .media-tile .tile-title .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .media-tile .tile-title .status-tag { flex: 0 0 auto; }
+.media-tile .tile-sub { color: var(--muted-foreground); display: flex; justify-content: space-between; gap: 0.5rem; }
+.media-tile .tile-sub .ts-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .media-tile .tile-sub .ts-r { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
+.media-tile .tile-foot { margin-top: auto; display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 1.5rem; }
+.media-tile .tile-foot .who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
+.media-tile .msg:empty { display: none; }
 .av-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: var(--card); }
 .brand-av { width: 1.5rem; height: 1.5rem; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 0.5rem; border: 1px solid var(--border); background: var(--card); }
 .placeholder-media { aspect-ratio: 1 / 1; background: var(--muted); }
@@ -331,14 +327,18 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0 0; max-he
 #toasts { position: fixed; top: 1rem; right: 1rem; z-index: 90; display: flex; flex-direction: column; gap: 0.875rem; width: min(356px, calc(100vw - 2rem)); }
 .toast { padding: 1rem; border: 1px solid color-mix(in srgb, var(--destructive) 25%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--destructive) 10%, var(--popover)); color: var(--destructive); font-size: 13px; line-height: 1.5; cursor: pointer; }
 .toast.ok { border-color: var(--border); background: var(--popover); color: var(--popover-foreground); }
-.shade { position: fixed; inset: 0; z-index: 95; background: color-mix(in srgb, var(--foreground) 30%, transparent); backdrop-filter: blur(4px); display: grid; place-items: center; }
+.shade { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 1rem; background: color-mix(in srgb, var(--foreground) 30%, transparent); backdrop-filter: blur(8px); }
 html.dark :is(.lb, .shade, .scrim) { background: rgb(0 0 0 / 60%); }
 .scrim { background: color-mix(in srgb, var(--foreground) 30%, transparent); backdrop-filter: blur(4px); }
-.shade .dialog { position: static; display: block; inset: auto; transform: none; opacity: 1; width: min(28rem, 92vw); max-width: none; margin: 0; padding: 1.25rem; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--card-foreground); font-size: var(--fs-s); }
+/* the Update dialog built by core/assets/hub.js: the kit's .dialog-box panel; the button row is the footer band */
+.shade .dialog { --dialog-pad: 1.25rem; position: static; display: grid; gap: 1rem; inset: auto; transform: none; opacity: 1; width: calc(100% - 2rem); max-width: 32rem; margin: 0; padding: var(--dialog-pad); overflow: hidden; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--card-foreground); font-size: var(--fs); line-height: var(--lh); }
+@media (min-width: 40rem) { .shade .dialog { --dialog-pad: 1.5rem; } }
+.shade .dialog > * { position: static; display: block; translate: none; scale: none; width: auto; max-width: none; max-height: none; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; } /* basecoat styles every .dialog child as a panel: reset it */
 .shade .dialog .status { min-height: 2.75rem; }
-.shade .dialog .bar { height: 0.625rem; margin: 0.5rem 0 1.25rem; border-radius: 999px; background: var(--muted); overflow: hidden; }
+.shade .dialog .bar { height: 0.625rem; margin: 0; border-radius: 999px; background: var(--muted); overflow: hidden; }
 .shade .dialog .bar > span { display: block; width: 22%; height: 100%; background: var(--primary); animation: hub-marquee 2.2s linear infinite; }
-.shade .dialog .actions { justify-content: flex-end; }
+.shade .dialog .actions { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; margin: 0.25rem calc(var(--dialog-pad) * -1) calc(var(--dialog-pad) * -1); padding: 0.875rem var(--dialog-pad); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.shade .dialog .actions .btn { position: static; opacity: 1; height: 2.25rem; border-radius: var(--radius); padding: 0 0.875rem; font-size: var(--fs); }
 @keyframes hub-marquee { from { transform: translateX(-100%); } to { transform: translateX(460%); } }
 
 /* ---- small screens and states ---- */
