@@ -81,8 +81,7 @@ window.createSkillScan = function (ctx) {
     return out.join("");
   }
   const viewBody = (v) => `<details open><summary>Brief (brief.md)</summary><div class="md">${md(v.brief)}</div></details>
-    <details><summary>Rules${v.rules.length ? ` (${v.rules.length})` : ""}</summary>${v.rules.map((r) => `<div class="md"><div class="meta">${esc(r.name)}</div>${/.json$/i.test(r.name) ? `<pre>${esc(r.text)}</pre>` : md(r.text) || '<p class="muted">(empty)</p>'}</div>`).join("") || '<p class="muted">No rules files.</p>'}</details>
-    <details><summary>Context (context.md)</summary><div class="md">${md(v.context)}</div></details>`;
+    <details><summary>Rules${v.rules.length ? ` (${v.rules.length})` : ""}</summary>${v.rules.map((r) => `<div class="md"><div class="meta">${esc(r.name)}</div>${/.json$/i.test(r.name) ? `<pre>${esc(r.text)}</pre>` : md(r.text) || '<p class="muted">(empty)</p>'}</div>`).join("") || '<p class="muted">No rules files.</p>'}</details>`;
   const openSkillView = (v) => openView({ title: `Skill · ${esc(v.id)} <span class="meta">read only</span>`, details: viewBody(v) });
 
   // Diff of one file: side by side (before | after, a line pair per row) or unified; both line-number gutters; hunks split by a "…" row.

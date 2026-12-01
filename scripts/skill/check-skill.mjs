@@ -1,7 +1,7 @@
 // Kiểm tra skill theo chuẩn Agent Skills và khuôn dự án. Không sửa file; chỉ tạo lại thư mục chuẩn còn thiếu (git không lưu thư mục rỗng).
 // Chạy (từ thư mục tool): node scripts/skill/check-skill.mjs --brand <id> [--tool-ready]
 // --brand <id>: thương hiệu trong brands/<id> (bỏ trống chỉ được khi brands/ có đúng một thương hiệu; không thì báo lỗi kèm danh sách).
-// Phần lõi (SKILL.md, references/, templates/) kiểm ở gốc skill; mọi thứ của thương hiệu ở brands/<id>/ (project/ là hồ sơ; posts, published, covers, catalog.json, context.md cùng thư mục).
+// Phần lõi (SKILL.md, references/, templates/) kiểm ở gốc skill; mọi thứ của thương hiệu ở brands/<id>/ (brief.md, brand.json, rules/, sources/, assets/; xem _core/README.md).
 // --tool-ready: in thêm danh sách brands/<id>/brand.json + project.md còn thiếu cho tool social-autopilot (thiếu thì exit 1).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,13 +10,11 @@ const root = coreDir();
 
 const brand = resolveBrand();
 const bdir = brand.dir;
-const wdir = brand.dir;                                           // dữ liệu làm việc cùng thư mục thương hiệu
 const errors = [], warnings = [];
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');         // lõi dùng chung (gốc skill)
 const exists = p => fs.existsSync(path.join(root, p));
 const bread = p => fs.readFileSync(path.join(bdir, p), 'utf8');        // riêng thương hiệu (brands/<id>)
 const bexists = p => fs.existsSync(path.join(bdir, p));
-const wexists = p => fs.existsSync(path.join(wdir, p));
 
 // 1. Frontmatter (agentskills.io/specification + Claude best practices)
 const skill = read('SKILL.md');
@@ -61,13 +59,7 @@ empty.forEach(l => warnings.push('Ô bắt buộc còn trống: ' + l.replace(/^
 for (const d of ['sources/brand', 'sources/policies', 'sources/website', 'assets/logo', 'assets/social', 'assets/photos']) {
   if (!bexists(d)) fs.mkdirSync(path.join(bdir, d), { recursive: true });
 }
-for (const f of ['context.md']) {
-  if (!wexists(f)) errors.push(`Thiếu file ${path.relative(root, path.join(wdir, f)).split(path.sep).join('/')}`);
-}
 if (!bexists('sources/manifest.json')) errors.push(`Thiếu file skills/brands/${brand.id}/sources/manifest.json`);
-for (const f of ['agents/openai.yaml']) {
-  if (!exists(f)) errors.push(`Thiếu file ${f}`);
-}
 
 // 5. Khai báo social (brand.json, khuôn templates/social.json, dùng bởi tool social-autopilot)
 // Khuôn sai = LỖI. Thiếu dữ kiện cho tool = "thiếu" (in khi --tool-ready; thành LỖI khi enabled: true).

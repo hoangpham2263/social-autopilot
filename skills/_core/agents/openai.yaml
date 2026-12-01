@@ -1,4 +1,0 @@
-interface:
-  display_name: "Brand Content Skills"
-  short_description: "Content song ngữ theo từng thương hiệu (brands/<id>), đúng giọng và format"
-  default_prompt: "Dùng $brand-content-skills: chọn thương hiệu trong brands/ trước, rồi soạn bài song ngữ theo hồ sơ và format của thương hiệu đó."

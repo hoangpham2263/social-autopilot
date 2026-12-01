@@ -3,7 +3,7 @@
 //   workspace/skills-drafts/<id>/state.json          last scan time, parts, the draft waiting (if any), last error
 //   workspace/skills-drafts/<id>/<ts>/                crawl/ (snapshots), files/ (the proposed generated files), draft.json, diff.json, prompt.txt
 //   workspace/skills-history/<id>/<ts>/               the versions an Accept (or a data-only apply) replaced
-// What a scan may change: brief.md, context.md, brand.json (only the fields listed in its "_generated", default research.discovery keywords/hashtags/product_fit),
+// What a scan may change: brief.md (all sections except 10 and 11), brand.json (only the fields listed in its "_generated", default research.discovery keywords/hashtags/product_fit),
 // sources/website-products.json (data only, applied after validation), sources/policies|brand/*.txt. NEVER rules/**, skills/_core/**, brief.md sections 10 and 11,
 // or a <!-- manual:start --> ... <!-- manual:end --> block: the server restores those from the active version whatever the agent wrote.
 import fs from 'node:fs';
@@ -15,10 +15,10 @@ import { postsDir } from './posts.mjs';
 import { scanSite, PARTS } from './skill-scan.mjs';
 
 export { PARTS };
-export const GENERATED_FILES = ['brief.md', 'context.md', 'brand.json'];
+export const GENERATED_FILES = ['brief.md', 'brand.json'];
 export const DEFAULT_GENERATED_JSON = ['research.discovery.keywords', 'research.discovery.hashtags', 'research.discovery.product_fit'];
 const PROTECTED_HEAD = /^##\s+(10|11)\./;
-const TEXT_SOURCE = /^sources\/(policies|brand)\/[\w.-]+\.(txt|md)$/;
+const TEXT_SOURCE = /^sources\/(policies|brand)\/(?!style-samples\.txt$)[\w.-]+\.(txt|md)$/; // style-samples.txt is pasted by hand: a scan never writes it
 const MB = 1024 * 1024;
 
 export const draftsDir = (id) => path.join(workspace, 'skills-drafts', id);
@@ -184,7 +184,7 @@ export function buildPrompt({ id, ts, parts }) {
   for (const f of GENERATED_FILES) { const t = read(path.join(dir, f)); if (t !== null) { fs.mkdirSync(path.dirname(path.join(files, f)), { recursive: true }); fs.writeFileSync(path.join(files, f), t); } }
   const gens = (() => { const a = readJson(path.join(dir, 'brand.json'), {})._generated; return Array.isArray(a) && a.length ? a : DEFAULT_GENERATED_JSON; })().join(', ');
   const fill = (t, v) => t.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in v ? v[k] : m));
-  const vars = { BRAND: name, ID: id, PARTS: parts.join(', '), PARTS_DONE: parts.join(', '), DATE: ts.slice(0, 10), TODAY: today(), TOOL: toolRoot, CORE: core, CORE_SKILL: path.join(core, 'SKILL.md'), CORE_REFS: path.join(core, 'references') + path.sep, CORE_BRIEF: path.join(core, 'templates', 'brief.md'), CORE_JSON: path.join(core, 'templates', 'brand.json'), BRAND_FILES: ['brief.md', 'brand.json', 'context.md'].map((f) => path.join(dir, f)).join(', '), BRAND_RULES: path.join(dir, 'rules') + path.sep, STYLE_SAMPLES: path.join(dir, 'sources', 'brand', 'style-samples.txt'), BRAND_DIR: dir, CRAWL: crawl + path.sep, FILES: files + path.sep, GENERATED: gens, METRICOOL: metricoolText(metricoolBlog(id), crawl) };
+  const vars = { BRAND: name, ID: id, PARTS: parts.join(', '), PARTS_DONE: parts.join(', '), DATE: ts.slice(0, 10), TODAY: today(), TOOL: toolRoot, CORE: core, CORE_SKILL: path.join(core, 'SKILL.md'), CORE_REFS: path.join(core, 'references') + path.sep, CORE_BRIEF: path.join(core, 'templates', 'brief.md'), CORE_JSON: path.join(core, 'templates', 'brand.json'), BRAND_FILES: ['brief.md', 'brand.json'].map((f) => path.join(dir, f)).join(', '), BRAND_RULES: path.join(dir, 'rules') + path.sep, STYLE_SAMPLES: path.join(dir, 'sources', 'brand', 'style-samples.txt'), BRAND_DIR: dir, CRAWL: crawl + path.sep, FILES: files + path.sep, GENERATED: gens, METRICOOL: metricoolText(metricoolBlog(id), crawl) };
   vars.STEPS = parts.map((p, i) => `${i + 1}. ${fill(SCAN_STEPS[p], vars)}`).join('\n');
   const text = fill(fs.readFileSync(path.join(toolRoot, 'prompts', 'skill-scan.md'), 'utf8'), vars);
   fs.writeFileSync(path.join(d, 'prompt.txt'), text);
@@ -202,10 +202,8 @@ export function fakeAgent({ id, ts, tamper = false }) {
   brief = brief.replace(/(^## 12\.[^\n]*\n)/m, `$1${note}\n`);
   if (tamper) brief = brief.replace(/(^## 11\.[^\n]*\n)/m, '$1- ĐÃ BỊ SỬA bởi agent giả (phải bị khôi phục).\n');
   fs.writeFileSync(path.join(files, 'brief.md'), brief);
-  const ctx = `# Trạng thái hiện tại\n\nQuét ${day} (dry-run, nội dung mẫu).\n${facts.title ? `- Website: ${facts.title}\n` : ''}${facts.description ? `- ${facts.description}\n` : ''}`;
-  fs.writeFileSync(path.join(files, 'context.md'), ctx);
   if (tamper) { fs.mkdirSync(path.join(files, 'rules'), { recursive: true }); fs.writeFileSync(path.join(files, 'rules', 'manual.md'), 'xóa hết luật'); }
-  return { text: 'dry-run: wrote brief.md and context.md in the working copy.' };
+  return { text: 'dry-run: wrote brief.md in the working copy.' };
 }
 
 // ----- after the agent: protect, validate, diff -----
@@ -228,7 +226,7 @@ export function finalize({ id, ts, agentOk = true, agentText = '' }) {
     else if (r === 'brand.json') {
       try { const m = mergeBrandJson(activeText ?? '{}', draftText); if (m.ignored.length) notes.push(`brand.json: ignored changes to ${m.ignored.join(', ')} (not generated fields)`); if (m.text !== activeText && m.changed.length) put(r, m.text); }
       catch (e) { return done('failed', { error: `brand.json from the agent is not valid JSON: ${e.message}`, notes }); }
-    } else if (r === 'context.md' || TEXT_SOURCE.test(r)) put(r, draftText);
+    } else if (TEXT_SOURCE.test(r)) put(r, draftText);
     else notes.push(`${r}: ignored (a scan may not write this file)`);
   }
   const out = [];
@@ -305,7 +303,7 @@ const arr = (x) => (Array.isArray(x) ? x : []);
 export function viewBrand(id) {
   const dir = must(id);
   const rules = fs.existsSync(path.join(dir, 'rules')) ? walk(path.join(dir, 'rules')).map((f) => ({ name: rel(path.relative(dir, f)), text: (read(f) || '').slice(0, 60000) })) : [];
-  return { id, brief: (read(path.join(dir, 'brief.md')) || '').slice(0, 200000), context: read(path.join(dir, 'context.md')) || '', rules };
+  return { id, brief: (read(path.join(dir, 'brief.md')) || '').slice(0, 200000), rules };
 }
 export function createBrand({ name, site = '', id: wantId = '', metricool = null }) {
   const plain = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -328,7 +326,6 @@ export function createBrand({ name, site = '', id: wantId = '', metricool = null
   if (metricool) bj.metricool = { ...(bj.metricool || {}), ...metricool };
   put('brief.md', brief); put('brand.json', JSON.stringify(bj, null, 2) + '\n');
   put('rules/manual.md', `<!-- ${id}: hand-written rules of this brand (caption, image, hashtag, website line). A scan NEVER overwrites this file. -->\n`);
-  put('context.md', `# Trạng thái hiện tại\n\nCập nhật ${today()}. Chưa quét website.\n`);
   for (const d of ['sources/brand', 'sources/policies', 'sources/website', 'assets/logo', 'assets/social', 'assets/photos']) fs.mkdirSync(path.join(out, d), { recursive: true });
   spawnSync(process.execPath, [skillScript(out, 'manifest.mjs'), ...skillScriptArgs(out)], { cwd: toolRoot, encoding: 'utf8', windowsHide: true });
   return { id, dir: out, site };

@@ -1,4 +1,4 @@
-// Creates a brand in skills/brands/<slug>/ from the CORE templates (brand.json disabled, brief.md, rules/manual.md, context.md, sources/, assets/).
+// Creates a brand in skills/brands/<slug>/ from the CORE templates (brand.json disabled, brief.md, rules/manual.md, sources/, assets/).
 // node scripts/skill/new-brand.mjs "<Brand name>" [--site https://example.com]
 // The app's "Add brand" button does the same and then starts the first Scan latest. Existing folders are never overwritten.
 import { createBrand } from '../skill-draft.mjs';

@@ -359,7 +359,7 @@ export function syncMetricoolBrands(raw, now = new Date()) {
 
 // The skills live INSIDE the tool (skills/, a fixed folder in the tool; env SA_SKILLS_ROOT is test-only):
 //   <skillsRoot>/_core/            the shared CORE (SKILL.md, README.md, standard/, references/, templates/, agents/), read-only for the scan
-//   <skillsRoot>/brands/<id>/      one brand ("dir"): brand.json, brief.md, rules/ (manual.md = hand-written, never overwritten), context.md, sources/, assets/
+//   <skillsRoot>/brands/<id>/      one brand ("dir"): brand.json, brief.md, rules/ (manual.md = hand-written, never overwritten), sources/, assets/
 //   scripts/skill/                 the shared scripts (check-skill, check-post, clean-image, manifest, ...), called with --brand <id>
 // Posts, published, covers and the register are NOT here: they are the tool's runtime data under workspace/.
 export const BRAND_FILES = ['brief.md', 'brand.json'];

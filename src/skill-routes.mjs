@@ -3,7 +3,7 @@
 //   POST /api/skill/scan {brand, parts} crawl (plain HTTP, polite, capped) -> Products applied -> the agent writes a DRAFT -> check-skill -> diff
 //   GET  /api/skill/draft?brand=        the waiting draft with its readable diff
 //   POST /api/skill/accept|discard {brand}
-//   GET  /api/skill/view?brand=         read-only brief.md, context.md and rules
+//   GET  /api/skill/view?brand=         read-only brief.md and rules
 //   POST /api/skill/add-brand {name, site}   new brand from the CORE templates, then the first scan
 // One run at a time: a scan refuses while a run is active, and while a scan is crawling or waiting for its agent the Run page's buttons refuse (busy()).
 // SA_SKILL_SCAN_DRY=1 (tests / screenshots): a stand-in agent writes sample files, no real agent run starts.

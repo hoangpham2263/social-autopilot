@@ -50,11 +50,11 @@ export const EXTERNAL_TEXT = 'EXTRA STEP 1.4b External sources (do it after 1.4 
 // One SKILL line per brand in scope (all usable brands when none is given), A-Z, with its linked skill folder: the
 // terminal agent cannot pick a skill, so the prompt says where each one is.
 // The skills live inside the tool: the CORE is skills/_core (SKILL.md, references/, templates/), each brand is ONE folder skills/brands/<id>/ with
-// brief.md, brand.json, rules/ (manual.md = hand-written), context.md, sources/ and assets/. The agent reads ONLY that folder (never another brand's)
+// brief.md, brand.json, rules/ (manual.md = hand-written), sources/ and assets/. The agent reads ONLY that folder (never another brand's)
 // and runs the skill scripts from the tool folder (scripts/skill/, always with --brand <id>). Posts are tool data under workspace/, not skill files.
 export function skillLine(b) {
   const core = b.skillRoot, rel = (p) => path.relative(toolRoot, p).split(path.sep).join('/') || '.';
-  return `SKILL: ${b.id} → brand folder ${b.dir}; CORE ${core}. Read ${path.join(core, 'SKILL.md')} and ${path.join(core, 'references')} (shared rules), then ONLY this brand's folder: ${path.join(b.dir, 'brief.md')}, brand.json, rules/ (manual.md: hand-written rules, follow them), context.md. Never read another brand's folder. Skill scripts run from the tool folder with --brand ${b.id}, e.g. node scripts/skill/check-skill.mjs --brand ${b.id} --tool-ready (clean-image.mjs takes no --brand). Posts and runs are workspace/ data (${rel(path.join(toolRoot, 'workspace'))}), not skill files.`;
+  return `SKILL: ${b.id} → brand folder ${b.dir}; CORE ${core}. Read ${path.join(core, 'SKILL.md')} and ${path.join(core, 'references')} (shared rules), then ONLY this brand's folder: ${path.join(b.dir, 'brief.md')}, brand.json, rules/ (manual.md: hand-written rules, follow them). Never read another brand's folder. Skill scripts run from the tool folder with --brand ${b.id}, e.g. node scripts/skill/check-skill.mjs --brand ${b.id} --tool-ready (clean-image.mjs takes no --brand). Posts and runs are workspace/ data (${rel(path.join(toolRoot, 'workspace'))}), not skill files.`;
 }
 export function skillLines(brand = '', brands = discoverBrands().brands) {
   const list = brands.filter((b) => (brand ? b.id === brand : b.usable)).sort((a, b) => a.id.localeCompare(b.id));

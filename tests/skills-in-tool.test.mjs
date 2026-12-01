@@ -46,7 +46,7 @@ write(path.join(skills, '_core', 'SKILL.md'), '---\nname: brand-content-skills\n
 write(path.join(skills, '_core', 'templates', 'brief.md'), BRIEF.replace('# Demo', '# {{TEN_DU_AN}}').replace('Tên thương hiệu (*): Demo', 'Tên thương hiệu (*): {{TEN_DU_AN}}').replace(`${SITE}/`, ''));
 write(path.join(skills, '_core', 'templates', 'brand.json'), social({ brand: '{{TEN_DU_AN}}', enabled: false }));
 const B = path.join(skills, 'brands', 'demo');
-write(path.join(B, 'brief.md'), BRIEF); write(path.join(B, 'brand.json'), social()); write(path.join(B, 'context.md'), '# Trạng thái\n');
+write(path.join(B, 'brief.md'), BRIEF); write(path.join(B, 'brand.json'), social());
 write(path.join(B, 'rules', 'manual.md'), '# manual\nLuật viết tay: không bao giờ bị ghi đè.\n');
 write(path.join(B, 'sources', 'website-products.json'), JSON.stringify({ updated: '2026-01-01', site: SITE + '/', products: Array.from({ length: 12 }, (_, i) => ({ handle: 'p' + i, title: 'P' + i })) }));
 write(path.join(B, 'assets', 'photos', 'a.png'), 'x');
@@ -200,7 +200,7 @@ test('crawl: only the brand\'s own origin; an unreachable site fails cleanly', a
 const productsFile = path.join(B, 'sources', 'website-products.json');
 const setProducts = (n) => write(productsFile, JSON.stringify({ updated: '2026-01-01', site: SITE + '/', products: Array.from({ length: n }, (_, i) => ({ handle: 'old' + i, title: 'Old ' + i })) }));
 const crawl = (parts, extra = {}) => D.crawlPhase({ id: 'demo', parts, ...fast, ...extra });
-const reset = () => { fs.rmSync(path.join(ws, 'skills-drafts', 'demo'), { recursive: true, force: true }); write(path.join(B, 'brief.md'), BRIEF); write(path.join(B, 'brand.json'), social()); write(path.join(B, 'context.md'), '# Trạng thái\n'); setProducts(2); };
+const reset = () => { fs.rmSync(path.join(ws, 'skills-drafts', 'demo'), { recursive: true, force: true }); write(path.join(B, 'brief.md'), BRIEF); write(path.join(B, 'brand.json'), social()); setProducts(2); };
 
 test('Products only: validated, applied at once, the previous list kept in skills-history; no draft, no agent', async () => {
   setProducts(2);
@@ -254,7 +254,7 @@ test('text scan: a draft waits (status "draft", nothing changed yet); Accept app
   const brief = info.diff.files.find((f) => f.file === 'brief.md');
   assert.ok(brief.hunks.some((h) => h.lines.some((l) => l.t === '+' && /Quét website/.test(l.s))), 'a readable diff');
   const acc = D.acceptDraft('demo');
-  assert.ok(acc.accepted.includes('brief.md') && acc.accepted.includes('context.md'));
+  assert.ok(acc.accepted.includes('brief.md') && !acc.accepted.includes('context.md'));
   assert.match(read(path.join(B, 'brief.md')), /Quét website/);
   assert.equal(read(path.join(acc.history, 'brief.md')), BRIEF, 'the replaced version is in skills-history');
   assert.equal(read(path.join(B, 'rules', 'manual.md')), rules0);
@@ -310,14 +310,14 @@ test('nothing new: no draft; broken JSON from the agent: failed, never offered; 
 test('Accept refuses when the skill changed after the scan; Discard keeps everything as it was', async () => {
   reset();
   await writing();
-  write(path.join(B, 'context.md'), '# someone edited this meanwhile\n');
+  write(path.join(B, 'brief.md'), BRIEF + '\n- someone edited this meanwhile\n');
   assert.throws(() => D.acceptDraft('demo'), /changed since the scan/);
-  assert.equal(read(path.join(B, 'brief.md')), BRIEF);
+  assert.equal(read(path.join(B, 'brief.md')), BRIEF + '\n- someone edited this meanwhile\n');
   const ts = D.readState('demo').draft;
   assert.equal(D.discardDraft('demo').discarded, ts);
   assert.equal(D.readState('demo').draft, null); assert.equal(D.draftInfo('demo', ts).status, 'discarded');
   assert.throws(() => D.acceptDraft('demo'), /No draft/);
-  assert.equal(read(path.join(B, 'context.md')), '# someone edited this meanwhile\n');
+  
 });
 
 test('validation (check-skill on a staged copy): a failing check keeps the draft out; the real check-skill passes on the tool\'s own skills', async () => {
@@ -350,7 +350,7 @@ test('Add brand: a folder from the CORE templates, the website filled in, never 
   const d = path.join(skills, 'brands', 'nova-studio');
   assert.equal(JSON.parse(read(path.join(d, 'brand.json'))).enabled, false);
   assert.match(read(path.join(d, 'brief.md')), /Website \(\*\): https:\/\/nova\.test/);
-  for (const f of ['rules/manual.md', 'context.md', 'sources/brand', 'assets/logo']) assert.ok(fs.existsSync(path.join(d, f)), f);
+  for (const f of ['rules/manual.md', 'sources/brand', 'assets/logo']) assert.ok(fs.existsSync(path.join(d, f)), f);
   assert.throws(() => D.createBrand({ name: 'Nova Studio' }), /already exists/);
   assert.throws(() => D.createBrand({ name: 'X', site: 'ftp://x' }), /Website/);
   assert.throws(() => D.createBrand({ name: '' }), /required/);
