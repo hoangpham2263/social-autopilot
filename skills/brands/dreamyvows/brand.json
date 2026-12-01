@@ -108,6 +108,24 @@
         "en"
       ],
       "enabled": true
+    },
+    {
+      "network": "instagram",
+      "account": "dreamyvows_official",
+      "url": "https://www.instagram.com/dreamyvows_official/",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
+    },
+    {
+      "network": "linkedin",
+      "account": "urn:li:organization:144158074",
+      "url": "https://www.linkedin.com/company/144158074",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
     }
   ],
   "language_policy": {

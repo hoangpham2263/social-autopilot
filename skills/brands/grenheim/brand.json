@@ -111,6 +111,33 @@
         "en"
       ],
       "enabled": true
+    },
+    {
+      "network": "instagram",
+      "account": "grenheim_official",
+      "url": "https://www.instagram.com/grenheim_official/",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
+    },
+    {
+      "network": "linkedin",
+      "account": "urn:li:organization:144157059",
+      "url": "https://www.linkedin.com/company/144157059",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
+    },
+    {
+      "network": "youtube",
+      "account": "UCs1YLGPftAt9Vq3uOxPejFA",
+      "url": "https://www.youtube.com/channel/UCs1YLGPftAt9Vq3uOxPejFA",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
     }
   ],
   "language_policy": {

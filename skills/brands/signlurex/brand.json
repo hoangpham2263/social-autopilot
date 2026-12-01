@@ -105,6 +105,15 @@
         "en"
       ],
       "enabled": true
+    },
+    {
+      "network": "linkedin",
+      "account": "urn:li:organization:144153131",
+      "url": "https://www.linkedin.com/company/144153131",
+      "lang": [
+        "en"
+      ],
+      "enabled": false
     }
   ],
   "language_policy": {
