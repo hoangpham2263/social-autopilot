@@ -383,7 +383,13 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 :root { --topbar-h: 48px; --bar-h: var(--topbar-h); }
 .topbar { min-height: var(--topbar-h); box-sizing: border-box; }
 .page { min-height: calc(100vh - var(--topbar-h)); }
-@media (max-width: 26rem) { :root:has(.run-chip:not([hidden])) { --topbar-h: 85px; } }
+@media (max-width: 26rem) {
+  .topbar:has(.run-chip:not([hidden])) { flex-wrap: nowrap; row-gap: 0; padding-block: 0; }
+  .topbar:has(.run-chip:not([hidden])) .controls { display: flex; min-width: 0; }
+  .topbar .controls > .run-chip { order: 0; flex: 0 1 auto; width: var(--ctl-h); min-width: var(--ctl-h); justify-content: center; padding: 0; margin-right: 0; }
+  .topbar .run-chip-t { display: none; } /* 320px: the chip is the dot only (full text stays in its tooltip), the top bar stays 48px */
+  .topbar .crumbs { flex: 1 1 0; overflow: hidden; }
+}
 .page-header { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; min-height: var(--ctl-h); }
 .page-header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-header > div { min-width: 0; }
