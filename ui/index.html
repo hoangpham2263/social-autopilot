@@ -187,9 +187,8 @@
     <section class="card"><header><h2>Requirements</h2><div class="card-actions"><button class="btn" type="button" id="setRecheck"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Re-check</button></div></header><section>
       <dl class="kv" id="setReqs"><dt>Node.js</dt><dd class="meta">Checking…</dd></dl>
     </section></section>
-    <section class="card"><header><h2>Tool settings</h2></header><section>
+    <section class="card"><header><h2>Tool settings</h2><div class="card-actions"><button class="btn" type="button" id="settingsEdit">Edit</button></div></header><section>
       <div id="settingsView"></div>
-      <div class="row-actions"><button class="btn" type="button" id="settingsEdit">Edit</button></div>
       <div id="settingsEditor" hidden>
         <form id="settingsForm"></form>
         <div class="row-actions"><button class="btn" type="button" id="settingsSave" title="Saved to this machine's workspace/settings.json">Save</button></div>
@@ -259,6 +258,8 @@
     $(`#page-${page}`).append($("#appFoot")); // footer sits after the page content, not pinned to the window
     for (const b of $$("#tabs button")) b.setAttribute("aria-pressed", String(b.dataset.page === (page === "brand" ? "overview" : page)));
     store.set("page", page === "brand" ? "overview" : page);
+    if (page === "brand") document.body.dataset.crumb = $("#brandTitle").textContent || curBrandId; else delete document.body.dataset.crumb;
+    try { window.saCrumbs(); } catch {}
     // The address keeps the place: ?page=<page> (and &brand=<id> on a brand page), so a reload or a shared link comes back to the same view.
     { const q = new URLSearchParams(); q.set("page", page); if (page === "brand" && curBrandId) q.set("brand", curBrandId); history.replaceState(null, "", location.pathname + "?" + q); }
     ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
@@ -340,7 +341,7 @@
       const st = x?.store, d = x?.drafts || {}, mc = x?.metricool || {};
       const working = num(d, "needs_prompt") + num(d, "generating") + num(d, "needs_caption"), failed = num(d, "check_failed") + num(d, "image_failed");
       const parts = (list) => list.filter(Boolean).join(" · ");
-      const none = `<span class="muted">No posts yet</span>`, needed = Number(x?.plan?.need) || 0;
+      const none = `No posts yet`, needed = Number(x?.plan?.need) || 0;
       const kho = st?.total ? parts([`<a href="#" data-go="store" data-brand="${esc(id)}">${st.total} posts</a>`, `${st.ready ?? st.new} ready`, st.cooling && `${st.cooling} cooling`, st.rejected && `${st.rejected} removed`, needed > 0 && st.new < needed && `<span class="status-text" data-state="waiting" title="Library has fewer posts than the plan needs (${needed})">short by ${needed - st.new}</span>`]) : none;
       // Today in the brand's timezone: posts the tool scheduled for today, and drafts it created today.
       const tz = m.timezone || s?.timezone || "", dayOf = (v) => { try { return new Date(v).toLocaleDateString("sv-SE", { timeZone: tz || undefined }); } catch { return String(v).slice(0, 10); } };
@@ -362,9 +363,9 @@
         <dl class="kv">
           ${x ? `<dt>Posts</dt><dd class="pcs">${posts}</dd>` : ""}
           ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))}</dd>` : ""; })()}
-          ${s ? SK.block(s.id) : ""}
           </dl>
         ${miss.length || tips.length ? `<details class="issues"><summary>${miss.length ? miss.length + " missing" : ""}${miss.length && tips.length ? " · " : ""}${tips.length ? tips.length + (tips.length === 1 ? " note" : " notes") : ""}</summary><ul class="missing flush">${[...miss, ...tips].map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>` : ""}
+        ${s ? SK.block(s.id) : ""}
       </div>`;
     };
     const acc = b.metricool || {};
@@ -411,7 +412,7 @@
     const srcRow = (x, kind, note = "added in the tool") => {
       const inSkillOff = kind === "skill" && !x.enabled;
       const tip = inSkillOff ? "Off in the skill: turn it on in the skill folder" : "Tick = crawled";
-      return `<div class="slot" data-kind="${kind}" data-id="${esc(x.id)}"><input type="checkbox"${!inSkillOff && !off.has(x.id) ? " checked" : ""}${inSkillOff ? " disabled" : ""} title="${esc(tip)}"><span class="src-url" title="${esc(x.url)}">${esc(x.name || x.id)}<span class="bl-lk" data-p="${esc(blPlat(x))}"></span>${kind === "tool" && note !== "added in the tool" ? ` <span class="meta">(${esc(note)})</span>` : ""}</span><span class="meta src-reg"><span class="dot ${(REG[regs[x.id]?.status] || REG.none)[1]}"></span>${esc(regLine(regs[x.id]))}</span>${regs[x.id] && regs[x.id].status !== "none" ? `<button class="btn" type="button" data-recrawl="1" title="Treat this source as never crawled: the next run collects it fully again, to the end of the page (nothing is deleted)">Recrawl</button>` : ""}${kind === "tool" ? `<button class="btn" type="button" data-rmsrc="1">Remove</button>` : ""}</div>`;
+      return `<div class="slot" data-kind="${kind}" data-id="${esc(x.id)}"><input type="checkbox"${!inSkillOff && !off.has(x.id) ? " checked" : ""}${inSkillOff ? " disabled" : ""} title="${esc(tip)}"><span class="src-url" title="${esc(x.url)}">${esc(x.name || x.id)}<span class="bl-lk" data-p="${esc(blPlat(x))}"></span>${kind === "tool" && note !== "added in the tool" ? ` <span class="meta">(${esc(note)})</span>` : ""}</span><span class="meta src-reg" title="${esc(regLine(regs[x.id]))}"><span class="dot ${(REG[regs[x.id]?.status] || REG.none)[1]}"></span>${esc(regLine(regs[x.id]))}</span><span class="slot-acts">${regs[x.id] && regs[x.id].status !== "none" ? `<button class="btn" type="button" data-recrawl="1" title="Treat this source as never crawled: the next run collects it fully again, to the end of the page (nothing is deleted)">Recrawl</button>` : ""}${kind === "tool" ? `<button class="btn" type="button" data-rmsrc="1">Remove</button>` : ""}</span></div>`;
     };
     const rows = [...arr(skill.research?.sources).filter((x) => x && x.id).map((x) => srcRow(x, "skill")), ...editing.added.map((x) => srcRow(x, "tool"))];
     // Posting times are automatic (Metricool's best times, else the research table); channels are the Metricool brand's.
@@ -450,7 +451,7 @@
         const res = await postJson("/api/source-recrawl", { brand: id, source: row.dataset.id }).catch(() => offline);
         if (res.error) { $("#brandMsg").innerHTML = errLine(res.error); return; }
         $("#brandMsg").innerHTML = `<span class="ok-text">${esc(row.dataset.id)} will be collected fully again on the next run.</span>`;
-        $(".src-reg", row).innerHTML = `<span class="dot dot-grey"></span>${esc(regLine(res.registry))}`;
+        $(".src-reg", row).innerHTML = `<span class="dot dot-grey"></span>${esc(regLine(res.registry))}`; $(".src-reg", row).title = regLine(res.registry);
         e.target.remove();
         return;
       }
@@ -611,7 +612,7 @@
           <dt>Captured</dt><dd>${esc(String(it.captured || "—").slice(0, 16).replace("T", " "))}</dd>
           <dt>Images</dt><dd>${imgs.length}${it.media_type ? ` · ${esc(it.media_type)}` : ""}${it.caption_empty ? ` · no caption` : ""}</dd>
           ${it.main_product ? `<dt>Product</dt><dd>${esc(it.main_product)}</dd>` : ""}${it.price_seen ? `<dt>Price seen</dt><dd>${esc(it.price_seen)}</dd>` : ""}
-          ${usesN(it) ? `<dt>Used for</dt><dd><ul class="sp-dups">${arr(it.uses).map((u) => `<li>${esc(u.draft || u.idea || "?")}${u.scene ? ` · ${esc(u.scene)}` : ""}${u.sign_text ? ` · "${esc(u.sign_text)}"` : ""}${u.image_mode === "scene-swap" ? " · scene-swap" : ""} · ${esc(String(u.at || "").slice(0, 10))}</li>`).join("")}</ul></dd>` : ""}
+          ${usesN(it) ? `<dt>Used for</dt><dd><ul class="sp-dups">${arr(it.uses).map((u) => `<li>${esc(u.draft || u.idea || "?")}${u.scene ? ` · ${esc(u.scene)}` : ""}${u.sign_text ? ` · "${esc(u.sign_text)}"` : ""}${u.image_mode === "scene-swap" ? " · scene-swap" : ""} · <span class="nw">${esc(String(u.at || "").slice(0, 10))}</span></li>`).join("")}</ul></dd>` : ""}
         </dl>
         <div><div class="meta">Duplicates</div>${dups.length || merged > 1 ? `<ul class="sp-dups">${merged > 1 ? `<li>One post, ${merged} links (merged when captured)</li>` : ""}${dups.map((x) => `<li>${esc(x.reason)}${x.detail ? ` (${esc(x.detail)})` : ""} · ${esc(x.source)} · ${esc(String(x.at).slice(0, 10))}${x.post_url ? ` · ${link(x.post_url, "duplicate")}` : ""}</li>`).join("")}</ul>` : `<div class="meta">No duplicates.</div>`}</div>
         <div class="reject-box" data-box="rejected" hidden><input type="text" placeholder="Reason (optional, e.g. used enough)"><button class="btn" type="button" data-confirm>Confirm remove</button></div>
@@ -813,7 +814,7 @@
   function extHint() {
     const sc = isResearch(prMode) && !prBlock ? srcScope() : null, names = sc ? sc.ext.map((b) => b.name || b.id) : [];
     // No ticked source (or a brand with no sources) and the skill enables discovery: the run is an automatic keyword research.
-    const auto = sc && discoveryOnly(sc).length ? "No source ticked: keyword search" : "";
+    const auto = sc && discoveryOnly(sc).length ? "Keyword search only" : "";
     extHintText = auto || (!names.length ? "" : sc.total === 0 ? "All sources done: looking for new ones" : `All sources done for ${names.join(", ")}: looking for new ones`);
     try { syncRunUi(); } catch {} // the hint of this run is folded into the one line beside the buttons
   }
@@ -1135,7 +1136,7 @@
     const parts = []; let level = "ok", short = "";
     if (want && !acc.includes(want)) { level = "block"; short = `Flow account ${want} is not signed in to ${prof}`; parts.push(`Flow account ${want} is not signed in to ${prof} (found: ${acc.join(", ")}). Fix: choose an account of this profile in the Google account for Flow field, sign ${want} in to this profile, or choose another profile.`); }
     if (acc.length > 1) { if (level === "ok") level = "warn"; parts.push(`This profile has ${acc.length} accounts: Google may lock the whole profile; use a profile with a single account for Flow.` + (want ? "" : " No Flow account chosen: Flow opens the first account.")); }
-    if (level === "ok") parts.push(`${prof} has 1 account: Flow uses ${want || acc[0]}.`);
+    if (level === "ok") parts.push(`Flow uses ${want || acc[0]}`);
     return { level, text: parts.join(" "), short };
   }
   // This Run / the stopped run to continue makes images in Google Flow.
@@ -1178,6 +1179,7 @@
     // Continue the previous run (GET /api/agent-run resume): enabled only when the last run stopped / failed midway; same inputs, only the missing work.
     { const rs = r?.resume, ok = !!rs?.available && !busy && !noCli && claude, btn = $("#prResume");
       const what = rs?.available ? rs.redo ? `${redoRunName(rs.redo)} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : `${{ research: "Research", create: "Create & publish", publish: "Publish approved" }[rs.mode] || rs.mode}${rs.brands?.length ? " · " + rs.brands.join(", ") : ""} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : "";
+      btn.hidden = !rs?.available;
       setDisabled(btn, !ok, busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : rs?.available ? (noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : "Choose the Claude Code or Antigravity Agent") : "No stopped run to continue: the last run finished or none was started from the app");
       if (ok) btn.title = `Continues the previous run with the same options, without redoing finished work: ${what}`; }
     { const st = stockInfo(); if (st.zero) setDisabled($("#prRunNow"), true, st.msg); }
@@ -1543,9 +1545,9 @@
   const flowAccountFor = (prof, cur = "") => {
     const a = arr(prof?.accounts).map((x) => String(x).toLowerCase()), c = String(cur || "").toLowerCase();
     if (!a.length) return { acc: c, note: "" };
-    if (a.length === 1) return { acc: a[0], note: a[0] === c ? "" : `Flow account from profile ${prof.folder}: ${a[0]} (the only account of the profile).` };
-    if (a.includes(c)) return { acc: c, note: `${prof.folder} has ${a.length} accounts: keeping ${c} for Flow (use a profile with a single account for Flow).` };
-    return { acc: "", note: `${prof.folder} has ${a.length} accounts: no Flow account chosen yet, choose one in the Google account for Flow field (use a profile with a single account for Flow).` };
+    if (a.length === 1) return { acc: a[0], note: a[0] === c ? "" : `Flow account: ${a[0]}` };
+    if (a.includes(c)) return { acc: c, note: `${a.length} accounts: Flow keeps ${c}` };
+    return { acc: "", note: `${a.length} accounts: choose the Flow account` };
   };
   // Saves browser.flow_account only (the rest of the settings unchanged). Returns the error text or "".
   const saveFlowAccount = async (email) => {
@@ -1570,7 +1572,7 @@
       { const row = $("#prTokenRow"), tm = $("#prTokenMsg"), inp = $("#prChromeToken"), prof = profileList.find((x) => x.folder === cp.value);
         row.hidden = bm.value !== "extension" || !cp.value;
         inp.placeholder = prof?.token_saved ? "Token saved: paste a new token to replace it" : "Paste the extension token of this profile";
-        tm.textContent = prof?.token_saved ? "Token saved for " + cp.value + ": runs need no Connect click. If the extension changes its token, paste the new one and press Save token, or Remove token." : "No token for " + cp.value + ": click Connect on every run (as usual)."; }
+        tm.textContent = prof?.token_saved ? "Token saved for " + cp.value : "No token: click Connect on every run"; }
       if (!inst.hidden) msg.textContent = "This profile has no Playwright extension: the tool will not run until you install it (button above) or choose another profile.";
       // On load: the saved Flow account is not signed in to the saved profile -> follow the profile (once per profile/account pair).
       { const prof = profileList.find((x) => x.folder === savedProfile), want = String(r.flow_account || "").toLowerCase(), key = savedProfile + "|" + want;
@@ -1603,7 +1605,7 @@
       $("#prChromeToken").value = "";
       if (r.error) { $("#prTokenMsg").textContent = r.error; return; }
       await loadProfiles();
-      $("#prTokenMsg").textContent = (r.token_saved ? "Token saved for " + cp.value + ": runs need no Connect click." : "Token removed for " + cp.value + ": click Connect on every run.") + " You can replace or remove it at any time.";
+      $("#prTokenMsg").textContent = (r.token_saved ? "Token saved for " + cp.value + "." : "Token removed for " + cp.value + ".");
     };
     const tokSubmit = () => { const t = $("#prChromeToken").value.trim(); if (t) tokSave(t); else { $("#prTokenMsg").textContent = "Paste the token (from the Playwright MCP Bridge page of this profile), then press Save token."; $("#prChromeToken").focus(); } };
     $("#prTokenSave").addEventListener("click", tokSubmit);

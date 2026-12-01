@@ -35,13 +35,16 @@
   // breadcrumb follows the pressed tab (the app script sets aria-pressed on the sidebar buttons)
   var NAMES = { overview: "Overview", store: "Library", posts: "Posts", run: "Run", log: "Log", settings: "Settings" };
   var crumbs = function () {
-    var on = $('#tabs [aria-pressed="true"]'), key = on && on.dataset.page, name = document.body.dataset.crumb || NAMES[key] || "Overview";
+    var on = $('#tabs [aria-pressed="true"]'), key = on && on.dataset.page, sub = document.body.dataset.crumb, name = sub || NAMES[key] || "Overview";
     var chev = '<li class="sep" aria-hidden="true">/</li>';
-    $("#crumbs").innerHTML = '<ol><li class="root"><a href="#" id="crumbHome">Social Autopilot</a></li>' + chev + '<li><span aria-current="page">' + esc(name) + "</span></li></ol>";
-    $("#crumbHome").onclick = function (e) { e.preventDefault(); var b = $('#tabs [data-page="overview"]'); if (b) b.click(); else location.href = "/"; };
+    // a sub-page (a brand) shows Social Autopilot / Overview / <name>: Overview goes back
+    $("#crumbs").innerHTML = '<ol><li class="root"><a href="#" id="crumbHome">Social Autopilot</a></li>' + chev + (sub ? '<li><a href="#" id="crumbUp">Overview</a></li>' + chev : "") + '<li><span aria-current="page">' + esc(name) + "</span></li></ol>";
+    var home = function (e) { e.preventDefault(); var b = $('#tabs [data-page="overview"]'); if (b) b.click(); else location.href = "/"; };
+    $("#crumbHome").onclick = home; if ($("#crumbUp")) $("#crumbUp").onclick = home;
     closeDrawer();
   };
   new MutationObserver(crumbs).observe($("#tabs"), { attributes: true, attributeFilter: ["aria-pressed"], subtree: true });
+  window.saCrumbs = crumbs;
   crumbs();
 
   // Settings: network access (GET /api/network) and the password (POST /api/password)
@@ -60,7 +63,7 @@
       var link = function (u) { return '<a class="mono" href="' + esc(u) + '">' + esc(u) + "</a>"; };
       var first = n.primary || (n.urls && n.urls[0]) || "";
       var others = (n.urls || []).filter(function (u) { return u !== first; });
-      var main = first ? '<div class="url-list">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">' + window.icon("copy", "ico") + 'Copy</button></div>' : '<span class="muted">No network address found</span>';
+      var main = first ? '<div class="url-copy">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">' + window.icon("copy", "ico") + 'Copy</button></div>' : '<span class="muted">No network address found</span>';
       $("#saNetworkBody").innerHTML =
         row("Mode", "", '<span class="status-text">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
         (n.lan ? row("Address", "", main) : "") +

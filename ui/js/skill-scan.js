@@ -39,8 +39,8 @@ window.createSkillScan = function (ctx) {
   // The block as HTML. s = the skill (brand) object of /api/brands; used inside a <dl> as dt/dd on the card, or alone on the brand page (wrap = true).
   function block(id, { wrap = false } = {}) {
     const b = status.brands?.[id];
-    const inner = `<div class="skill-box" data-skill="${esc(id)}"${wrap ? " data-page" : ""}>${boxInner(id, b, wrap)}</div>`;
-    return wrap ? inner : `<dt>Skill</dt><dd>${inner}</dd>`;
+    // Brand page (wrap): the box alone. Overview card: the box sits after the rows, anchored to the card bottom.
+    return `<div class="skill-box${wrap ? "" : " skill-foot"}" data-skill="${esc(id)}"${wrap ? " data-page" : ""}>${boxInner(id, b, wrap)}</div>`;
   }
   function boxInner(id, b, page = false) {
     if (!b) return `<span class="muted">No skill status yet</span>`;
@@ -52,7 +52,7 @@ window.createSkillScan = function (ctx) {
     const last = b.last_scan ? `scanned ${ago(b.last_scan)}` : "never scanned";
     const dis = cur || other ? " disabled" : "";
     // One row: chip, last scan, Scan latest, View (icon); Changes / Accept / Discard only while a draft waits.
-    return `<div class="skill-line"><span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span>
+    return `<div class="skill-line">${page ? "" : `<span class="skill-lab">Skill</span>`}<span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span>
       <span class="skill-acts">
         <button class="btn" type="button" data-variant="soft" data-sk-scan title="Scans everything (products, store info, brand voice) from the brand's own website. Products update at once; text changes wait for Accept"${dis}>${icon("refresh", "ico")}<span>Scan latest</span></button>
         ${draft ? `<button class="btn" type="button" data-variant="outline" data-sk-diff>Changes</button><button class="btn primary" type="button" data-sk-accept${cur ? " disabled" : ""}>Accept</button><button class="btn" type="button" data-variant="outline" data-sk-discard${cur ? " disabled" : ""}>Discard</button>` : ""}
