@@ -29,6 +29,12 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Nên: giữ câu ngắn, nói thẳng như web ("Type your words, pick a font and colors, and watch your sign light up"); gọi đúng tên nút/trang web: "Design your sign", "Upload your logo", "Send your picture", "Get a quote"; nêu bước khách làm (gõ chữ, chọn font/màu/cỡ, duyệt proof)
 - Tránh: em dash trong chữ hiển thị; từ phóng đại (best, #1, amazing); nói như đã có review khách
 - Từ/cụm không dùng:
+- Góc nhìn và cách gọi khách (we / I, you / tên, trang trọng hay thân mật):
+- Nhịp câu và cấu trúc (từ/câu, đoạn, cách mở và kết bài, bài blog, caption):
+- Từ vựng hay dùng (kèm số lần thấy), chủ đề và dịp lặp lại, điều hay hứa và bằng chứng đi kèm:
+- Emoji, hashtag, kiểu CTA (động từ, vị trí, link hay DM):
+- Câu mẫu nguyên văn (5-8 câu, mỗi câu kèm URL hoặc id bài nguồn; không diễn giải):
+- Độ tin cậy mẫu: high | medium | low (số mẫu từng loại nguồn: bài tự viết, blog, trang, mô tả sản phẩm)
 
 ## 4. Khách hàng
 - Nhóm khách chính (*): cưới và cặp đôi; phòng ngủ và nhà; bar, shop, salon, cafe; sinh nhật và tiệc (About web 2026-11-20)
