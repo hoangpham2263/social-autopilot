@@ -424,3 +424,5 @@ input:focus:not([type=checkbox]):not([type=radio]), select:focus, textarea:focus
 #prLogins .bl-head .btn { margin-left: 0; } #prLogins .bl-head b { margin-right: auto; }
 @media (max-width: 40rem) { .cards .kv { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: start; } .cards .kv dt { padding-top: 0.125rem; } .cards .head-row { flex-wrap: wrap; } }
 .shade .dialog > div.actions { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; }
+/* A segmented control is one outline: the active segment is a filled chip without a second border inside it. */
+.segmented > button, .segmented > .btn, .segmented > a { border-color: transparent; }
