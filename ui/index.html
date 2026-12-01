@@ -362,7 +362,7 @@
         <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)}</span>`).join(" ") || "<span class=\"muted\">No channels</span>"}</div>
         <dl class="kv">
           ${x ? `<dt>Posts</dt><dd class="pcs">${posts}</dd>` : ""}
-          ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))}</dd>` : ""; })()}
+          ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return `<dt>Next post</dt><dd>${next ? esc(String(next).replace("T", " ").slice(0, 16)) : "<span class=\"muted\">None</span>"}</dd>`; })()}
           </dl>
         ${miss.length || tips.length ? `<details class="issues"><summary>${miss.length ? miss.length + " missing" : ""}${miss.length && tips.length ? " · " : ""}${tips.length ? tips.length + (tips.length === 1 ? " note" : " notes") : ""}</summary><ul class="missing flush">${[...miss, ...tips].map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>` : ""}
         ${s ? SK.block(s.id) : ""}
