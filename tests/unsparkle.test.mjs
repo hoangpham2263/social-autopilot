@@ -147,3 +147,13 @@ test('a star across a sharp edge with different luminance on both sides is remov
   assert.ok(maxDiff(clean, shown) < 20, `left ${maxDiff(clean, shown)}`);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Math.abs(x - (W - 101)) > 40 || Math.abs(y - (H - 101)) > 40) for (let c = 0; c < 3; c++) assert.equal(shown.data[(y * W + x) * 4 + c], outside[(y * W + x) * 4 + c]);
 });
+
+// A clearly stronger veil (0.5, seen on dark Antigravity-Flow files) is measured and undone, not forced to the usual 0.30 (that left a star behind).
+test('a star with a strong veil (0.5) is removed too', () => {
+  const clean = gradient(), shown = gradient();
+  addStar(shown, 0.5);
+  const r = removeSparkle(shown, { assumePresent: true });
+  assert.equal(r.applied, true);
+  assert.ok(r.alpha > 0.4, `alpha ${r.alpha}`);
+  assert.ok(maxDiff(clean, shown) < 26, `left ${maxDiff(clean, shown)}`);
+});

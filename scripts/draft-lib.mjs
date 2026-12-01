@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { cleanProblems } from './image-clean.mjs';
+import { decodeImage, removeSparkle } from './image/unsparkle.mjs';
 import { readStore, postKey } from './store.mjs';
 import { ideaSignProblems, promptProblems, signCheckProblems, WORKFLOW_VERSION, draftSignMode } from './signtext.mjs';
 import { loadBrand, readJson, brandSocial, projectField, hasHidden, sharedWords, aiLabelHits, brandLanguages, reviewLanguages } from './lib.mjs';
@@ -80,6 +81,23 @@ export function captionTextProblems(draft, f, text, { website = '', tag = '', re
   return problems;
 }
 
+// Google's star left on a Flow/Antigravity-Flow picture (an old remover missed it or painted a dark copy at the wrong place): the current
+// detector must find nothing. Only a clear star match blocks; a weak/pill hit is a warning (soft blur can look like a pill).
+export function markProblems(dir, status = {}) {
+  const problems = [], warnings = [];
+  for (const f of Object.keys(status.flow_images || {})) {
+    const file = path.join(dir, f);
+    if (!fs.existsSync(file)) continue;
+    try {
+      const r = removeSparkle(decodeImage(fs.readFileSync(file)), { assumePresent: false });
+      if (!r.applied) continue;
+      if (r.kind === 'star' && r.method === 'detected') problems.push(`${f}: Google's star is still on the picture (right ${Math.round(r.right)} px, bottom ${Math.round(r.bottom)} px): draft.mjs register-image --id <draft> --n <k> --from <its -flow-original file>`);
+      else warnings.push(`${f}: a faint mark may be left in the bottom right corner (${r.kind}, ${r.method}): look at it`);
+    } catch {}
+  }
+  return { problems, warnings };
+}
+
 export function checkDraft(dir, draft, status = {}) {
   const problems = [];
   const promptFile = path.join(dir, 'prompt.txt');
@@ -92,6 +110,7 @@ export function checkDraft(dir, draft, status = {}) {
   if (!fs.existsSync(path.join(dir, 'image.png'))) problems.push('image.png is missing');
   // image.png must be the remove-watermark skill's clean copy: no metadata chunks, pixels identical to the original.
   else problems.push(...cleanProblems(dir, status));
+  { const m = markProblems(dir, status); problems.push(...m.problems); warnings.push(...m.warnings); }
   // Posted languages and reviewer-only languages are checked alike.
   const files = captionFiles(dir, draft);
   const captions = {};

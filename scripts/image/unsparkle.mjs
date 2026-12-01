@@ -17,7 +17,7 @@ import { decodeJpeg, isJpeg } from "./jpeg.mjs";
 
 const MIN_SIDE = 300, LEGACY_CENTER = 101, LEGACY_RADIUS = 25.8, CURVE = 0.66, CORE = 0.98, EDGE_DIST = 2.5;
 const STAR_SCORE = 12, PILL_SCORE = 14;           // 15th percentile of the outline step
-const ALPHA_LOW = 0.2, ALPHA_HIGH = 0.4, ALPHA_DEFAULT = 0.3, BAND_LOW = 0.22, BAND_HIGH = 0.38, AGREE = 0.06;
+const STRONG_AGREE = 0.12, ALPHA_LOW = 0.2, ALPHA_HIGH = 0.4, ALPHA_DEFAULT = 0.3, BAND_LOW = 0.22, BAND_HIGH = 0.38, AGREE = 0.06;
 const STAR_FRACTION = 1 / 6, STAR_RADIUS_FRACTIONS = [0.030, 0.032, 0.034, 0.036, 0.038, 0.040];
 const PILL = { w: 0.0536, h: 0.039, right: 0.0625, bottom: 0.0558 };   // fractions of the shorter side (centre from the edges)
 
@@ -372,7 +372,11 @@ function unveilStar(image, lum, star, assumePresent) {
     alpha = ia.share >= 0.75 && plausible(ia.alpha, ALPHA_LOW, ALPHA_HIGH) ? ia.alpha : plausible(ea, ALPHA_LOW, ALPHA_HIGH) ? ea : ALPHA_DEFAULT;
   } else return null;
   // The newer Flow files carry the veil at one fixed strength (0.30, measured on every one of 40 pictures, 0.28..0.33 along the outline).
-  if (found.family === "scaled") alpha = plausible(ea, 0.26, 0.34) ? ea : 0.30;
+  // Some downloads (dark or flat scenes, seen on Antigravity-Flow files) carry a clearly stronger veil, 0.38..0.55: when the interior and the
+  // outline estimates both say so and agree, it is kept (a fixed 0.30 would leave a visible star behind) and only the free fit may take it.
+  const strong = clear && plausible(ia.alpha, 0.34, 0.7) && plausible(ea, 0.34, 0.7) && Math.abs(ia.alpha - ea) <= STRONG_AGREE;
+  if (strong) alpha = (ia.alpha + ea) / 2;
+  else if (found.family === "scaled") alpha = plausible(ea, 0.26, 0.34) ? ea : 0.30;
   // Two fits from the found place: one held to the measured Flow star (size within 1 %, strength 0.27..0.33), one free (size within 15 %,
   // strength near the estimate above). The free one is only taken when it explains the edge clearly better (a star that is not Flow's
   // usual one); on a busy corner the held one is the safe answer, as a free fit there drifts to a fainter, smaller star and leaves a ghost.
@@ -380,8 +384,8 @@ function unveilStar(image, lum, star, assumePresent) {
   const start = { cx: pos.cx, cy: pos.cy, r: r0, a: Math.max(0.27, Math.min(0.32, alpha)), s: 1.3, m: 255 };
   const place = { cx: [pos.cx - 3, pos.cx + 3], cy: [pos.cy - 3, pos.cy + 3], s: [0.6, 2.2], m: [255, 255] };
   const held = fitMark(lum, W, H, STAR, start, ["cx", "cy", "r", "a", "s"], { ...place, r: [r0 * 0.99, r0 * 1.01], a: [0.27, 0.32] });
-  const free = fitMark(lum, W, H, STAR, { ...start, a: alpha }, ["cx", "cy", "r", "a", "s"], { ...place, r: [r0 * 0.85, r0 * 1.15], a: [Math.max(0.12, alpha - 0.1), Math.min(0.6, alpha + 0.1)] });
-  const fitted = free.e < held.e * FREE_GAIN ? free.P : held.P;
+  const free = fitMark(lum, W, H, STAR, { ...start, a: alpha }, ["cx", "cy", "r", "a", "s"], { ...place, r: [r0 * 0.85, r0 * 1.15], a: [Math.max(0.12, alpha - 0.1), Math.min(0.7, alpha + 0.15)] });
+  const fitted = strong || free.e < held.e * FREE_GAIN ? free.P : held.P;
   const lost = unveil(image, STAR, fitted);
   if (lost.length) exemplarFill(image, lost, S);
   return { applied: true, kind: "star", alpha: fitted.a, method, score: found.score, family: found.family, right: W - fitted.cx, bottom: H - fitted.cy };
