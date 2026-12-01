@@ -52,7 +52,7 @@ Cảnh phải trông như ảnh chụp đời thật, không phải ảnh dựng
 - KHÔNG BAO GIỜ đặt logo/tên thương hiệu lên sản phẩm (không tem, nhãn, thẻ, khắc, in, dán trên sản phẩm hay giá/tấm nền của sản phẩm), cũng không đưa vào cảnh (biển, tường, khăn, bao bì).
 - Ảnh nguồn có watermark/huy hiệu logo (thường do web gắn lên ảnh, không phải chi tiết thật của sản phẩm): coi là lớp phủ, KHÔNG phải chi tiết nhận diện; khi tạo ảnh phải bỏ nó khỏi sản phẩm. Prompt ghi rõ: "remove the <brand> logo/badge from the product; no logos or text other than the product's own design".
 - Logo chỉ được phép là watermark phủ riêng lên ảnh, thêm SAU khi tạo (góc ảnh, nhỏ, bán trong suốt), và chỉ khi `brands/<id>/brand.json` đặt `product_images.watermark.enabled: true` (vị trí, độ mờ, file logo theo khai báo đó). Không khai báo hoặc `false` thì ảnh không có logo.
-- Kiểm tra ảnh xuất: còn logo/tên thương hiệu trên sản phẩm hoặc trong cảnh thì làm lại, không đưa vào brands/<id>/posts.
+- Kiểm tra ảnh xuất: còn logo/tên thương hiệu trên sản phẩm hoặc trong cảnh thì làm lại, không giao ảnh đó cho tool.
 
 ## Vẽ lại từ ảnh tham khảo (scene-swap, tuỳ chọn)
 - Chỉ khi `brands/<id>/brand.json` đặt `product_images.reference_redraw.enabled: true`: được lấy ảnh sản phẩm từ bài tham khảo (research, đối thủ); chỉ mẫu thương hiệu thực sự làm được (`only_if_brand_can_produce`).
@@ -109,9 +109,9 @@ Mục tiêu: tạo nhanh, không chờ từng ảnh. Một trình duyệt = mộ
 Các quy tắc ảnh khác (không logo lên sản phẩm, chữ tiếng Anh, album góc/cảnh) giữ nguyên cho mọi cách tạo ảnh. Chi tiết kỹ thuật lệnh: docs/flow-images.md của công cụ.
 
 ## Lưu
-- Ảnh gốc, prompt, hash: brands/<id>/local/runs/<id-việc>/. Không phóng pixel rồi gọi là thêm chi tiết thật.
+- Ảnh gốc, prompt, hash: giữ trong thư mục làm việc của tool (workspace/), không trong brands/<id>/. Không phóng pixel rồi gọi là thêm chi tiết thật.
 - Không tự chấm thẩm mỹ bằng AI hoặc lặp tạo để thử. Sửa theo yêu cầu thì lưu bản mới, bản trước vào archive; không đánh dấu duyệt thay người dùng.
-- Sửa từ ảnh gốc để hạn chế tích lũy sai lệch. brands/<id>/posts chỉ giữ ảnh hiện tại đã làm sạch.
+- Sửa từ ảnh gốc để hạn chế tích lũy sai lệch. chỉ giao ảnh hiện tại đã làm sạch.
 - Ảnh tải từ web có ghi nguồn để tham khảo, không mặc định được phân phối lại.
 
 ## Xuất ảnh

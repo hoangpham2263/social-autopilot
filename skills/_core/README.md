@@ -1,63 +1,60 @@
-# brand-content-skills
+# Skills in social-autopilot: the standard
 
-MỘT skill viết content song ngữ (VN + EN-US) cho nhiều thương hiệu. Quy trình và quy tắc: SKILL.md. Mỗi thương hiệu là MỘT thư mục `brands/<id>/` ngay trong skill (hiện có `dreamyvows`, `grenheim`); tài liệu chuẩn ở `standard/`. Agent chọn thương hiệu TRƯỚC, chỉ đọc thư mục của thương hiệu đó, không trộn thương hiệu trong một lượt.
+Một CORE dùng chung (`skills/_core/`) và MỘT bộ chuẩn cho mỗi thương hiệu (`skills/brands/<id>/`). CORE giữ mọi mẫu, tiêu chuẩn viết, quy tắc bài/ảnh, quy trình và bài mẫu; thư mục thương hiệu chỉ giữ THÔNG TIN và PHONG CÁCH của thương hiệu đó. Skill chạy trong tool: tool chọn thương hiệu, giữ bài, ảnh làm ra, lịch và trạng thái duyệt trong `workspace/` (không bao giờ trong skill).
 
-## Cấu trúc A-Z
+## Bộ chuẩn của một thương hiệu
 
 ```text
-brand-content-skills/
-├── SKILL.md                  Chọn thương hiệu (brands/<id>) rồi quy trình A-H (viết, sửa, ảnh, nhập nguồn, kiểm tra, đã đăng, video, bảo trì)
-├── README.md                 File này
-├── agents/openai.yaml        Tên hiển thị khi cài vào Codex
-├── references/               QUY TẮC CHUNG, một bản duy nhất (không ghi ví dụ riêng sản phẩm)
-│   ├── facebook.md           Khuôn caption, story, CTA
-│   ├── writing-styles.md     Danh sách style viết
-│   ├── anti-llm.md           Biên tập câu chữ tự nhiên
-│   ├── image-guide.md        Tạo/sửa ảnh
-│   ├── output-check.md       3 bước kiểm tra bắt buộc
-│   └── camera-angles/        Thư viện góc chụp
-├── scripts/                  clean-image, manifest, check-post, mark-published, check-skill (kiểm tra chuẩn),
-│                             new-brand (tạo thương hiệu mới), _brand (chọn thương hiệu, dùng chung); mọi script nhận --brand <id>
-├── templates/                brief.md (khuôn 13 mục), catalog.json trống, brand.json
-├── standard/                 Tài liệu chuẩn: README.md (khuôn brand.json...), creator/SKILL.md (skill tạo thương hiệu)
-└── brands/<id>/              MỖI THƯƠNG HIỆU MỘT THƯ MỤC, MỌI THỨ CỦA NÓ (đường dẫn trong brand.json và catalog.json tính từ đây)
-    ├── project/                  HỒ SƠ DỰ ÁN (chỉ đọc khi viết bài)
-    │   ├── brief.md            13 mục: nhận diện, thương hiệu, giọng, khách, sản phẩm, điều kiện bán,
-    │   │                         liên hệ, content Facebook, hình ảnh, quy tắc riêng sản phẩm, lưu ý,
-    │   │                         tài liệu gốc, còn thiếu
-    │   ├── brand.json           Khai báo social cho tool social-autopilot (enabled: false tới khi điền)
-    │   └── sources/              Tài liệu gốc, không sửa nội dung
-    │       ├── brand/            NN-topic-<vn|en>.txt: brand story, logo, about, FAQ...
-    │       ├── policies/         NN-topic-<vn|en>.txt: shipping, refund, warranty...
-    │       ├── website/<ngày>/   HTML lưu từ web + manifest.json (URL, mã HTTP)
-    │       ├── inputs/<id-việc>/ Ảnh/tài liệu người dùng gửi theo từng việc
-    │       ├── assets/           logo/ (file gốc, biến thể), social/<kênh>/ (avatar, cover đang dùng; chỉ tạo kênh đã có), photos/ (ảnh thật)
-    │       └── manifest.json     SHA-256 mọi file nguồn (scripts/skill/manifest.mjs)
-
-├── posts/<TYPE>-<slug>/      Bài chưa đăng (content-vn.txt, content-en.txt, ảnh sạch)
-├── published/                Bài đã đăng (mark-published.mjs)
-├── covers/                   Ảnh bìa đang làm
-├── local/                    CHỈ Ở MÁY, không đẩy GitHub: runs/ (nháp, ảnh AI gốc, prompt), archive/ (bản cũ), tmp/
-├── catalog.json              Chỉ mục bài, trạng thái duyệt (đường dẫn tính từ brands/<id>/)
-└── context.md                Trạng thái hiện tại
+skills/brands/<id>/
+├── brief.md                    THÔNG TIN + PHONG CÁCH, 13 mục theo templates/brief.md
+├── brand.json                  cấu hình cho tool (kênh, ngôn ngữ, nhịp, research, product_images...), khuôn: standard/README.md
+├── rules/
+│   ├── manual.md               luật viết tay của thương hiệu: Scan latest KHÔNG BAO GIỜ đụng tới
+│   └── website-products.json   luật chọn sản phẩm từ website (allow_types, deny_*, price_in_caption)
+├── sources/                    dữ liệu Scan latest làm mới
+│   ├── brand/                  NN-topic-<vn|en>.txt: story, about, FAQ... (chữ trích nguyên văn, dòng đầu là URL nguồn)
+│   │                           + style-samples.txt (tuỳ chọn): caption/link người dùng dán tay, độ tin cậy cao nhất, scan chỉ đọc
+│   ├── policies/               NN-topic-<vn|en>.txt: shipping, returns, warranty, terms...
+│   ├── website/<ngày>/         bản lưu HTML + manifest.json (URL, mã HTTP)
+│   ├── website-products.json   danh sách sản phẩm + collection của website
+│   └── manifest.json           SHA-256 mọi file trong sources/ và assets/ (scripts/skill/manifest.mjs)
+└── assets/                     logo/, social/<kênh>/ (avatar, cover đang dùng), photos/ (ảnh sản phẩm thật), banner/...
 ```
 
-Chạy script từ gốc skill: `node scripts/skill/check-skill.mjs --brand dreamyvows`. Bỏ `--brand` chỉ được khi `brands/` có đúng một thương hiệu, nếu không script báo lỗi kèm danh sách thương hiệu. Script đọc/ghi ở `<gốc skill>/brands/<id>/` (đổi bằng biến môi trường `BRANDS_ROOT`, thư mục chứa `<id>/`).
+Chỉ mục tuỳ chọn, KHÔNG vào git: `sources/inputs/` (ảnh tham chiếu theo từng việc, khi `brand.json` `product_images.sources` trỏ tới) và `local/` (`skills/.gitignore`).
 
-## Tạo thương hiệu mới
-1. `node scripts/skill/new-brand.mjs "<Tên thương hiệu>"` (tạo `brands/<slug>/` gồm `project/` từ `templates/` và cấu trúc dữ liệu trống, chạy `manifest.mjs` và `check-skill.mjs`)
-2. Lấy thông tin từ website: lưu HTML vào `brands/<id>/sources/website/<ngày>/`, trích chữ trang chính vào `brand/` và `policies/` theo tên `NN-topic-<vn|en>.txt`.
-3. Điền `brands/<id>/brief.md` theo 13 mục; ô (*) là bắt buộc trước khi viết bài. Mục "Còn thiếu" liệt kê phần cần hỏi người dùng.
-4. Ghi cảnh dùng, cách phối, chi tiết ảnh riêng của sản phẩm vào mục "Quy tắc riêng sản phẩm". Không sửa `references/` cho riêng một thương hiệu.
-5. `node scripts/skill/manifest.mjs --brand <id>` rồi `node scripts/skill/check-skill.mjs --brand <id>`.
-6. `brand.json` mới luôn có `research.sources: []` và `research.discovery.enabled: false` (không link mẫu): danh sách nguồn crawl do người dùng thêm trong tool (social-autopilot, Overview > Edit); Discovery chỉ do `research.discovery.enabled` quyết định (tool tự chạy sau các nguồn khi `true`); `check-skill` chấp nhận danh sách rỗng, không LỖI, không CẢNH BÁO.
-6. Khi muốn đăng tự động: điền `brands/<id>/brand.json` (kênh, ngôn ngữ, nhịp), rồi mới đặt `enabled: true`. Xem còn thiếu gì: `node scripts/skill/check-skill.mjs --brand <id> --tool-ready`.
+Không thuộc thư mục thương hiệu (đã có ở CORE hoặc ở tool): khuôn caption, kiểu viết, anti-LLM, hướng dẫn ảnh, góc chụp, kiểm tra đầu ra, quy trình viết/sửa/ảnh (`_core/SKILL.md`, `_core/references/`); khuôn hồ sơ (`_core/templates/`); danh sách bài, catalog, thư mục bài, bài đã đăng/chờ duyệt, ảnh đã làm, lịch (`workspace/` của tool); file "trạng thái hiện tại" kiểu `context.md`.
 
-## Lưu lên GitHub
-- Đẩy: SKILL.md, README.md, `agents/`, `references/`, `scripts/`, `templates/`, `standard/`, `brands/<id>/` (hồ sơ, tài liệu gốc, inputs, logo/ảnh kênh), `brands/<id>/{posts,published,covers}`, `catalog.json`, `context.md`.
-- Chỉ ở máy (đã chặn bằng .gitignore gốc repo, `brand-content-skills/brands/*/local/`): `local/runs/` (ảnh AI gốc, prompt, nháp, video trung gian), `local/archive/` (bản cũ; lịch sử git đã giữ), `local/tmp/`.
-- Thứ gì cần giữ lâu dài phải nằm ở thư mục được đẩy: ảnh chốt vào thư mục bài, tài liệu gốc vào `sources/`. Không để kết quả cuối chỉ trong `runs/`.
+### brief.md: 13 mục, ai ghi mục nào
+| Mục | Nội dung | Ai cập nhật |
+|---|---|---|
+| 1 Nhận diện | tên, cách viết tên, website, ngành, thị trường, ngôn ngữ | Scan latest |
+| 2 Thương hiệu | tagline, lời hứa, giá trị cốt lõi, ý nghĩa logo, màu, font | Scan latest |
+| 3 Giọng viết (STYLE) | tính cách, xưng hô, nên/tránh, từ cấm, câu mẫu nguyên văn kèm nguồn, độ dài câu/bài, emoji, độ tin cậy | Scan latest |
+| 4 Khách hàng | nhóm khách, dịp mua, nỗi lo | Scan latest |
+| 5 Sản phẩm | danh mục, vật liệu, kích thước/giá tham chiếu | Scan latest |
+| 6 Điều kiện bán | giao hàng, huỷ, đổi trả, bảo hành, thanh toán (mỗi dữ kiện có nguồn + ngày) | Scan latest |
+| 7 Liên hệ và kênh | email, địa chỉ, điện thoại, các kênh | Scan latest |
+| 8 Content Facebook | hashtag cố định/theo chủ đề, hướng CTA, dịp theo mùa | Scan latest |
+| 9 Hình ảnh | logo, ảnh đại diện/bìa, ảnh thật có sẵn (đường dẫn trong `assets/`) | Scan latest |
+| 10 Quy tắc riêng sản phẩm | chỉ điều RIÊNG thương hiệu: cảnh dùng, cách phối, chi tiết phải giữ, kích thước thật, loại sản phẩm ↔ bối cảnh, bảng "Sign wording rules" | người dùng |
+| 11 Lưu ý riêng | điều không được nói, dữ kiện dễ nhầm, quyết định của người dùng, mâu thuẫn nguồn | người dùng |
+| 12 Tài liệu gốc | file đã lưu trong `sources/` | Scan latest |
+| 13 Còn thiếu | ô (*) trống, mâu thuẫn giữa nguồn, phần scan chưa phủ | Scan latest |
 
-## Lõi và phần riêng
-- Lõi (MỘT bản, dùng chung): SKILL.md, `agents/`, `references/`, `scripts/`, `templates/`, README.md. Sửa thẳng tại đây, mọi thương hiệu dùng ngay; không có bước đồng bộ.
-- Riêng thương hiệu: toàn bộ `brands/<id>/` (hồ sơ `project/` và dữ liệu làm việc, trong skill). Quy tắc chỉ đúng cho một thương hiệu ghi ở mục 10 của `brief.md` của thương hiệu đó.
+Quy tắc chung (cách viết caption, tỉ lệ ảnh, logo, Flow...) ở CORE; mục 8-11 chỉ ghi phần khác đi của thương hiệu. Ô (*) bắt buộc trước khi bật thương hiệu; trống = chưa có, không tự điền.
+
+## Scan latest ghi gì, không đụng gì
+Ghi (một lần quét, nhẹ: mẫu về giọng viết, không crawl cả site):
+- `brief.md` mục 1-9, 12, 13 (toàn bộ thông tin thương hiệu + phong cách);
+- `brand.json`: chỉ các trường trong `_generated` (mặc định `research.discovery.keywords`, `hashtags`, `product_fit`);
+- `sources/website-products.json` (phần Products, áp ngay sau khi kiểm), `sources/brand/*.txt` và `sources/policies/*.txt` (trừ `style-samples.txt`), rồi chạy lại `manifest.json`.
+
+Không bao giờ đụng: `rules/**` (cả `manual.md` và `website-products.json`), `brief.md` mục 10 và 11, mọi khối `<!-- manual:start -->` ... `<!-- manual:end -->`, các trường `brand.json` còn lại (`enabled`, `channels`, `cadence`, `metricool`, `product_images`, `caption_rules`...), `assets/`, `sources/inputs/`, `sources/brand/style-samples.txt`, `skills/_core/**`. Server khôi phục các phần này kể cả khi agent lỡ ghi. Một bản quét chỉ có hiệu lực sau khi Accept, và phải qua `check-skill`.
+
+## Làm việc với skill
+- Kiểm tra: `node scripts/skill/check-skill.mjs --brand <id>`; `--tool-ready` liệt kê còn thiếu gì để tool dùng được thương hiệu (thiếu thì exit 1; `enabled: true` thì thiếu thành LỖI). Chạy từ thư mục tool; bỏ `--brand` chỉ được khi `brands/` có đúng một thương hiệu.
+- Manifest nguồn: `node scripts/skill/manifest.mjs --brand <id> [--check]`.
+- Thương hiệu mới: nút Add brand hoặc Sync Metricool trong app (hoặc `node scripts/skill/new-brand.mjs "<Tên>" [--site <url>]`) tạo đúng bộ chuẩn trên từ `templates/` với `enabled: false`; sau đó Scan latest điền thông tin và phong cách; người dùng điền mục 10, 11 và `rules/manual.md`, rồi bật.
+- Sửa quy tắc chung: sửa thẳng ở CORE (`SKILL.md`, `references/`, `templates/`), mọi thương hiệu dùng ngay; không ghi ví dụ riêng sản phẩm vào CORE.
+- Khuôn và ý nghĩa từng trường `brand.json`: `standard/README.md`. Cách tool vận hành scan, nháp, Accept: `docs/SKILLS.md`.

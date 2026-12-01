@@ -1,7 +1,7 @@
 # {{TEN_DU_AN}}
 
 Cập nhật: {{NGAY}}. Trống = chưa có, không tự điền. Mỗi dòng một ý, ghi nguồn trong ngoặc khi cần (web + ngày, file trong sources/, người dùng + ngày).
-Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
+Mức: (*) bắt buộc trước khi bật thương hiệu; còn lại bổ sung dần. Mục 1-9, 12, 13 do Scan latest làm mới; mục 10, 11 do người dùng viết (scan không đụng). Chỉ ghi điều RIÊNG thương hiệu: quy tắc chung nằm ở CORE (skills/_core).
 
 ## 1. Nhận diện
 - Tên thương hiệu (*): {{TEN_DU_AN}}
@@ -28,6 +28,12 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Nên:
 - Tránh:
 - Từ/cụm không dùng:
+- Góc nhìn và cách gọi khách (we / I, you / tên, trang trọng hay thân mật):
+- Nhịp câu và cấu trúc (từ/câu, đoạn, cách mở và kết bài, bài blog, caption):
+- Từ vựng hay dùng (kèm số lần thấy), chủ đề và dịp lặp lại, điều hay hứa và bằng chứng đi kèm:
+- Emoji, hashtag, kiểu CTA (động từ, vị trí, link hay DM):
+- Câu mẫu nguyên văn (5-8 câu, mỗi câu kèm URL hoặc id bài nguồn; không diễn giải):
+- Độ tin cậy mẫu: high | medium | low (số mẫu từng loại nguồn: bài tự viết, blog, trang, mô tả sản phẩm)
 
 ## 4. Khách hàng
 - Nhóm khách chính (*):
@@ -64,7 +70,6 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 ## 8. Content Facebook
 - Hashtag cố định (*):
 - Hashtag theo chủ đề: (nhóm tag dùng luân phiên)
-- Loại bài đang dùng: BR- (thương hiệu), POST- (bài ảnh), VID- (video)
 - Hướng CTA ưu tiên:
 - Chủ đề / dịp theo mùa:
 
@@ -78,12 +83,11 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Cách phối / nhãn phong cách hợp:
 - Chi tiết nhận diện phải giữ trong ảnh:
 - Ánh sáng, cách đặt/gắn:
-- Kích thước (cỡ thật, cm và inch; nhà ở khoảng 40-75 cm ngang và hẹp hơn đồ bên dưới, địa điểm kinh doanh vừa/lớn):
+- Kích thước (cỡ thật, cm và inch, từ trang sản phẩm; tỉ lệ trong khung theo image-guide ở CORE):
 - Loại sản phẩm ↔ bối cảnh (mỗi loại chỉ đặt ở nơi nó thật sự được dùng; kiểm ở bước ý tưởng):
 - Chữ trên sản phẩm + bối cảnh: bảng ở khối "### Sign wording rules" bên dưới. Có bảng thì social-autopilot tự bật (audience, scene_type = một khoá của bảng, cảnh kiểm theo dòng đó, luật [image] vào mọi prompt ảnh, sign-check); chế độ chữ đọc theo tên cột (scene = chữ mới hợp cảnh; placeholder = chữ giữ chỗ đúng như bảng). Sản phẩm không có chữ thì xoá khối.
 - Lỗi ảnh hay gặp cần tránh:
 - Quy tắc viết riêng:
-- Bài tham khảo giọng đã duyệt: (ID trong catalog)
 
 ### Sign wording rules
 <!-- Mẫu: bỏ comment, giữ MỘT dạng bảng, viết luật tiếng Anh, ngắn. Dòng gắn [image] vào mọi prompt ảnh; cả khối vào ideas todo.
@@ -112,7 +116,6 @@ Shape B, placeholder mode (the sign shows the placeholder exactly; row key = pro
 - brand/:
 - policies/:
 - website/:
-- inputs/: ảnh/tài liệu gửi theo từng việc
 
 ## 13. Còn thiếu
 - (liệt kê ô (*) còn trống và tài liệu cần xin; xoá dòng khi đã có)

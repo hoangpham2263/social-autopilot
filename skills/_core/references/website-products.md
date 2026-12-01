@@ -10,7 +10,7 @@ Thiếu bao nhiêu bài thì lấy bấy nhiêu ứng viên (`--limit` = số th
 
 ## Cách chạy
 `node scripts/skill/product-source.mjs --brand <id> [--limit N] [--type "<loại>"] [--out <file>] [--offline] [--used-only]`
-- Đọc `brands/<id>/products.json` (làm mới bằng `sync-product-links.mjs`, không chạy lại khi chưa cần), catalog, `posts/`, `published/`.
+- Đọc `brands/<id>/sources/website-products.json` (Scan latest làm mới, hoặc `sync-product-links.mjs`; không chạy lại khi chưa cần) và sổ bài của tool (catalog, caption đã có).
 - Bỏ sản phẩm đã có bài (catalog `product_url` hoặc link `/products/<handle>` trong caption), loại ngoài `allow_types`, thẻ quà/test/mẫu, hết hàng, trang 404, tên gần trùng bài đã có hoặc ứng viên đã chọn. Xoay vòng theo loại, loại ít bài trước.
 - Chỉ gọi `<site>/products/<handle>.js` cho đúng các sản phẩm được chọn. Ghi `brands/<id>/local/website-products/candidates-<ngày>.json` (local); không ghi vào posts, catalog, published.
 

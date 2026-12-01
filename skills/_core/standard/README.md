@@ -1,33 +1,10 @@
-# Project skill standard
+# brand.json: khuôn khai báo của một thương hiệu
 
-Tài liệu chuẩn cho skill content song ngữ (VN + EN-US) nhiều thương hiệu.
-Chỉ có MỘT skill: `brand-content-skills/` (tên skill `brand-content-skills`). Mỗi thương hiệu là MỘT thư mục `brand-content-skills/brands/<id>/` (mọi thứ của thương hiệu ở đó) (hiện có `dreamyvows`, `grenheim`). Skill này là nguồn duy nhất của quy tắc chung: không còn bản sao lõi, không còn `core/`, `skeleton/`, `update-skill`, `pull-core`, `sync-core`.
+Bố cục thư mục thương hiệu, ai ghi file nào và Scan latest ghi/không đụng gì: `../README.md`. File này chỉ mô tả `brands/<id>/brand.json` (cấu hình cho tool social-autopilot).
 
-## Thư mục này gồm
-- `README.md`: file này (mô tả chuẩn và khuôn `brand.json`).
-- `creator/SKILL.md`: skill "creating-project-skills" để Claude/Codex tự tạo thương hiệu mới và bảo trì chuẩn.
-
-## Lưu lên GitHub
-Đẩy lõi (skill) và trong mỗi `brands/<id>/`: `project/`, `posts/`, `published/`, `covers/`, `catalog.json`, `context.md`. `brands/<id>/local/` (runs, archive, tmp) chỉ ở máy (.gitignore gốc repo: `brand-content-skills/brands/*/local/`).
-
-## Tạo thương hiệu mới
-1. Từ `brand-content-skills/`: `node scripts/skill/new-brand.mjs "<Tên thương hiệu>"` → tạo thư mục thương hiệu `brands/<slug>/` trong skill (project/ và dữ liệu trống).
-2. Lệnh tự tạo đủ cây (brief.md khuôn 13 mục, brand.json `enabled: false`, cùng thư mục với dữ liệu làm việc trống), chạy `manifest.mjs` và `check-skill.mjs`.
-3. Sau đó: lưu website vào `brands/<id>/sources/`, điền `brief.md` (xem `creator/SKILL.md`).
-
-## Sửa chuẩn
-- Sửa thẳng trong `brand-content-skills/` (SKILL.md, `references/`, `scripts/`, `templates/`, README.md); mọi thương hiệu dùng ngay.
-- Không ghi ví dụ riêng sản phẩm vào lõi. Quy tắc riêng nằm ở mục 10 của `brands/<id>/brief.md`.
-- Cây A-Z của skill và của một thương hiệu: `brand-content-skills/README.md`.
-
-## Lõi và phần riêng
-- Lõi (một bản): `SKILL.md`, `agents/`, `references/`, `scripts/`, `templates/`, `README.md`.
-- Riêng thương hiệu: MỘT thư mục `brands/<id>/` (trong skill) chứa hồ sơ `project/` và dữ liệu làm việc. Không trộn thương hiệu.
-- Script chạy ở gốc skill kèm `--brand <id>`; bỏ `--brand` chỉ được khi `brands/` có đúng một thương hiệu.
-
-## Khai báo social (`brands/<id>/brand.json`, cho tool social-autopilot)
-Đường dẫn trong file này (`project/...`) tính từ thư mục thương hiệu `brands/<id>/`. Đường dẫn trong `brands/<id>/catalog.json` (`posts/...`, `published/...`, `covers/...`, `local/...`) tính từ `brands/<id>/` (cả trường trỏ `project/...`).
-Mọi thương hiệu khai cùng một khuôn (`brand-content-skills/templates/brand.json`); tool chỉ đọc các tên trường dưới, không có nhánh riêng thương hiệu. Skill mới được tạo sẵn file này với `enabled: false`.
+## Khai báo social (`brands/<id>/brand.json`)
+Đường dẫn trong file này (`assets/...`, `sources/...`, `rules/...`) tính từ thư mục thương hiệu `brands/<id>/`; đường dẫn không nằm dưới `sources/`, `assets/`, `rules/` (URL, tuyệt đối, `local/...`) là ngoài skill.
+Mọi thương hiệu khai cùng một khuôn (`templates/brand.json` của CORE); tool chỉ đọc các tên trường dưới, không có nhánh riêng thương hiệu. Skill mới được tạo sẵn file này với `enabled: false`.
 Không chứa token, mật khẩu, cookie (check-skill báo LỖI). Trường bắt đầu bằng `_` (`_help`, `_todo`) là ghi chú, tool bỏ qua.
 
 | Trường | Kiểu | Ý nghĩa |
@@ -61,4 +38,4 @@ Không gắn nhãn AI khi đăng: tool và skill không bao giờ thêm nhãn/c�
 | `metricool` | object | `brand_name` (nhãn brand trong Metricool), `blog_id` (blogId, dùng cho MCP `createScheduledPost`), `user_id`, `timezone` (múi giờ brand trong Metricool). Không token |
 
 Kiểm tra: `node scripts/skill/check-skill.mjs --brand <id>` (khuôn) và `node scripts/skill/check-skill.mjs --brand <id> --tool-ready` (in đúng những gì còn thiếu cho tool; thiếu thì exit 1). `--tool-ready` còn đòi brief.md có Website, Tính cách, Hashtag cố định, Hướng CTA ưu tiên; `product_images.size_source`; ở mục 10 dòng "Kích thước" có số đo cm, dòng "Loại sản phẩm ↔ bối cảnh" (chữ hoặc bảng ngay dưới) và, khi `custom_text: true`, dòng "Chữ hợp cảnh" (references/image-guide.md, mục "Sản phẩm hợp bối cảnh", "Kích thước thật và chữ trên sản phẩm", "Tỉ lệ trong khung hình", "Ảnh như đời thật" và "Bài học"; check-skill cũng báo LỖI khi image-guide thiếu các mục đó). `check-post.mjs` (khi `custom_text: true`) chặn caption còn chữ mẫu "Your Names"/"Your Logo"... và, khi catalog có `sign_text`, caption không nhắc đúng chữ đó.
-**social-autopilot không bao giờ ghi vào skill (10/11/2026):** skill chỉ đọc đối với tool (luật, ảnh sản phẩm, dữ kiện thương hiệu, brand.json). Bài tool làm, id Metricool, lịch và ngày đăng nằm trong sổ bài riêng của tool (`<tool>/workspace/posts/<brand>/`), không bao giờ trong `brands/<id>/catalog.json` hay `brands/<id>/posts/` của thương hiệu. Các trường social dưới đây vẫn hợp lệ trong catalog của skill khi chính skill (người dùng) ghi chúng. Catalog bài: các trường social hợp lệ: `inspiration`, `schedule.<network>` (`date_time` ISO, `timezone`), `published.<network>` (`date`, `url`, `languages`), `ai_disclosure`, `media_url` (tuỳ chọn: link https công khai tới bản sao ảnh bài đã duyệt, do `host-image.mjs` ghi; trống/không có = chưa host), `video_url` và `video_thumbnail_url` (tuỳ chọn: link https công khai tới video MP4 đã duyệt, phục vụ với `Content-Type: video/mp4`, và ảnh bìa của nó; do `host-image.mjs` ghi), `metricool.<network>` (tuỳ chọn: bài Metricool đã tạo qua MCP, do `metricool-mcp.mjs record` ghi: `blog_id`, `id` (bắt buộc), `uuid`, `planner_url`, `publication` (ISO, theo `timezone`), `timezone`, `draft` true/false, `sent_at`; có `id` = đã gửi, tool không gửi lại); trạng thái thêm `scheduled` (khi Metricool đã hẹn giờ thật, kèm `schedule.<network>`). `check-post.mjs` kiểm các trường này.
+**social-autopilot không ghi vào skill ngoài Scan latest (sau Accept) và Add brand:** một lượt chạy bình thường (Research, Tạo bài, Đăng) chỉ đọc skill (luật, ảnh sản phẩm, dữ kiện thương hiệu, brand.json). Bài tool làm, id Metricool, lịch, ngày đăng và catalog nằm trong sổ bài của tool (`<tool>/workspace/posts/<brand>/`), không bao giờ trong `brands/<id>/`; các trường catalog (`schedule`, `published`, `metricool`, `media_url`...) do tool quản lý.
