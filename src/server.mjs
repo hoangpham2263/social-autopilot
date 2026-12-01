@@ -439,7 +439,7 @@ async function handle(req, res) {
       "1. Call the Metricool tool getBrandSettings ONCE and keep its JSON answer.",
       "2. Write that JSON, unchanged, to workspace/tmp/brand-settings-sync.json (Write tool).",
       "3. Run in the TOOL folder: node scripts/metricool-mcp.mjs sync-brands --from workspace/tmp/brand-settings-sync.json and read its JSON line.",
-      "4. Answer in Vietnamese in ONE short line: how many brands, which were added or removed, and any brand whose time zone is not America/New_York.",
+      "4. Answer in English in ONE short line: how many brands, which were added or removed, and any brand whose time zone is not America/New_York.",
       "STOP IF: the Metricool tool is missing or asks to sign in again: say so in one line and stop.",
       "NEVER: create, update or delete anything on Metricool, open a browser, touch posts, drafts or skill folders, or run other scripts.",
     ].join("\n");

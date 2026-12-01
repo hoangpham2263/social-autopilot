@@ -30,7 +30,7 @@ Trạng thái người dùng thấy (tab Posts, đúng thứ tự): **To review*
 - Không đăng thẳng lên mạng xã hội; mọi bài đi qua Metricool dạng hẹn giờ. Agent **không bao giờ tự duyệt** bài (`finalize.mjs approve` chỉ do người dùng, qua app).
 - Không dùng ảnh hay câu chữ của đối thủ; không nhắc tên shop nguồn; không đăng nhập hộ, không lưu cookie.
 - Lệnh trả `ok:false`: ghi lý do vào báo cáo, đi tiếp; không lách luật. Hết lượt Codex (tạo ảnh) thì dừng tạo ảnh và báo.
-- Báo cáo bằng tiếng Việt (mục 1.6 / 2.10 / 3.2), nhắc người dùng mở app (tab Library / Posts).
+- Báo cáo bằng tiếng Anh, mỗi mục một dòng ngắn (mục 1.6 / 2.10 / 3.2), nhắc người dùng mở app (tab Library / Posts).
 
 ### Công cụ theo agent
 - **Claude Code**: Playwright MCP (profile Chrome riêng của tool, đã đăng nhập sẵn, chạy nền) cho Mode 1 (trang tham khảo + discovery: Claude mở trang, cuộn, gọi script trích xuất); connector claude.ai "Metricool" cho Mode 2; Codex CLI để tạo ảnh.
@@ -147,11 +147,11 @@ node scripts/runlog.mjs add --mode research --agent "<Claude Code|Codex>" [--sta
 ```
 Tool tự lấy số liệu (từng nguồn: bài mới, **kept / filtered**, discovery theo nền tảng/truy vấn: giữ / sai loại / trùng, trạng thái New posts / Dried up / Skipped (quota) / Blocked / Error, cờ keep rate thấp) và ghi `workspace/logs/runs/<thời điểm>-research.json`; tab **Log** hiện "N kept · M filtered". Agent chỉ thêm ghi chú/lỗi bằng file JSON `{ "notes": "...", "errors": ["..."], "brands": { "<id>": { "notes": "...", "errors": ["..."] } } }`.
 
-1.6. Báo cáo cho người dùng, tiếng Việt, **luôn đúng các mục sau** (giống tab Log):
-- **Kết quả chung:** +N bài mới (trang tham khảo + tìm thêm, so với mục tiêu) · N giữ · M lọc bỏ · K bỏ vì sai loại sản phẩm, số nguồn cạn (Dried up), số nguồn/nền tảng bị chặn.
-- **Theo thương hiệu:** từng trang tham khảo: bài mới · giữ / lọc bỏ · trạng thái (New posts / Dried up / Skipped (quota) / Blocked / Error); tìm thêm: từng nền tảng và truy vấn (từ khoá/hashtag): giữ · sai loại · trùng · trạng thái.
-- **Cần làm:** nguồn/nền tảng bị chặn (lý do: đăng nhập, captcha), nguồn lỗi (vd `error: selectors`), nguồn keep rate thấp (xem lại `what_to_take` hoặc thay nguồn), nguồn cạn nhiều lượt liền (gợi ý thêm nguồn mới), còn bài cũ thì nhắc `--backfill`.
-- **Kho:** tổng (Available / Removed; Available = còn dùng được, thẻ ghi "new" hoặc "used N×"); xem ở tab **Library** (bài bị lọc nằm ở Removed, có lý do).
+1.6. Báo cáo cho người dùng, bằng tiếng Anh (tên mục giữ đúng như dưới đây), **luôn đúng các mục sau** (giống tab Log):
+- **Overall result:** +N bài mới (trang tham khảo + tìm thêm, so với mục tiêu) · N giữ · M lọc bỏ · K bỏ vì sai loại sản phẩm, số nguồn cạn (Dried up), số nguồn/nền tảng bị chặn.
+- **By brand:** từng trang tham khảo: bài mới · giữ / lọc bỏ · trạng thái (New posts / Dried up / Skipped (quota) / Blocked / Error); tìm thêm: từng nền tảng và truy vấn (từ khoá/hashtag): giữ · sai loại · trùng · trạng thái.
+- **To do:** nguồn/nền tảng bị chặn (lý do: đăng nhập, captcha), nguồn lỗi (vd `error: selectors`), nguồn keep rate thấp (xem lại `what_to_take` hoặc thay nguồn), nguồn cạn nhiều lượt liền (gợi ý thêm nguồn mới), còn bài cũ thì nhắc `--backfill`.
+- **Library:** tổng (Available / Removed; Available = còn dùng được, thẻ ghi "new" hoặc "used N×"); xem ở tab **Library** (bài bị lọc nằm ở Removed, có lý do).
 
 Không làm ý, không tạo bài, không gửi Metricool trong chế độ này. Không bao giờ like, bình luận, theo dõi, chia sẻ hay nhắn tin.
 
@@ -276,12 +276,12 @@ node scripts/runlog.mjs add --mode create --agent "<Claude Code|Codex>" [--start
 ```
 Tool tự lấy số liệu (bài đã hẹn giờ ở lượt này, bài mới chờ duyệt, bài lỗi) và ghi `workspace/logs/runs/<thời điểm>-create.json`; người dùng xem ở tab **Log**. Agent chỉ thêm ghi chú/lỗi bằng file JSON `{ "notes": "...", "errors": ["..."], "brands": { "<id>": { "notes": "...", "errors": ["..."] } } }`.
 
-2.10. Báo cáo cho người dùng, tiếng Việt, **luôn đúng các mục sau** (giống tab Log):
-- **Kết quả chung:** "requested N, done M" (N = `--count`; Library không đủ thì làm số có thể và báo "Hết stock: chỉ còn X bài khả dụng (bạn chọn N)"; 0 thì dừng trước 2.0, không ghi log) · N bài đã hẹn giờ · N bài chờ duyệt · N lỗi.
-- **Đã hẹn giờ:** POST-xx · giờ đăng (múi giờ brand) · plannerUrl.
-- **Chờ duyệt (To review):** từng bài: caption EN nguyên văn, bản VN ghi rõ "chỉ để đọc, không đăng". Nhắc mở tab **Posts** để Approve/Drop.
-- **Lỗi:** bài lỗi Metricool, bài bị chặn, bài không qua kiểm tra, kèm lý do.
-- **Khác:** brand Metricool mới/mất (2.0), bài đã đăng, kho còn bao nhiêu bài Available / sẵn sàng (chưa dùng + qua cooldown). Cảnh báo "Library low" đếm bài chưa dùng + bài dùng lại được sau cooldown.
+2.10. Báo cáo cho người dùng, bằng tiếng Anh (tên mục giữ đúng như dưới đây), **luôn đúng các mục sau** (giống tab Log):
+- **Overall result:** "requested N, done M" (N = `--count`; Library không đủ thì làm số có thể và báo "Hết stock: chỉ còn X bài khả dụng (bạn chọn N)"; 0 thì dừng trước 2.0, không ghi log) · N bài đã hẹn giờ · N bài chờ duyệt · N lỗi.
+- **Scheduled:** POST-xx · giờ đăng (múi giờ brand) · plannerUrl.
+- **To review:** từng bài: caption EN nguyên văn, bản VN ghi rõ "chỉ để đọc, không đăng". Nhắc mở tab **Posts** để Approve/Drop.
+- **Errors:** bài lỗi Metricool, bài bị chặn, bài không qua kiểm tra, kèm lý do.
+- **Other:** brand Metricool mới/mất (2.0), bài đã đăng, kho còn bao nhiêu bài Available / sẵn sàng (chưa dùng + qua cooldown). Cảnh báo "Library low" đếm bài chưa dùng + bài dùng lại được sau cooldown.
 
 ## Mode 3. Publish approved
 
@@ -295,7 +295,7 @@ Chỉ gửi lên Metricool các bài người dùng đã **Approve** mà chưa g
 node scripts/runlog.mjs add --mode publish --agent "<Claude Code|Codex>"
 ```
 
-3.2. Báo cáo cho người dùng, tiếng Việt, **luôn đúng các mục**: **Kết quả chung** ("requested N, done M" lấy từ report_line của pipeline + stock_message nếu có · N bài đã hẹn giờ · N lỗi), **Đã hẹn giờ** (POST-xx · giờ đăng · plannerUrl), **Lỗi** (bài lỗi Metricool hoặc bị chặn, kèm lý do), **Khác** (mỗi brand một dòng lấy từ brand_lines của pipeline publish: "<brand>: N đã hẹn" hoặc "<brand>: bỏ qua (lý do)"; brand Metricool mới/mất, bài đã đăng). Nhắc: bài chờ duyệt (To review) vẫn nằm ở tab **Posts**.
+3.2. Báo cáo cho người dùng, bằng tiếng Anh (tên mục giữ đúng như dưới đây), **luôn đúng các mục**: **Overall result** ("requested N, done M" lấy từ report_line của pipeline + stock_message nếu có · N bài đã hẹn giờ · N lỗi), **Scheduled** (POST-xx · giờ đăng · plannerUrl), **Errors** (bài lỗi Metricool hoặc bị chặn, kèm lý do), **Other** (mỗi brand một dòng lấy từ brand_lines của pipeline publish: "<brand>: N đã hẹn" hoặc "<brand>: bỏ qua (lý do)"; brand Metricool mới/mất, bài đã đăng). Nhắc: bài chờ duyệt (To review) vẫn nằm ở tab **Posts**.
 
 ## Phụ lục: ảnh/video host
 

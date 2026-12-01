@@ -504,7 +504,7 @@ function publishRun(args) {
     writeJson(notesFile, { notes: ['pipeline.mjs publish', ...(st.notes || [])].join(' · '), errors: st.errors || [] });
     const log = step('runlog.mjs', ['add', '--mode', 'publish', '--agent', st.agent, '--started', st.run_started, '--file', notesFile]);
     st.finished = stamp(); writeJson(publishState(), st);
-    return { finished: true, queue: q.ok === false ? q.error : 'ok', runlog: log.ok === false ? log.error : 'written', next: 'Report in Vietnamese with the fixed headings of RUNBOOK 3.2.' };
+    return { finished: true, queue: q.ok === false ? q.error : 'ok', runlog: log.ok === false ? log.error : 'written', next: 'Report in English with the fixed headings of RUNBOOK 3.2.' };
   }
   const run_started = stamp(), t0 = Date.now();
   const brandArg = String(args.brand && args.brand !== true ? args.brand : 'all');
@@ -523,7 +523,7 @@ function publishRun(args) {
   const stock = scope.flatMap((id) => { try { return publishStock(id); } catch { return []; } }).sort((a, b) => a.when.localeCompare(b.when) || a.id.localeCompare(b.id));
   const available = stock.length, chosen = requested ? stock.slice(0, requested) : stock;
   const stock_message = !available ? 'Out of stock: no approved posts left to send' : requested && available < requested ? `Out of stock: only ${available} approved posts left (you chose ${requested})` : '';
-  if (!available) return { stop: true, requested: requested ?? 'all', available, selected: 0, stock_message, next: 'Nothing approved is waiting: do NOT make Metricool calls, do NOT write a run log. Report to me in Vietnamese only this line: ' + stock_message };
+  if (!available) return { stop: true, requested: requested ?? 'all', available, selected: 0, stock_message, next: 'Nothing approved is waiting: do NOT make Metricool calls, do NOT write a run log. Report to me in English only this line: ' + stock_message };
   const byBrand = {};
   for (const c of chosen) (byBrand[c.brand] ||= []).push(c.id);
   const scoped = scope.filter((id) => byBrand[id]);

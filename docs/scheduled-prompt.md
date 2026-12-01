@@ -22,7 +22,7 @@ STEPS (follow RUNBOOK.md Mode 1 + docs/research.md; in order, do not skip; one b
 6. 1.4 Report data: node scripts/research.mjs report (repeat its line per brand in your final message: target N · kept Y · rejected Z · duplicates D · Library available A).
 {{EXTERNAL}}
 7. 1.5 Write the run log: node scripts/runlog.mjs add --mode research --agent "Claude Code" (always, also after a stop).
-8. 1.6 Report to me in Vietnamese with the fixed headings of RUNBOOK 1.6.
+8. 1.6 Report to me in English with the fixed headings of RUNBOOK 1.6.
 LOGIN WALL / CAPTCHA / CHECKPOINT on a page (collect says blocked, or you see a sign-in page): NEVER end the run for it. Record result --state blocked --note "login wall" for that source or query, then run next: the tool skips the other sources and queries of that platform for this run and gives you the next platform (Google, Pinterest, Etsy, Houzz, other sources...). Keep going until next says done (target reached or every option tried).
 STOP IF: no Playwright MCP or my Chrome is not connected (tell me how to connect it). Then still do the run log (with the reason) and the report.
 NEVER: like, save, follow, comment, message, join groups or post anywhere; sign in for me; store cookies; make ideas or posts; send anything to Metricool.
@@ -46,7 +46,7 @@ STEPS (follow RUNBOOK.md Mode 1 + docs/research.md; in order, do not skip; one b
 6. 1.4 Report data: node scripts/research.mjs report (repeat its line per brand in your final message: target N · kept Y · rejected Z · duplicates D · Library available A).
 {{EXTERNAL}}
 7. 1.5 Write the run log: node scripts/runlog.mjs add --mode research --agent "Codex" (always, also after a stop).
-8. 1.6 Report to me in Vietnamese with the fixed headings of RUNBOOK 1.6.
+8. 1.6 Report to me in English with the fixed headings of RUNBOOK 1.6.
 LOGIN WALL / CAPTCHA / CHECKPOINT on a page (collect says blocked, or you see a sign-in page): NEVER end the run for it. Record result --state blocked --note "login wall" for that source or query, then run next: the tool skips the other sources and queries of that platform for this run and gives you the next platform (Google, Pinterest, Etsy, Houzz, other sources...). Keep going until next says done (target reached or every option tried).
 STOP IF: no Playwright MCP or my Chrome is not connected (tell me how to connect it). Then still do the run log (with the reason) and the report.
 NEVER: like, save, follow, comment, message, join groups or post anywhere; sign in for me; store cookies; make ideas or posts; send anything to Metricool.
@@ -75,7 +75,7 @@ STEPS (follow RUNBOOK.md Mode 2, fast path "pipeline.mjs"; in order, do not skip
 5. 2.3-2.6 STOP (i) fill workspace/pipeline/ideas-todo.json (all brands, one pass; brands with a sign mode: follow its top "checklist" = RUNBOOK 2.3a, 7 steps with checkpoints, a [CAUSE:..] error means fix the EARLIER step) → pipeline.mjs create --resume --ideas <file> → pipeline.mjs create --resume → LOOK at every contact sheet (rules: docs/LESSONS.md) → STOP (ii) all captions + size_check per draft (or "redo", "smaller": N when too big) in captions-todo.json → pipeline.mjs create --resume --captions <file> until all ready.
 6. 2.7 Stop at "To review" (never approve); 2.8 report data: printed by the last resume (queue.mjs).
 7. 2.9 Run log: the last resume writes it (runlog.mjs add --mode create); a run that stops early: node scripts/runlog.mjs add --mode create --agent "Claude Code" --reason "<why>".
-8. 2.10 Report to me in Vietnamese with the fixed headings of RUNBOOK 2.10; "Kết quả chung" says "requested N, done M" (N = --count of OPTIONS, M = posts that reached To review); when the Library cannot give N (ideas init adds fewer, or items run out) make the posts you can, do not invent ideas, and add "Hết stock: chỉ còn X bài khả dụng trong Library (bạn chọn N)"; with 0 available stop before 2.0, no run log, report only "Hết stock: Library không còn bài khả dụng".
+8. 2.10 Report to me in English with the fixed headings of RUNBOOK 2.10; "Overall result" says "requested N, done M" (N = --count of OPTIONS, M = posts that reached To review); when the Library cannot give N (ideas init adds fewer, or items run out) make the posts you can, do not invent ideas, and add "Hết stock: chỉ còn X bài khả dụng trong Library (bạn chọn N)"; with 0 available stop before 2.0, no run log, report only "Hết stock: Library không còn bài khả dụng".
 STOP IF: a Metricool tool error (record nothing for that post), Codex image quota used up (image_failed after the retry; with image engine Flow: the Flow stop rules of the IMAGES line; the engine is the Run tab "Images" choice of this run, default settings image_engine, and the pipeline command then carries --image-engine codex|flow); pipeline.mjs itself fails → continue with the step-by-step fallback (RUNBOOK 2.3-2.6). Then still the run log (with the reason) and the report.
 NEVER: approve posts, write into a skill or brand folder, send a post that already has a Metricool id, make Metricool drafts, set posting times by hand, add AI labels, put logos on products, use another blogId, skip looking at an image, copy or lightly edit a reference sign's wording, skip a [CAUSE:..] checkpoint.
 ```
@@ -95,7 +95,7 @@ STEPS (follow RUNBOOK.md Mode 2, fast path "pipeline.mjs"; in order, do not skip
 5. 2.3-2.6 STOP (i) fill workspace/pipeline/ideas-todo.json (all brands, one pass; brands with a sign mode: follow its top "checklist" = RUNBOOK 2.3a, 7 steps with checkpoints, a [CAUSE:..] error means fix the EARLIER step) → pipeline.mjs create --resume --ideas <file> → pipeline.mjs create --resume → LOOK at every contact sheet (rules: docs/LESSONS.md) → STOP (ii) all captions + size_check per draft (or "redo", "smaller": N when too big) in captions-todo.json → pipeline.mjs create --resume --captions <file> until all ready.
 6. 2.7 Stop at "To review" (never approve); 2.8 report data: printed by the last resume (queue.mjs).
 7. 2.9 Run log: the last resume writes it (runlog.mjs add --mode create); a run that stops early: node scripts/runlog.mjs add --mode create --agent "Codex" --reason "<why>".
-8. 2.10 Report to me in Vietnamese with the fixed headings of RUNBOOK 2.10; "Kết quả chung" says "requested N, done M" (N = --count of OPTIONS, M = posts that reached To review); when the Library cannot give N (ideas init adds fewer, or items run out) make the posts you can, do not invent ideas, and add "Hết stock: chỉ còn X bài khả dụng trong Library (bạn chọn N)"; with 0 available stop before 2.0, no run log, report only "Hết stock: Library không còn bài khả dụng".
+8. 2.10 Report to me in English with the fixed headings of RUNBOOK 2.10; "Overall result" says "requested N, done M" (N = --count of OPTIONS, M = posts that reached To review); when the Library cannot give N (ideas init adds fewer, or items run out) make the posts you can, do not invent ideas, and add "Hết stock: chỉ còn X bài khả dụng trong Library (bạn chọn N)"; with 0 available stop before 2.0, no run log, report only "Hết stock: Library không còn bài khả dụng".
 STOP IF: a Metricool tool error (record nothing for that post), Codex image quota used up (image_failed after the retry), no Metricool MCP tools (skip 2.0-2.2: create without --brand-settings; tell me: codex mcp add metricool --url https://ai.metricool.com/mcp; codex mcp login metricool); pipeline.mjs itself fails → continue with the step-by-step fallback (RUNBOOK 2.3-2.6). Then still the run log (with the reason) and the report.
 NEVER: approve posts, write into a skill or brand folder, send a post that already has a Metricool id, make Metricool drafts, set posting times by hand, add AI labels, put logos on products, use another blogId, skip looking at an image, copy or lightly edit a reference sign's wording, skip a [CAUSE:..] checkpoint.
 ```
@@ -105,7 +105,7 @@ NEVER: approve posts, write into a skill or brand folder, send a post that alrea
 ```text
 TASK: Create & publish — brand: {{BRAND}} — agent: ChatGPT
 Follow the ChatGPT part of RUNBOOK.md ("Công cụ theo agent", folder {{TOOL}}). Without a pasted payload JSON below, reply only: "Creating posts needs Claude Code or Codex in the social-autopilot folder. To send approved posts to Metricool, paste the JSON of node scripts/metricool-mcp.mjs payload --brand <id>."
-With a payload: send each item with createScheduledPost exactly as given (a scheduled post, never a draft, no AI label), then reply in Vietnamese with the filled record commands.
+With a payload: send each item with createScheduledPost exactly as given (a scheduled post, never a draft, no AI label), then reply in English with the filled record commands.
 ```
 
 ### Publish approved · Claude Code
@@ -118,10 +118,10 @@ TOOL: {{TOOL}}
 STEPS (follow RUNBOOK.md Mode 3, fast path "pipeline.mjs publish"; in order, do not skip):
 1. Setup: cd {{TOOL}}; read AGENTS.md + RUNBOOK.md "Rules for every run"; for each SKILL line read its SKILL.md (skills/_core/SKILL.md; only that brand's folder skills/brands/<id>/; scripts/skill/ scripts with --brand <id>); node scripts/brands.mjs --run publish.
 2. 2.0 node scripts/pipeline.mjs mcp-plan --brand <id|all> (BRAND above is a brand id: that id; "all usable brands": the word all, never one brand picked by you) → make its Metricool MCP calls, save each answer to its save_to file.
-3. 2.1 node scripts/pipeline.mjs publish --brand <same value>  --brand-settings workspace/tmp/brand-settings.json --best-times-dir workspace/tmp (+ OPTIONS flags; `--limit N` = N posts IN TOTAL over all brands, oldest approved first: the tool picks them; if the output has "stop": true (no approved post left) do NOT call Metricool, do NOT write a run log, report only its stock_message in Vietnamese; if stock_message is set (fewer than N): send what it selected and repeat that line in the report) → send each item NOW (createScheduledPost exactly, then its record command; past send_before → payload again).
+3. 2.1 node scripts/pipeline.mjs publish --brand <same value>  --brand-settings workspace/tmp/brand-settings.json --best-times-dir workspace/tmp (+ OPTIONS flags; `--limit N` = N posts IN TOTAL over all brands, oldest approved first: the tool picks them; if the output has "stop": true (no approved post left) do NOT call Metricool, do NOT write a run log, report only its stock_message in English; if stock_message is set (fewer than N): send what it selected and repeat that line in the report) → send each item NOW (createScheduledPost exactly, then its record command; past send_before → payload again).
 4. 2.2 Reconcile: each status_query → getScheduledPosts (PUBLISHED → posts.mjs mark-published); 2.8: node scripts/pipeline.mjs publish --resume (queue + run log).
 5. 3.1 Run log: written by publish --resume (runlog.mjs add --mode publish); stopped early: node scripts/runlog.mjs add --mode publish --agent "Claude Code" --reason "<why>".
-6. 3.2 Report to me in Vietnamese with the fixed headings of RUNBOOK 3.2, and under "Kết quả chung" say "requested N, done M" (report_line of the publish output; M = posts really sent and recorded) plus the stock_message when set, and under "Khác" one line per brand copied from brand_lines of the publish output ("<brand>: N scheduled" or "<brand>: skipped (reason)"); never leave a brand out.
+6. 3.2 Report to me in English with the fixed headings of RUNBOOK 3.2, and under "Overall result" say "requested N, done M" (report_line of the publish output; M = posts really sent and recorded) plus the stock_message when set, and under "Khác" one line per brand copied from brand_lines of the publish output ("<brand>: N scheduled" or "<brand>: skipped (reason)"); never leave a brand out.
 STOP IF: a Metricool tool error (record nothing for that post). Then still the run log (with the reason) and the report.
 NEVER: make ideas or posts, open a browser, approve posts, write into a skill or brand folder, send a post that already has a Metricool id (Scheduled), make Metricool drafts, add AI labels, set posting times by hand, use another blogId.
 ```
@@ -136,10 +136,10 @@ TOOL: {{TOOL}}
 STEPS (follow RUNBOOK.md Mode 3, fast path "pipeline.mjs publish"; in order, do not skip):
 1. Setup: cd {{TOOL}}; read AGENTS.md + RUNBOOK.md "Rules for every run"; for each SKILL line read its SKILL.md (skills/_core/SKILL.md; only that brand's folder skills/brands/<id>/; scripts/skill/ scripts with --brand <id>); node scripts/brands.mjs --run publish.
 2. 2.0 node scripts/pipeline.mjs mcp-plan --brand <id|all> → make its Metricool MCP calls, save each answer to its save_to file.
-3. 2.1 node scripts/pipeline.mjs publish --brand <id|all> --brand-settings workspace/tmp/brand-settings.json --best-times-dir workspace/tmp (+ OPTIONS flags; `--limit N` = N posts IN TOTAL over all brands, oldest approved first: the tool picks them; if the output has "stop": true (no approved post left) do NOT call Metricool, do NOT write a run log, report only its stock_message in Vietnamese; if stock_message is set (fewer than N): send what it selected and repeat that line in the report) → send each item NOW (createScheduledPost exactly, then its record command; past send_before → payload again).
+3. 2.1 node scripts/pipeline.mjs publish --brand <id|all> --brand-settings workspace/tmp/brand-settings.json --best-times-dir workspace/tmp (+ OPTIONS flags; `--limit N` = N posts IN TOTAL over all brands, oldest approved first: the tool picks them; if the output has "stop": true (no approved post left) do NOT call Metricool, do NOT write a run log, report only its stock_message in English; if stock_message is set (fewer than N): send what it selected and repeat that line in the report) → send each item NOW (createScheduledPost exactly, then its record command; past send_before → payload again).
 4. 2.2 Reconcile: each status_query → getScheduledPosts (PUBLISHED → posts.mjs mark-published); 2.8: node scripts/pipeline.mjs publish --resume (queue + run log).
 5. 3.1 Run log: written by publish --resume (runlog.mjs add --mode publish); stopped early: node scripts/runlog.mjs add --mode publish --agent "Codex" --reason "<why>".
-6. 3.2 Report to me in Vietnamese with the fixed headings of RUNBOOK 3.2; "Kết quả chung" says "requested N, done M" (report_line of the publish output) plus its stock_message when set.
+6. 3.2 Report to me in English with the fixed headings of RUNBOOK 3.2; "Overall result" says "requested N, done M" (report_line of the publish output) plus its stock_message when set.
 STOP IF: a Metricool tool error (record nothing for that post); no Metricool MCP tools (tell me: codex mcp add metricool --url https://ai.metricool.com/mcp; codex mcp login metricool). Then still the run log (with the reason) and the report.
 NEVER: make ideas or posts, open a browser, approve posts, write into a skill or brand folder, send a post that already has a Metricool id (Scheduled), make Metricool drafts, add AI labels, set posting times by hand, use another blogId.
 ```
@@ -149,7 +149,7 @@ NEVER: make ideas or posts, open a browser, approve posts, write into a skill or
 ```text
 TASK: Publish approved — brand: {{BRAND}} — agent: ChatGPT
 Follow the ChatGPT part of RUNBOOK.md ("Công cụ theo agent", folder {{TOOL}}). Without a pasted payload JSON below, reply only: "To send approved posts to Metricool, paste the JSON of node scripts/metricool-mcp.mjs payload --brand <id>."
-With a payload: send each item with createScheduledPost exactly as given (a scheduled post, never a draft, no AI label), then reply in Vietnamese with the filled record commands.
+With a payload: send each item with createScheduledPost exactly as given (a scheduled post, never a draft, no AI label), then reply in English with the filled record commands.
 ```
 
 ## Run (the Run page buttons)
