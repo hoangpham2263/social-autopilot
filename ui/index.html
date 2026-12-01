@@ -50,7 +50,7 @@
         <div class="dropdown-menu" id="usermenu">
           <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg data-icon="user" aria-hidden="true"></svg></button>
           <div id="usermenu-popover" data-popover aria-hidden="true"><div role="menu" id="usermenu-menu" aria-labelledby="usermenu-trigger">
-            <div role="heading" class="menu-head"><b>Social Autopilot</b><span>Account</span></div><hr role="separator">
+            <div role="heading" class="menu-head"><b>admin</b><span>Social Autopilot</span></div><hr role="separator">
             <button type="button" role="menuitem" id="logout"><svg data-icon="logOut" aria-hidden="true"></svg>Sign out</button>
           </div></div>
         </div>
@@ -357,12 +357,12 @@
       const go = (k, n, t) => `<a href="#" data-go="posts" data-state="${k}" data-brand="${esc(id)}">${esc(withCount(t, n))}</a>`;
       const posts = waiting || onMc || review || posted ? `<span class="pc">${[go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join("</span><span class=\"pc\">")}</span>` + (failed ? `<span class="pc bad-text">${failed} failed</span>` : "") + (working ? `<span class="pc muted">${working} in progress</span>` : "") : working ? `<span class="pc muted">${working} in progress</span>` : none;
       return `<div class="card ${miss.length || tips.length ? "todo" : "ok"}" data-card="${esc(m.name)}">
-        <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}</h3><span class="status-text" data-state="${miss.length ? "error" : tips.length ? "waiting" : "ok"}"><span class="dot ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" aria-hidden="true"></span>${miss.length ? "Needs setup" : tips.length ? "Ready, notes" : "Ready"}</span>${actions(m)}</div>
+        <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}</h3><span class="status-text" data-state="${miss.length ? "error" : tips.length ? "waiting" : "ok"}"><span class="dot ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" aria-hidden="true"></span>${miss.length ? "Needs setup" : tips.length ? "Ready, notes" : "Ready"}</span></div>
         <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)}</span>`).join(" ") || "<span class=\"muted\">No channels</span>"}</div>
         <dl class="kv">
-          ${s ? SK.block(s.id) : ""}
           ${x ? `<dt>Posts</dt><dd class="pcs">${posts}</dd>` : ""}
           ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))}</dd>` : ""; })()}
+          ${s ? SK.block(s.id) : ""}
           </dl>
         ${miss.length || tips.length ? `<details class="issues"><summary>${miss.length ? miss.length + " missing" : ""}${miss.length && tips.length ? " · " : ""}${tips.length ? tips.length + (tips.length === 1 ? " note" : " notes") : ""}</summary><ul class="missing flush">${[...miss, ...tips].map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>` : ""}
       </div>`;
@@ -376,7 +376,7 @@
     $("#ovSynced").textContent = acc.never_synced ? "Not synced yet: press Sync Metricool." : "Brands synced " + new Date(acc.updated_at).toLocaleString();
     $("#ovList").innerHTML = mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`;
     SK.bind($("#ovList"));
-    for (const b2 of $$("#ovList [data-edit]")) b2.onclick = () => openBrand(b2.dataset.edit);
+    if (!$("#ovList")._editBound) { $("#ovList")._editBound = true; $("#ovList").addEventListener("click", (e) => { const b = e.target.closest("[data-edit]"); if (b) openBrand(b.dataset.edit); }); } // Edit lives in the Skill row, which redraws: one delegated handler
     for (const a of $$("#ovList [data-log]")) a.onclick = (e) => { e.preventDefault(); window.saOpenLog(a.dataset.log); };
     for (const a of $$("#ovList [data-go]")) a.onclick = (e) => {
       e.preventDefault();

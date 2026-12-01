@@ -57,6 +57,7 @@ window.createSkillScan = function (ctx) {
         <button class="btn" type="button" data-variant="soft" data-sk-scan title="Scans everything (products, store info, brand voice) from the brand's own website. Products update at once; text changes wait for Accept"${dis}>${icon("refresh", "ico")}<span>Scan latest</span></button>
         ${draft ? `<button class="btn" type="button" data-variant="outline" data-sk-diff>Changes</button><button class="btn primary" type="button" data-sk-accept${cur ? " disabled" : ""}>Accept</button><button class="btn" type="button" data-variant="outline" data-sk-discard${cur ? " disabled" : ""}>Discard</button>` : ""}
         <button class="btn" type="button" data-variant="ghost" data-size="icon" data-sk-view title="View the brief and the rules (read only)" aria-label="View the brief and the rules">${icon("eye", "ico")}</button>
+        ${page ? "" : `<button class="btn" type="button" data-edit="${esc(id)}">Edit</button>`}
       </span></div>
       ${b.website ? (page ? `<div class="skill-site meta">${esc(b.website)}</div>` : "") : `<div class="skill-site"><input class="skill-site-in" type="url" data-sk-site placeholder="Website, https://example.com" aria-label="Website" title="Metricool has no website for this brand: type it once"><button class="btn" type="button" data-sk-save-site>Save</button></div>`}
       ${page && b.problems?.length ? `<ul class="missing flush skill-problems">${b.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
