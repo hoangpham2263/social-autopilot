@@ -23,6 +23,9 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .view > * { margin: 0; min-width: 0; }
 .msg { white-space: pre-wrap; }
 .msg:empty { display: none; }
+/* Empty parts must not take a flex/grid gap or a margin: no-text status lines and action rows whose buttons are all hidden. */
+#draftList:empty, .meta:empty, .row-actions:not(:has(> :not([hidden]))) { display: none; }
+.stat.no-foot { min-height: 0; } /* tiles without a footer row: no reserved empty strip under the number */
 .meta { color: var(--muted-foreground); font-size: var(--fs-s); }
 .ok-text { color: var(--emerald-700); } .bad-text { color: var(--destructive); } .warn-text { color: var(--amber-700); }
 .dry { color: var(--amber-700); }
