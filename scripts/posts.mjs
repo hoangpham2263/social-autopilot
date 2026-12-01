@@ -57,9 +57,9 @@ const PLACEHOLDER = /\bY(?:our|OUR)\s+(?:N(?:ames?|AMES?)|L(?:ogo|OGO)|B(?:ar|AR
 export function checkPost(brand, postOrId) {
   const entry = typeof postOrId === 'string' ? findPost(brand.id, postOrId) : postOrId;
   const errors = [], warnings = [];
-  if (!entry) return { errors: 1, results: [{ id: postOrId, errors: [`${postOrId} không có trong sổ bài của tool (workspace/posts/${brand.id}/catalog.json).`], warnings }] };
+  if (!entry) return { errors: 1, results: [{ id: postOrId, errors: [`${postOrId} is not in the tool post ledger (workspace/posts/${brand.id}/catalog.json).`], warnings }] };
   const folder = postFolder(brand.id, entry);
-  if (!folder || !inside(postsDir(brand.id), folder) || !fs.existsSync(folder)) errors.push(`Thiếu thư mục bài ${entry.folder || ''}.`);
+  if (!folder || !inside(postsDir(brand.id), folder) || !fs.existsSync(folder)) errors.push(`Missing post folder ${entry.folder || ''}.`);
   else {
     const project = brand.project ?? fs.readFileSync(path.join(brand.dir, 'brief.md'), 'utf8');
     const social = brand.social ?? (() => { try { return brandSocial(brand.dir); } catch { return {}; } })();
@@ -68,52 +68,52 @@ export function checkPost(brand, postOrId) {
     const langs = brandLanguages(social);
     for (const l of langs.length ? langs : Object.keys(entry.captions || {})) {
       const name = entry.captions?.[l];
-      if (!name) { errors.push(`Catalog thiếu caption "${l}".`); continue; }
+      if (!name) { errors.push(`Catalog is missing caption "${l}".`); continue; }
       const file = path.join(folder, name);
-      if (!fs.existsSync(file)) { errors.push(`Thiếu ${name}.`); continue; }
+      if (!fs.existsSync(file)) { errors.push(`Missing ${name}.`); continue; }
       const text = fs.readFileSync(file, 'utf8');
-      if (!text.trim()) errors.push(`${name} trống.`);
-      if (hasHidden(text)) errors.push(`${name} có ký tự ẩn.`);
-      if (/\*\*|`|^#{1,6}\s|^>\s|\\#/m.test(text)) errors.push(`${name} có Markdown.`);
-      if (aiLabelHits(text).length) errors.push(`${name} có nhãn AI.`);
-      if (website && !text.includes(`🌐 Website: ${website}`)) errors.push(`${name} thiếu dòng "🌐 Website: ${website}".`);
-      if (tag && !text.trim().split(/\r?\n/).at(-1)?.split(/\s+/).includes(tag)) errors.push(`${name} thiếu hashtag ${tag} ở dòng cuối.`);
-      if (social.product_images?.custom_text === true && PLACEHOLDER.test(text)) errors.push(`${name} còn chữ mẫu kiểu "Your Names"/"Your Logo".`);
-      if (entry.sign_text && !text.toLowerCase().includes(String(entry.sign_text).toLowerCase())) errors.push(`${name} không nhắc đúng chữ trên bảng "${entry.sign_text}".`);
+      if (!text.trim()) errors.push(`${name} is empty.`);
+      if (hasHidden(text)) errors.push(`${name} has hidden characters.`);
+      if (/\*\*|`|^#{1,6}\s|^>\s|\\#/m.test(text)) errors.push(`${name} has Markdown.`);
+      if (aiLabelHits(text).length) errors.push(`${name} has an AI label.`);
+      if (website && !text.includes(`🌐 Website: ${website}`)) errors.push(`${name} is missing the line "🌐 Website: ${website}".`);
+      if (tag && !text.trim().split(/\r?\n/).at(-1)?.split(/\s+/).includes(tag)) errors.push(`${name} is missing hashtag ${tag} on the last line.`);
+      if (social.product_images?.custom_text === true && PLACEHOLDER.test(text)) errors.push(`${name} still has sample text like "Your Names"/"Your Logo".`);
+      if (entry.sign_text && !text.toLowerCase().includes(String(entry.sign_text).toLowerCase())) errors.push(`${name} does not mention the exact text on the sign "${entry.sign_text}".`);
     }
     const images = [...new Set([...(entry.images || []), ...(entry.image ? [entry.image] : [])])];
     // Album rules: English text on images, so never per-language images; one alt text per image.
-    if (images.some((n) => /^image-[a-z]{2}\.(png|jpe?g)$/i.test(n))) errors.push('Ảnh theo ngôn ngữ (image-vn/image-en) không dùng: chữ trên ảnh luôn tiếng Anh.');
+    if (images.some((n) => /^image-[a-z]{2}\.(png|jpe?g)$/i.test(n))) errors.push('Per-language images (image-vn/image-en) are not used: text on images is always English.');
     const alts = [].concat(entry.media_alt || []).filter(Boolean).length;
-    if (images.length > 1 && alts < images.length) warnings.push(`media_alt có ${alts}/${images.length} alt (posts.mjs fill-alt).`);
-    if (!images.length && !entry.video && !entry.media_url && !entry.video_url) errors.push('Chưa có ảnh trong catalog.');
+    if (images.length > 1 && alts < images.length) warnings.push(`media_alt has ${alts}/${images.length} alts (posts.mjs fill-alt).`);
+    if (!images.length && !entry.video && !entry.media_url && !entry.video_url) errors.push('No image in the catalog yet.');
     const cleaner = skillScript(brand.dir, 'clean-image.mjs'); // shared at the skill root (legacy: the brand skill's own copy); brand independent
     for (const name of images) {
       const file = path.join(folder, name);
-      if (path.basename(name) !== name || !fs.existsSync(file)) { errors.push(`Thiếu ${name}.`); continue; }
+      if (path.basename(name) !== name || !fs.existsSync(file)) { errors.push(`Missing ${name}.`); continue; }
       const data = fs.readFileSync(file);
       const png = data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
       const jpeg = data[0] === 255 && data[1] === 216;
-      if (!png && !jpeg) { errors.push(`${name} không phải PNG/JPEG.`); continue; }
+      if (!png && !jpeg) { errors.push(`${name} is not PNG/JPEG.`); continue; }
       if (fs.existsSync(cleaner)) {
         const r = spawnSync(process.execPath, [cleaner, '--check', file], { encoding: 'utf8', windowsHide: true });
-        if (r.status !== 0 || !/SẠCH:/.test(r.stdout || '')) errors.push(`${name} còn metadata: ${(r.stdout || r.stderr || '').trim().slice(0, 300)}`);
-      } else warnings.push('skill không có scripts/clean-image.mjs: bỏ qua kiểm metadata');
+        if (r.status !== 0 || !/(SẠCH|CLEAN):/.test(r.stdout || '')) errors.push(`${name} still has metadata: ${(r.stdout || r.stderr || '').trim().slice(0, 300)}`);
+      } else warnings.push('the skill has no scripts/clean-image.mjs: metadata check skipped');
     }
-    if (entry.video && !fs.existsSync(path.join(folder, entry.video))) errors.push(`Thiếu ${entry.video}.`);
+    if (entry.video && !fs.existsSync(path.join(folder, entry.video))) errors.push(`Missing ${entry.video}.`);
   }
-  for (const k of ['media_url', 'video_url', 'video_thumbnail_url']) if (entry[k] && !/^https:\/\//.test(String(entry[k]))) errors.push(`${k} phải là link https công khai.`);
+  for (const k of ['media_url', 'video_url', 'video_thumbnail_url']) if (entry[k] && !/^https:\/\//.test(String(entry[k]))) errors.push(`${k} must be a public https link.`);
   return { errors: errors.length, results: [{ id: entry.id, errors, warnings }] };
 }
 
 // Posted (reconcile step, getScheduledPosts says PUBLISHED): status "published" + published.<network> in the register.
 export function markPublished({ brand: brandId, post, date, url = '', network = '', lang = '' }) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('--date phải là yyyy-mm-dd.');
-  if (url && !/^https?:\/\//.test(url)) throw new Error('--url phải là link http(s).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('--date must be yyyy-mm-dd.');
+  if (url && !/^https?:\/\//.test(url)) throw new Error('--url must be an http(s) link.');
   const brand = loadBrand(brandId, { allowDisabled: true });
   return updatePosts(brand.id, (catalog) => {
     const entry = (catalog.posts || []).find((p) => p.id === post);
-    if (!entry) throw new Error(`${post} không có trong sổ bài của tool (${postsCatalogFile(brand.id)}).`);
+    if (!entry) throw new Error(`${post} is not in the tool post ledger (${postsCatalogFile(brand.id)}).`);
     const networks = network ? [network] : (entry.channels?.length ? entry.channels : Object.keys(entry.metricool || {}));
     entry.published = { ...(entry.published || {}) };
     for (const n of networks.length ? networks : ['facebook']) entry.published[n] = { date, ...(url ? { url } : {}), ...(lang ? { languages: lang.split(',') } : {}) };
@@ -128,7 +128,7 @@ export function unsend({ brand: brandId, post, reason = '', metricoolId = '', uu
   const brand = loadBrand(brandId, { allowDisabled: true });
   return updatePosts(brand.id, (catalog) => {
     const entry = (catalog.posts || []).find((p) => p.id === post);
-    if (!entry) throw new Error(`${post} không có trong sổ bài của tool (${postsCatalogFile(brand.id)}).`);
+    if (!entry) throw new Error(`${post} is not in the tool post ledger (${postsCatalogFile(brand.id)}).`);
     if (entry.status === 'published') throw new Error(`${post} is already published: it cannot be unsent.`);
     const nets = network ? [network] : Object.keys(entry.metricool || {});
     if (!nets.length) throw new Error(`${post} has no Metricool id: nothing to unsend.`);
@@ -175,5 +175,5 @@ if (isMain(import.meta.url)) main(async () => {
   if (cmd === 'mark-published') return out(markPublished({ brand: brandId, post: need(args, 'post'), date: need(args, 'date'), url: args.url === true ? '' : args.url || '', network: args.network === true ? '' : args.network || '', lang: args.lang === true ? '' : args.lang || '' }));
   if (cmd === 'fill-alt') return out(await fillAlt(brandId));
   if (cmd === 'unsend') return out(unsend({ brand: brandId, post: need(args, 'post'), reason: need(args, 'reason'), metricoolId: args['metricool-id'] === true ? '' : args['metricool-id'] || '', uuid: args.uuid === true ? '' : args.uuid || '', network: args.network === true ? '' : args.network || '' }));
-  throw new Error('Lệnh: unsend --brand <id> --post POST-xx --reason .. [--metricool-id .. --uuid ..] | list --brand <id> | check --brand <id> --post POST-xx | mark-published --brand <id> --post POST-xx --date yyyy-mm-dd [--url ..] [--network ..] [--lang ..]');
+  throw new Error('Commands: unsend --brand <id> --post POST-xx --reason .. [--metricool-id .. --uuid ..] | list --brand <id> | check --brand <id> --post POST-xx | mark-published --brand <id> --post POST-xx --date yyyy-mm-dd [--url ..] [--network ..] [--lang ..]');
 });

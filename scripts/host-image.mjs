@@ -40,10 +40,10 @@ const isVideoName = (name) => /\.mp4$/i.test(name || '');
 
 export function hostConfig(s = settings()) {
   const h = s.imageHost || {};
-  if (h.type === 'shopify-files') throw new Error('imageHost.type "shopify-files" chưa làm (chỗ giữ cho sau). Dùng "github-repo".');
-  if (h.type !== 'github-repo') throw new Error(`imageHost.type "${h.type || ''}" không hỗ trợ (settings imageHost).`);
-  if (!h.path || !h.rawBase) throw new Error('Thiếu imageHost.path hoặc imageHost.rawBase trong settings.');
-  if (h.pagesBase && !/^https:\/\//.test(h.pagesBase)) throw new Error('imageHost.pagesBase phải là link https.');
+  if (h.type === 'shopify-files') throw new Error('imageHost.type "shopify-files" is not built yet (reserved for later). Use "github-repo".');
+  if (h.type !== 'github-repo') throw new Error(`imageHost.type "${h.type || ''}" is not supported (settings imageHost).`);
+  if (!h.path || !h.rawBase) throw new Error('imageHost.path or imageHost.rawBase is missing in settings.');
+  if (h.pagesBase && !/^https:\/\//.test(h.pagesBase)) throw new Error('imageHost.pagesBase must be an https link.');
   const repo = path.resolve(toolRoot, h.path);
   if (!fs.existsSync(path.join(repo, '.git'))) cloneHostRepo(repo, h);
   return {
@@ -60,12 +60,12 @@ export function hostConfig(s = settings()) {
 // Missing on this machine: clone imageHost.remote_url there (an empty folder is fine). A folder with files that is not a
 // git repo is never touched.
 function cloneHostRepo(repo, h) {
-  if (fs.existsSync(repo) && fs.readdirSync(repo).length) throw new Error(`imageHost.path không phải repo git: ${repo}`);
-  if (!h.remote_url) throw new Error(`Chưa có repo ảnh ở ${repo} và settings imageHost.remote_url trống (link git của repo ảnh công khai).`);
+  if (fs.existsSync(repo) && fs.readdirSync(repo).length) throw new Error(`imageHost.path is not a git repo: ${repo}`);
+  if (!h.remote_url) throw new Error(`There is no image repo at ${repo} and settings imageHost.remote_url is empty (the git link of the public image repo).`);
   fs.mkdirSync(path.dirname(repo), { recursive: true });
   const args = ['clone', ...(h.branch ? ['--branch', h.branch] : []), h.remote_url, repo];
   const r = spawnSync('git', args, { encoding: 'utf8', windowsHide: true });
-  if (r.status !== 0) throw new Error(`git clone ${h.remote_url} lỗi: ${(r.stderr || r.stdout || r.error?.message || '').trim()}`);
+  if (r.status !== 0) throw new Error(`git clone ${h.remote_url} failed: ${(r.stderr || r.stdout || r.error?.message || '').trim()}`);
 }
 
 function git(repo, ...args) {
@@ -100,11 +100,11 @@ function commitPush(h, rels, message) {
 
 // The register entry for <post> (workspace/posts/<brand>/catalog.json, scripts/posts.mjs): only the tool's own posts.
 function postOf(brandId, postId) {
-  if (!/^[A-Z]+-\d+$/.test(postId || '')) throw new Error(`Mã bài không hợp lệ: "${postId}" (vd POST-03).`);
+  if (!/^[A-Z]+-\d+$/.test(postId || '')) throw new Error(`Invalid post id: "${postId}" (e.g. POST-03).`);
   const brand = loadBrand(brandId, { allowDisabled: true });
   const catalogFile = postsCatalogFile(brand.id);
   const entry = readJson(catalogFile, { posts: [] }).posts.find((p) => p.id === postId);
-  if (!entry) throw new Error(`Sổ bài của ${brand.id} (workspace/posts/${brand.id}/catalog.json) không có ${postId}.`);
+  if (!entry) throw new Error(`The post catalog of ${brand.id} (workspace/posts/${brand.id}/catalog.json) does not have ${postId}.`);
   return { brand, catalogFile, entry };
 }
 
@@ -128,7 +128,7 @@ function setFields(catalogFile, postId, fields) {
   return withLock(catalogFile, () => {
     const catalog = readJson(catalogFile);
     const entry = catalog.posts.find((p) => p.id === postId);
-    if (!entry) throw new Error(`Catalog không còn ${postId}.`);
+    if (!entry) throw new Error(`The catalog no longer has ${postId}.`);
     let changed = false;
     for (const [key, url] of Object.entries(fields)) {
       if ((entry[key] || undefined) === (url || undefined)) continue;
@@ -156,7 +156,7 @@ async function verifyAt(h, base, rel, hash, kind, { attempts = h.attempts, delay
       const type = r.headers.get('content-type') || '';
       const body = Buffer.from(await r.arrayBuffer());
       if (r.status === 200 && sha(body) === hash && okType.test(type)) return { ok: true, http_status: 200, content_type: type, attempts: i };
-      last = r.status !== 200 ? `HTTP ${r.status}` : sha(body) !== hash ? '200 nhưng nội dung chưa khớp (cache cũ)' : `content-type "${type || '(trống)'}" không phải ${kind === 'video' ? 'video/mp4' : 'image/*'}`;
+      last = r.status !== 200 ? `HTTP ${r.status}` : sha(body) !== hash ? '200 but the content does not match yet (stale cache)' : `content-type "${type || '(trống)'}" is not ${kind === 'video' ? 'video/mp4' : 'image/*'}`;
     } catch (e) { last = e.cause?.code || e.message; }
     if (i < attempts) await wait(delayMs);
   }
@@ -186,8 +186,8 @@ async function verify(h, item, hash, { fast = false, early = () => {} } = {}) {
   }
   const first = await verifyAt(h, h.checkBase || primary, item.rel, hash, item.kind, fast ? short : undefined);
   if (first.ok) return { ...first, url: urlAt(primary), served_by: h.pagesBase ? 'pages' : 'raw' };
-  if (raw?.ok) return { ...raw, fallback: `Pages chưa sẵn sàng (${first.last}); tạm dùng link raw.` };
-  throw new Error(`Link ${item.kind === 'video' ? 'video' : 'ảnh'} chưa mở được đúng (${first.last}). File đã đẩy lên; chạy lại publish sau ít phút.`);
+  if (raw?.ok) return { ...raw, fallback: `Pages is not ready (${first.last}); using the raw link for now.` };
+  throw new Error(`The ${item.kind === 'video' ? 'video' : 'image'} link does not open correctly yet (${first.last}). The file is pushed; run publish again in a few minutes.`);
 }
 const publicBase = (h) => h.pagesBase || h.rawBase;
 
@@ -196,23 +196,23 @@ function mediaOf(brand, entry, postId, wantVideo) {
   const folder = postFolder(brand.id, entry);
   const resolve = (name) => {
     const file = path.resolve(folder, name);
-    if (!folder || !inside(postsDir(brand.id), file) || !fs.existsSync(file)) throw new Error(`Không thấy file của ${postId}: ${file}`);
+    if (!folder || !inside(postsDir(brand.id), file) || !fs.existsSync(file)) throw new Error(`File of ${postId} not found: ${file}`);
     return file;
   };
   const images = [entry.image, ...[].concat(entry.images || []), ...Object.values(entry.localized_images || {})].filter(Boolean);
   const videoName = (typeof entry.video === 'string' && entry.video) || images.find(isVideoName);
   const imageName = images.find((n) => !isVideoName(n));
-  if (wantVideo && !videoName) throw new Error(`${postId} không có video (.mp4) trong catalog (--video).`);
+  if (wantVideo && !videoName) throw new Error(`${postId} has no video (.mp4) in the catalog (--video).`);
   if (videoName) {
-    if (!isVideoName(videoName)) throw new Error(`Chỉ host video MP4 (${videoName}).`);
+    if (!isVideoName(videoName)) throw new Error(`Only MP4 videos can be hosted (${videoName}).`);
     const file = resolve(videoName);
     const fd = fs.openSync(file, 'r'); const head = Buffer.alloc(8); fs.readSync(fd, head, 0, 8, 0); fs.closeSync(fd);
-    if (head.subarray(4, 8).toString('latin1') !== 'ftyp') throw new Error(`${videoName} của ${postId} không phải MP4 hợp lệ.`);
+    if (head.subarray(4, 8).toString('latin1') !== 'ftyp') throw new Error(`${videoName} of ${postId} is not a valid MP4.`);
     const items = [{ kind: 'video', file, ext: '.mp4', suffix: '', field: 'video_url' }];
     if (imageName) items.push({ kind: 'image', file: resolve(imageName), ext: imageExt(imageName), suffix: '-thumb', field: 'video_thumbnail_url' });
     return items;
   }
-  if (!imageName) throw new Error(`${postId} không có ảnh trong catalog.`);
+  if (!imageName) throw new Error(`${postId} has no image in the catalog.`);
   // Album (entry.images, cover first): every image is hosted (<post>-01.png, <post>-02.png, ...) and media_url becomes
   // the list of links in the same order. One image: media_url stays one link, as before.
   const album = [...new Set([].concat(entry.images || []))].filter((n) => !isVideoName(n));
@@ -221,7 +221,7 @@ function mediaOf(brand, entry, postId, wantVideo) {
 }
 function imageExt(name) {
   const ext = path.extname(name).toLowerCase().replace('.jpeg', '.jpg');
-  if (!['.png', '.jpg'].includes(ext)) throw new Error(`Chỉ host PNG/JPEG (${name}).`);
+  if (!['.png', '.jpg'].includes(ext)) throw new Error(`Only PNG/JPEG can be hosted (${name}).`);
   return ext;
 }
 
@@ -251,7 +251,7 @@ export async function publish(input, s = settings()) {
 async function publishMedia({ brand: brandId, post: postId, video: wantVideo = false, fast = false }, s = settings()) {
   const h = hostConfig(s);
   const { brand, catalogFile, entry } = postOf(brandId, postId);
-  if (!APPROVED.includes(entry.status)) throw new Error(`${postId} đang "${entry.status}"; chỉ host media của bài đã duyệt (approved/scheduled/published).`);
+  if (!APPROVED.includes(entry.status)) throw new Error(`${postId} is "${entry.status}"; only media of approved posts is hosted (approved/scheduled/published).`);
   const items = mediaOf(brand, entry, postId, wantVideo);
   const cleaner = skillScript(brand.dir, 'clean-image.mjs'); // shared at the skill root (legacy: the skill's own copy)
   for (const it of items) {
@@ -259,8 +259,8 @@ async function publishMedia({ brand: brandId, post: postId, video: wantVideo = f
     it.hash = sha(it.buf);
     if (it.kind !== 'image') continue;
     const left = metadataChunks(it.buf, { allow: HARMLESS });
-    if (left.length) throw new Error(`Ảnh ${postId} còn metadata (${left.join(', ')}); làm sạch trước (clean-image), không host.`);
-    if (fs.existsSync(cleaner) && !/SẠCH:/.test(spawnSync(process.execPath, [cleaner, '--check', it.file], { encoding: 'utf8', windowsHide: true }).stdout || '')) throw new Error(`clean-image.mjs --check của skill chưa báo SẠCH cho ${postId}; không host.`);
+    if (left.length) throw new Error(`The image of ${postId} still has metadata (${left.join(', ')}); clean it first (clean-image), not hosted.`);
+    if (fs.existsSync(cleaner) && !/SẠCH:|CLEAN:/.test(spawnSync(process.execPath, [cleaner, '--check', it.file], { encoding: 'utf8', windowsHide: true }).stdout || '')) throw new Error(`the skill clean-image.mjs --check did not report CLEAN for ${postId}; not hosted.`);
   }
 
   const date = /^\d{4}-\d{2}/.test(entry.approval?.date || '') ? entry.approval.date : /^\d{4}-\d{2}/.test(entry.created || '') ? entry.created : today();
@@ -310,7 +310,7 @@ async function checkOne(h, brand, entry) {
   const want = (field, i) => items.find((it) => it.field === field && (it.index === undefined || it.index === i));
   const links = [];
   for (const f of URL_FIELDS) [].concat(entry[f] || []).filter(Boolean).forEach((u, i) => links.push({ field: f, i, url: u }));
-  if (!links.length) problems.push('chưa có link ảnh/video');
+  if (!links.length) problems.push('no image/video link yet');
   for (const l of links) {
     const it = want(l.field, l.i);
     const rel = relOf(h, l.url), repoFile = rel ? path.join(h.repo, ...rel.split('/')) : '';
@@ -323,8 +323,8 @@ async function checkOne(h, brand, entry) {
       const type = r.headers.get('content-type') || '';
       const body = Buffer.from(await r.arrayBuffer());
       if (r.status !== 200) problems.push(tag + ': HTTP ' + r.status);
-      else if (!okType.test(type)) problems.push(tag + ': content-type "' + (type || '(trống)') + '" sai');
-      else if (src && sha(body) !== sha(fs.readFileSync(src))) problems.push(tag + ': nội dung khác file gốc (' + body.length + ' byte so với ' + fs.statSync(src).size + ')');
+      else if (!okType.test(type)) problems.push(tag + ': content-type "' + (type || '(empty)') + '" is wrong');
+      else if (src && sha(body) !== sha(fs.readFileSync(src))) problems.push(tag + ': content differs from the source file (' + body.length + ' bytes vs ' + fs.statSync(src).size + ')');
     } catch (e) { problems.push(tag + ': ' + (e.name === 'TimeoutError' ? 'timeout' : e.cause?.code || e.message)); }
   }
   return problems;
@@ -339,7 +339,7 @@ export async function checkHosted({ brand: brandId, posts = [], concurrency = 3 
     while (next < list.length) {
       const entry = list[next++];
       const problems = await checkOne(h, brand, entry);
-      markHost(brand.id, entry.id, problems.length ? 'Link ảnh hỏng: ' + problems.join('; ') : '');
+      markHost(brand.id, entry.id, problems.length ? 'Broken image link: ' + problems.join('; ') : '');
       results.push({ post: entry.id, ok: !problems.length, problems });
     }
   }));
@@ -352,8 +352,8 @@ export function remove({ brand: brandId, post: postId, force = false }, s = sett
   const { brand, catalogFile, entry } = postOf(brandId, postId);
   let warning = '';
   if (entry.status !== 'published') {
-    if (!force) throw new Error(`${postId} đang "${entry.status}", chưa đăng: Metricool vẫn trỏ về link host, gỡ bây giờ là bài mất ảnh/video. Chỉ gỡ khi trạng thái "published" (hoặc --force nếu chắc chắn).`);
-    warning = `CẢNH BÁO: gỡ media của ${postId} khi bài đang "${entry.status}" (--force). Bài đã nhập/hẹn giờ trên Metricool sẽ mất ảnh/video.`;
+    if (!force) throw new Error(`${postId} is "${entry.status}", not published yet: Metricool still points to the host link, removing now loses the post image/video. Remove only when the status is "published" (or --force if you are sure).`);
+    warning = `WARNING: removing the media of ${postId} while the post is "${entry.status}" (--force). A post already imported/scheduled on Metricool will lose its image/video.`;
     process.stderr.write(warning + '\n');
   }
   const git1 = withLock(path.join(workspace, 'image-host'), () => {
@@ -403,7 +403,7 @@ export async function hostAfterWriteback(result, s = settings(), { background = 
   try { first = { ok: true, ...(await publish({ ...input, fast: true }, s)) }; } catch (e) { first = { ok: false, error: e.message, next }; }
   if (first.ok && !first.pending && !first.pages_pending) return record(first);
   // Slow part: the full publish (idempotent) upgrades the link to Pages or retries a failed check.
-  const host = first.ok && first.pending ? { ...first, ok: false, error: 'Đang đưa video lên, chờ link GitHub Pages…', next } : first;
+  const host = first.ok && first.pending ? { ...first, ok: false, error: 'Uploading the video, waiting for the GitHub Pages link…', next } : first;
   record(host);
   if (!background) return host;
   const full = publish(input, s).then(
@@ -420,5 +420,5 @@ if (isMain(import.meta.url)) main(async () => {
   const input = { brand: need(args, 'brand'), post: need(args, 'post') };
   if (cmd === 'publish') return out(await publish({ ...input, video: args.video === true }));
   if (cmd === 'remove') return out(remove({ ...input, force: args.force === true }));
-  throw new Error('Lệnh: publish [--video] | remove [--force] | check --brand <id> [--posts POST-1,POST-2] (chỉ đọc)');
+  throw new Error('Usage: publish [--video] | remove [--force] | check --brand <id> [--posts POST-1,POST-2] (read-only)');
 });

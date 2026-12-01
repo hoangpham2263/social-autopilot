@@ -32,7 +32,7 @@ const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 
 const rel = (p) => p.split(path.sep).join('/');
 const brandDirOf = (id) => path.join(brandsDirOf(), id);
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const must = (id) => { if (!ID.test(String(id || ''))) throw new Error('Mã thương hiệu không hợp lệ.'); const d = brandDirOf(id); if (!fs.existsSync(path.join(d, 'brand.json'))) throw new Error(`Không có thương hiệu "${id}" trong skills/brands/.`); return d; };
+const must = (id) => { if (!ID.test(String(id || ''))) throw new Error('Invalid brand id.'); const d = brandDirOf(id); if (!fs.existsSync(path.join(d, 'brand.json'))) throw new Error(`No brand "${id}" in skills/brands/.`); return d; };
 const copyDir = (a, b, skip = () => false) => { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a, { withFileTypes: true })) { if (skip(e)) continue; const s = path.join(a, e.name), d = path.join(b, e.name); if (e.isDirectory()) copyDir(s, d, skip); else fs.copyFileSync(s, d); } };
 
 // ----- brief.md protection -----
@@ -123,7 +123,7 @@ export function checkIn(skillsRoot, id) {
   const run = (args) => spawnSync(process.execPath, [skillScript('', 'check-skill.mjs'), ...skillScriptArgs(path.join(skillsRoot, 'brands', id), args)], { cwd: toolRoot, env: { ...process.env, SA_SKILLS_ROOT: skillsRoot }, encoding: 'utf8', windowsHide: true, timeout: 60000 });
   const plain = run([]), ready = run(['--tool-ready']);
   const lines = (r, re) => String(r.stdout).split(/\r?\n/).filter((l) => re.test(l));
-  return { ok: plain.status === 0, errors: lines(plain, /^LỖI /).map((l) => l.slice(4).trim()), warnings: lines(plain, /^CẢNH BÁO /).map((l) => l.slice(9).trim()), tool_ready: ready.status === 0, missing: lines(ready, /^\s+- /).map((l) => l.replace(/^\s+- /, '').trim()), spawn_error: plain.error?.message || ready.error?.message || '' };
+  return { ok: plain.status === 0, errors: lines(plain, /^(?:LỖI|ERROR) /).map((l) => l.replace(/^(?:LỖI|ERROR) /, '').trim()), warnings: lines(plain, /^(?:CẢNH BÁO|WARNING) /).map((l) => l.replace(/^(?:CẢNH BÁO|WARNING) /, '').trim()), tool_ready: ready.status === 0, missing: lines(ready, /^\s+- /).map((l) => l.replace(/^\s+- /, '').trim()), spawn_error: plain.error?.message || ready.error?.message || '' };
 }
 
 // ----- crawl phase + Products (data only) -----

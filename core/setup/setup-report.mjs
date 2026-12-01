@@ -28,7 +28,7 @@ export function createSetupReader({ hubRoot, pwsh, args, env, execute = execFile
             appendFileSync(join(logs, 'setup-api-errors.log'), `${new Date().toISOString()} code=${err?.code ?? 'invalid-json'} timeout=${timedOut} stdoutBytes=${Buffer.byteLength(String(stdout || ''))}\n${String(stderr || '').slice(0, 4000)}\n`);
           } catch {}
           resolve({ status: timedOut ? 504 : 500, report: {
-            error: timedOut ? 'Kiểm tra cấu hình quá thời gian. Bấm Kiểm tra lại.' : 'Không đọc được kết quả kiểm tra. Bấm Kiểm tra lại.',
+            error: timedOut ? 'The setup check timed out. Press Re-check.' : 'Could not read the check result. Press Re-check.',
             code: timedOut ? 'SETUP_TIMEOUT' : 'SETUP_INVALID_REPORT',
           } });
         }

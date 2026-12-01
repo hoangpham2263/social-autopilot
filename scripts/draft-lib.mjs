@@ -33,7 +33,7 @@ export const sameSignText = (a, b) => { const n = (x) => String(x || '').normali
 // The prompt must keep the no-logo rule: the brand's logo never appears on the product (user, 07/11/2026).
 export function logoWarnings(prompt) {
   const text = String(prompt || '');
-  return /NO LOGO/.test(text) && /never appear on the product/i.test(text) ? [] : ['prompt.txt thiếu lệnh không logo ("NO LOGO ... must never appear on the product"): logo không bao giờ được nằm trên sản phẩm'];
+  return /NO LOGO/.test(text) && /never appear on the product/i.test(text) ? [] : ['prompt.txt is missing the no-logo instruction ("NO LOGO ... must never appear on the product"): the logo must never be on the product'];
 }
 
 // The same delivery rules as the brand's check-post.mjs, plus a copy check against the reference caption, the
@@ -61,22 +61,22 @@ export function captionFiles(dir, draft) {
 }
 export function captionTextProblems(draft, f, text, { website = '', tag = '', refCaption = '' } = {}) {
   const problems = [];
-  if (!text.trim()) problems.push(`${f} trống`);
-  if (hasHidden(text)) problems.push(`${f} có ký tự ẩn`);
+  if (!text.trim()) problems.push(`${f} is empty`);
+  if (hasHidden(text)) problems.push(`${f} has hidden characters`);
   // User rule: never any AI label on a post (the record that AI made the image stays in the catalog's ai_disclosure).
   const ai = aiLabelHits(text);
-  if (ai.length) problems.push(`${f} có nhãn AI (${ai.map((x) => `"${x}"`).join(', ')}): không bao giờ ghi nhãn AI trên bài`);
-  if (/\*\*|`|^#{1,6}\s|^>\s|\\#/m.test(text)) problems.push(`${f} có Markdown`);
-  if (/\n[\t ]*\n[\t ]*\n/.test(text.replace(/\r\n/g, '\n'))) problems.push(`${f} thừa dòng trống`);
-  if (website && !text.includes(`🌐 Website: ${website}`)) problems.push(`${f} thiếu dòng "🌐 Website: ${website}"`);
-  if (tag && !text.trim().split(/\r?\n/).at(-1)?.split(/\s+/).includes(tag)) problems.push(`${f} thiếu hashtag ${tag} ở dòng cuối`);
+  if (ai.length) problems.push(`${f} has an AI label (${ai.map((x) => `"${x}"`).join(', ')}): never put an AI label on a post`);
+  if (/\*\*|`|^#{1,6}\s|^>\s|\\#/m.test(text)) problems.push(`${f} has Markdown`);
+  if (/\n[\t ]*\n[\t ]*\n/.test(text.replace(/\r\n/g, '\n'))) problems.push(`${f} has extra blank lines`);
+  if (website && !text.includes(`🌐 Website: ${website}`)) problems.push(`${f} is missing the line "🌐 Website: ${website}"`);
+  if (tag && !text.trim().split(/\r?\n/).at(-1)?.split(/\s+/).includes(tag)) problems.push(`${f} is missing hashtag ${tag} on the last line`);
   const hits = sharedWords(text, refCaption);
-  if (hits.length) problems.push(`${f} chép chữ bài tham khảo: "${hits[0]}"`);
+  if (hits.length) problems.push(`${f} copies text from the reference post: "${hits[0]}"`);
   // Sign text: every caption (posted and reviewer-only) quotes it (sign mode placeholder: not quoted as a name); scene mode: never a template placeholder.
-  if (draft.sign_text && draftSignMode(draft) !== 'placeholder' && !text.toLowerCase().includes(String(draft.sign_text).toLowerCase())) problems.push(`${f} không nhắc đúng chữ trên bảng "${draft.sign_text}"`);
-  if (draft.custom_text && PLACEHOLDER_IN_CAPTION.test(text)) problems.push(`${f} còn chữ mẫu kiểu "Your Names"/"Your Logo": dùng đúng chữ trên bảng`);
+  if (draft.sign_text && draftSignMode(draft) !== 'placeholder' && !text.toLowerCase().includes(String(draft.sign_text).toLowerCase())) problems.push(`${f} does not mention the exact text on the sign "${draft.sign_text}"`);
+  if (draft.custom_text && PLACEHOLDER_IN_CAPTION.test(text)) problems.push(`${f} still has sample text like "Your Names"/"Your Logo": use the exact text on the sign`);
   const shop = String(draft.inspiration?.source_shop || '').trim();
-  if (draft.image_mode === 'scene-swap' && shop.length > 2 && text.toLowerCase().includes(shop.toLowerCase())) problems.push(`${f} nhắc tên shop nguồn "${shop}"`);
+  if (draft.image_mode === 'scene-swap' && shop.length > 2 && text.toLowerCase().includes(shop.toLowerCase())) problems.push(`${f} mentions the source shop "${shop}"`);
   return problems;
 }
 
@@ -86,10 +86,10 @@ export function checkDraft(dir, draft, status = {}) {
   const warnings = logoWarnings(fs.existsSync(promptFile) ? fs.readFileSync(promptFile, 'utf8') : '');
   try {
     const social = brandSocial(draft.brand_dir);
-    if (social.product_images?.watermark?.enabled && !status.watermark) problems.push('thương hiệu bật watermark nhưng chưa chèn (draft.mjs watermark)');
+    if (social.product_images?.watermark?.enabled && !status.watermark) problems.push('the brand enables the watermark but it is not added yet (draft.mjs watermark)');
   } catch {}
   const ctx = captionContext(draft);
-  if (!fs.existsSync(path.join(dir, 'image.png'))) problems.push('chưa có image.png');
+  if (!fs.existsSync(path.join(dir, 'image.png'))) problems.push('image.png is missing');
   // image.png must be the remove-watermark skill's clean copy: no metadata chunks, pixels identical to the original.
   else problems.push(...cleanProblems(dir, status));
   // Posted languages and reviewer-only languages are checked alike.
@@ -97,7 +97,7 @@ export function checkDraft(dir, draft, status = {}) {
   const captions = {};
   for (const f of files) {
     const file = path.join(dir, f);
-    if (!fs.existsSync(file)) { problems.push(`thiếu ${f}`); continue; }
+    if (!fs.existsSync(file)) { problems.push(`missing ${f}`); continue; }
     const text = fs.readFileSync(file, 'utf8');
     captions[f] = text;
     problems.push(...captionTextProblems(draft, f, text, ctx));
@@ -107,9 +107,9 @@ export function checkDraft(dir, draft, status = {}) {
   const mode = refModeOf(draft);
   // keep-scene: the product carries NEW text (draft.sign_text, quoted by every caption above), never the reference's own text.
   if (mode === 'keep-scene') {
-    if (!draft.sign_text) problems.push('keep-scene: thiếu sign_text (chữ mới trên sản phẩm; reprompt --sign-text "..")');
-    if (!draft.ref_text) problems.push('keep-scene: thiếu ref_text (chữ đang có trên sản phẩm trong ảnh tham khảo)');
-    else if (sameSignText(draft.sign_text, draft.ref_text)) problems.push(`keep-scene: sign_text "${draft.sign_text}" trùng chữ của ảnh tham khảo; phải là chữ mới`);
+    if (!draft.sign_text) problems.push('keep-scene: sign_text is missing (the new text on the product; reprompt --sign-text "..")');
+    if (!draft.ref_text) problems.push('keep-scene: ref_text is missing (the text on the product in the reference image)');
+    else if (sameSignText(draft.sign_text, draft.ref_text)) problems.push(`keep-scene: sign_text "${draft.sign_text}" matches the text of the reference image; it must be new text`);
   }
   // Sign wording workflow (brands with a sign mode: scene or placeholder), steps 1-5 once more; drafts made before it (no sign_workflow) only get warnings.
   if (draftSignMode(draft) && draft.sign_text) {
@@ -126,11 +126,11 @@ export function checkDraft(dir, draft, status = {}) {
     // Album: one confirmation covers every image of the post (albumHash); a single image keeps its own sha1.
     const hash = albumHash(dir, draft);
     if (draft.require_logo_removal !== false && (!status.logo_check || status.logo_check.image_sha1 !== hash)) {
-      problems.push(`scene-swap: xem ${draftImages(draft).join(", ")} và xác nhận không còn tên shop "${draft.inspiration.source_shop || draft.inspiration.source}", logo, watermark, nhãn size, số điện thoại (draft.mjs confirm-clean --id ${draft.id} --by <tên>${mode === 'new-scene' ? ' --no-people' : ''})`);
+      problems.push(`scene-swap: look at ${draftImages(draft).join(", ")} and confirm no shop name "${draft.inspiration.source_shop || draft.inspiration.source}", logo, watermark, size label or phone number is left (draft.mjs confirm-clean --id ${draft.id} --by <name>${mode === 'new-scene' ? ' --no-people' : ''})`);
     }
     // new-scene: the reference showed a person; the agent confirms nobody is left in the new image (confirm-clean --no-people).
-    if (mode === 'new-scene' && status.logo_check?.image_sha1 === hash && status.logo_check.no_people !== true) problems.push(`new-scene: xem image.png và xác nhận không còn người nào (draft.mjs confirm-clean --id ${draft.id} --by <tên> --no-people)`);
-    warnings.push('scene-swap: agent phải xem kỹ ảnh mới cạnh ảnh gốc của shop (reference_image; app hiện cả hai).');
+    if (mode === 'new-scene' && status.logo_check?.image_sha1 === hash && status.logo_check.no_people !== true) problems.push(`new-scene: look at image.png and confirm no person is left (draft.mjs confirm-clean --id ${draft.id} --by <name> --no-people)`);
+    warnings.push('scene-swap: the agent must compare the new image with the shop\'s original (reference_image; the app shows both).');
   }
   // Size (user 10/11/2026): the agent measures every new image (draft.mjs size-check). Over a limit for the current image
   // and not accepted = problem; not measured (or measured on an older image) = warning.
@@ -218,9 +218,9 @@ export function albumProblems(dir, draft = {}, status = {}) {
   const out = [];
   for (const f of draftImages(draft).slice(1)) {
     const file = path.join(dir, f);
-    if (!fs.existsSync(file)) { out.push(`album: chưa có ${f} (draft.mjs image --id ${draft.id})`); continue; }
+    if (!fs.existsSync(file)) { out.push(`album: ${f} is missing (draft.mjs image --id ${draft.id})`); continue; }
     const sha = crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
-    if (status.images?.[f]?.sha1 !== sha) out.push(`album: ${f} chưa qua bước xoá metadata (draft.mjs image --id ${draft.id} --force-extras)`);
+    if (status.images?.[f]?.sha1 !== sha) out.push(`album: ${f} has not been through metadata removal (draft.mjs image --id ${draft.id} --force-extras)`);
   }
   return out;
 }

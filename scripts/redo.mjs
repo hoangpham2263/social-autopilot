@@ -20,8 +20,8 @@ const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; 
 
 // Why a draft cannot take a request ('' = it can): approved / scheduled / posted posts and dropped ones are out.
 export function redoBlock(d) {
-  if (d.status?.brand_post) return 'Bài đã duyệt: bấm Back to review trước khi tạo lại.';
-  if (d.status?.status === 'rejected') return 'Bài đã bỏ.';
+  if (d.status?.brand_post) return 'Post is approved: press Back to review before redoing it.';
+  if (d.status?.status === 'rejected') return 'Post was dropped.';
   return '';
 }
 
@@ -38,7 +38,7 @@ export function readRedo(dir, draft = null) {
   }
   // Old per-image file: the whole set, its per-image notes folded into the one note.
   if (!Array.isArray(r.images) || !r.images.length) return null;
-  const per = Object.entries(r.notes && typeof r.notes === 'object' ? r.notes : {}).map(([n, t]) => clean(t) && `ảnh ${n}: ${clean(t)}`).filter(Boolean);
+  const per = Object.entries(r.notes && typeof r.notes === 'object' ? r.notes : {}).map(([n, t]) => clean(t) && `image ${n}: ${clean(t)}`).filter(Boolean);
   return { images: all, whole: true, partial: false, count, note: clean([clean(r.note), ...per].filter(Boolean).join('; ')), at: String(r.at || '') };
 }
 
@@ -123,8 +123,8 @@ export function browserLine(info = {}) {
 // The prompt of ONE redo run: every listed post gets its WHOLE image set made again as one consistent set.
 // items = pendingRedos(); engine = flow | antigravity; agent = claude | antigravity; browser = browserInfo() (Flow only).
 export function redoPrompt({ items, engine, agent = 'claude', browser = {}, brands = discoverBrands().brands }) {
-  if (!['flow', 'antigravity'].includes(engine)) throw new Error('Tạo lại cần Images = Flow hoặc Antigravity (Run tab > Images); Codex không tạo lại bộ ảnh của bài có sẵn.');
-  if (!items.length) throw new Error('Không có bài nào chờ tạo lại.');
+  if (!['flow', 'antigravity'].includes(engine)) throw new Error('Redo needs Images = Flow or Antigravity (Run tab > Images); Codex cannot redo the image set of an existing post.');
+  if (!items.length) throw new Error('No post is waiting for a redo.');
   const ids = [...new Set(items.map((x) => x.brand))].sort();
   const skills = ids.map((id) => brands.find((b) => b.id === id)).filter(Boolean).map(skillLine);
   const nImg = items.reduce((a, x) => a + x.images.length, 0);
@@ -142,7 +142,7 @@ export function redoPrompt({ items, engine, agent = 'claude', browser = {}, bran
   if (engine === 'flow' && agent === 'antigravity') images += '\n  REGISTER: Flow is driven by Antigravity: add --engine antigravity-flow to every register-image command.';
   return [
     `TASK: Redo the WHOLE image set of ${items.length} existing post(s), ${nImg} image(s) in all — brand: ${ids.join(', ')} — agent: ${who}. NO new posts, no pipeline.mjs create / publish, and NO Metricool at all (no Metricool MCP tools, no publish.json, no createScheduledPost, no Metricool drafts).`,
-    "WHY: the person reviewed these drafts in the app (Posts > Preview > Tạo lại cả bài) and asked for the whole image set of each post to be made again. A post's images belong together: cover and extras are ONE set. The note (the person's words, often Vietnamese) says what was wrong or what to change, for the whole set; follow it within the skill rules.",
+    "WHY: the person reviewed these drafts in the app (Posts > Preview > Redo whole post) and asked for the whole image set of each post to be made again. A post's images belong together: cover and extras are ONE set. The note (the person's words, often Vietnamese) says what was wrong or what to change, for the whole set; follow it within the skill rules.",
     'REDO (post · set · note):',
     ...rows,
     `DRAFTS: folder ${path.join(workspace, 'drafts', '<brand>', '<draft id>')}. Keep each draft's idea, product, album type and image count.`,
@@ -158,7 +158,7 @@ export function redoPrompt({ items, engine, agent = 'claude', browser = {}, bran
     `3. Make the set, one post at a time: the COVER first (n 1, unless it is already remade), LOOK at it, then each extra matched to the new cover (same scene, light, palette, style, product, wording). node scripts/draft.mjs flow-brief --id <draft> --n <k>${flag} prints the prompt, reference and register command of each image; add the note as a short English change to the prompt of EVERY image of the set (never against the skill rules). The IMAGES rules above apply (pacing, gate, stop rules). register-image keeps the old file aside by itself. LOOK at each picture; run sign-check / size-check when draft.mjs asks; at most one redo for a wrong sign.`,
     "4. Captions: ONLY when the wording changed, rewrite that draft's captions (the files named in draft.json captions, per the skill) so they match; otherwise do not touch them. Then node scripts/draft.mjs check --id <draft> until it passes (status ready), then node scripts/draft.mjs redo-done --id <draft>. Never approve.",
     '5. Report in Vietnamese: per post the set remade (how many images), the sign wording, the check result; anything skipped and why.',
-    'STATUS LINES: one short Vietnamese sentence per step, post and image first (e.g. "Bài signlurex-20261122-01 ảnh 2: ảnh đạt, khớp ảnh bìa mới, chữ Lily"). No English, no CLI names.',
+    'STATUS LINES: one short English sentence per step, post and image first (e.g. "Post signlurex-20261122-01 image 2: image passed, matches the new cover, text Lily"). No CLI names.',
     'NEVER: Metricool tools, approve posts, pipeline.mjs, write into a skill or brand folder, put logos on products, add AI labels, use a placeholder or the reference wording, touch drafts that are not in the REDO list, remake only part of a set (a partial post: only its images still to make).',
   ].join('\n');
 }

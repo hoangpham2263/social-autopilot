@@ -49,17 +49,17 @@ export function writeBack(id) {
 function writeBackInner(id) {
   const { dir, draft, status } = findDraft(id);
   if (status.brand_post) return { id, status: 'approved', brand_post: status.brand_post, reused: true };
-  if (status.status !== 'approved') throw new Error(`Bản nháp ${id} chưa qua finalize.mjs (status "${status.status}"); không ghi vào sổ bài.`);
+  if (status.status !== 'approved') throw new Error(`Draft ${id} has not been through finalize.mjs (status "${status.status}"); not written to the post ledger.`);
   const brand = loadBrand(draft.brand);
   const { by = 'user', note = '' } = status;
-  if (!fs.existsSync(path.join(dir, 'image.png'))) throw new Error('Bản nháp không có image.png.');
+  if (!fs.existsSync(path.join(dir, 'image.png'))) throw new Error('The draft has no image.png.');
   // The tool's register (workspace/posts/<brand>/): catalog.json + one folder per post, named by its id.
   const catalogFile = postsCatalogFile(brand.id);
   const catalog = readJson(catalogFile, { updated: '', posts: [] });
   const postId = nextPostId(brand.id);
   const folderRel = postId;
   const folder = path.join(postsDir(brand.id), folderRel);
-  if (fs.existsSync(folder)) throw new Error(`Thư mục bài đã có: ${folder}`);
+  if (fs.existsSync(folder)) throw new Error(`Post folder already exists: ${folder}`);
   fs.mkdirSync(folder, { recursive: true });
 
   const warnings = [];
@@ -68,13 +68,13 @@ function writeBackInner(id) {
   try { cleanDraftImage(dir, { generator: 'codex' }); } catch (e) { fs.rmSync(folder, { recursive: true, force: true }); throw e; }
   // The skill's clean-image.mjs is only run (read-only use of the skill), its output goes into the tool's folder.
   const cleaner = skillScript(brand.dir, 'clean-image.mjs'); // shared at the skill root (legacy: the skill's own copy)
-  const already = fs.existsSync(cleaner) && /SẠCH:/.test(spawnSync(process.execPath, [cleaner, '--check', path.join(dir, 'image.png')], { encoding: 'utf8', windowsHide: true }).stdout || '');
+  const already = fs.existsSync(cleaner) && /(SẠCH|CLEAN):/.test(spawnSync(process.execPath, [cleaner, '--check', path.join(dir, 'image.png')], { encoding: 'utf8', windowsHide: true }).stdout || '');
   if (fs.existsSync(cleaner) && !already) {
     const r = spawnSync(process.execPath, [cleaner, path.join(dir, 'image.png'), path.join(folder, 'image.png')], { encoding: 'utf8', windowsHide: true });
-    if (r.status !== 0) { fs.rmSync(folder, { recursive: true, force: true }); throw new Error(`clean-image.mjs lỗi: ${(r.stderr || r.stdout).trim()}`); }
+    if (r.status !== 0) { fs.rmSync(folder, { recursive: true, force: true }); throw new Error(`clean-image.mjs failed: ${(r.stderr || r.stdout).trim()}`); }
   } else {
     fs.copyFileSync(path.join(dir, 'image.png'), path.join(folder, 'image.png'));
-    if (!fs.existsSync(cleaner)) warnings.push('skill không có scripts/clean-image.mjs; dùng bản sạch của remove-watermark-skill');
+    if (!fs.existsSync(cleaner)) warnings.push('the skill has no scripts/clean-image.mjs; using the clean copy from remove-watermark-skill');
   }
   const captionFiles = fs.readdirSync(dir).filter((f) => /^content-[a-z]{2}(-[a-z]+)?\.txt$/.test(f));
   for (const f of captionFiles) fs.copyFileSync(path.join(dir, f), path.join(folder, f));
@@ -85,7 +85,7 @@ function writeBackInner(id) {
   const pairs = publishPairs(draft);
   if (pairs.length > 1) {
     for (const p of pairs.slice(1)) {
-      if (!fs.existsSync(path.join(dir, p.from))) { fs.rmSync(folder, { recursive: true, force: true }); throw new Error(`Album: bản nháp thiếu ${p.from}.`); }
+      if (!fs.existsSync(path.join(dir, p.from))) { fs.rmSync(folder, { recursive: true, force: true }); throw new Error(`Album: the draft is missing ${p.from}.`); }
       fs.copyFileSync(path.join(dir, p.from), path.join(folder, p.to));
     }
     fs.renameSync(path.join(folder, 'image.png'), path.join(folder, pairs[0].to));

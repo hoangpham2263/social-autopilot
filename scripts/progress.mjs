@@ -216,6 +216,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const mode = need(args, 'mode');
     if (args._[0] === 'new') return out({ run: newRun(validMode(mode), { brands: arg(args, 'brand').split(',').map((x) => x.trim()).filter(Boolean), agent: arg(args, 'agent') }) });
     if (args._[0] === 'show') return out(progressView(mode));
-    throw new Error('Lệnh: show --mode <mode> | new --mode <mode> [--brand a,b] [--agent ..]');
+    throw new Error('Usage: show --mode <mode> | new --mode <mode> [--brand a,b] [--agent ..]');
   });
 });

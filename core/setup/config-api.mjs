@@ -44,7 +44,7 @@ export function createConfigApi({ hubRoot, pwsh, env = process.env }) {
       if (!current()) return;
       login = null;
       loginCode = "";
-      done(code === 0 ? { ok: true } : { error: (out.trim().split(/\r?\n/).pop() || "Chưa đăng nhập được ChatGPT.").slice(0, 300) });
+      done(code === 0 ? { ok: true } : { error: (out.trim().split(/\r?\n/).pop() || "Could not sign in to ChatGPT.").slice(0, 300) });
     });
   };
 
@@ -68,15 +68,15 @@ export function createConfigApi({ hubRoot, pwsh, env = process.env }) {
       const { step } = await body(req);
       if (step === "login") {
         const codex = findTool("codex");
-        if (!codex) { json(res, 400, { error: "Chưa cài Codex." }); return true; }
+        if (!codex) { json(res, 400, { error: "Codex is not installed." }); return true; }
         let answered = false;
         codexLogin(codex, (r) => { if (!answered) { answered = true; json(res, r.error ? 500 : 200, r); } });
         return true;
       }
-      if (step !== "install") { json(res, 400, { error: "Bước không hỗ trợ." }); return true; }
+      if (step !== "install") { json(res, 400, { error: "Unsupported step." }); return true; }
       const npm = findTool("npm");
-      if (!npm) { json(res, 400, { error: "Chưa có Node.js. Mở lại start-app để cài." }); return true; }
-      runTool(npm, ["install", "-g", "@openai/codex"], { timeout: 10 * 60000, env, windowsHide: true }, (err) => json(res, err ? 500 : 200, err ? { error: "Chưa cài được Codex CLI." } : { ok: true }));
+      if (!npm) { json(res, 400, { error: "Node.js is missing. Reopen start-app to install it." }); return true; }
+      runTool(npm, ["install", "-g", "@openai/codex"], { timeout: 10 * 60000, env, windowsHide: true }, (err) => json(res, err ? 500 : 200, err ? { error: "Could not install the Codex CLI." } : { ok: true }));
       return true;
     }
     return false;

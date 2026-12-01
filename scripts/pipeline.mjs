@@ -115,8 +115,8 @@ function syncAndPayload(args, scope, notes, errors, payloadFlags = []) {
     const hostBlocked = [];
     if (p.ok !== false && (p.items || []).length) {
       const hc = step('host-image.mjs', ['check', '--brand', id, '--posts', p.items.map((i) => i.post).join(',')]);
-      if (hc.ok === false) notes.push(id + ': kiểm link ảnh không chạy được (' + String(hc.error).slice(0, 200) + '); bài vẫn đi theo link đã lưu.');
-      else for (const r of hc.results || []) if (!r.ok) hostBlocked.push(r.post + ': ảnh chưa lên repo / link hỏng (' + r.problems.join('; ') + '); mở tab Posts, Kiểm tra ảnh, Gửi lại ảnh.');
+      if (hc.ok === false) notes.push(id + ': the image link check could not run (' + String(hc.error).slice(0, 200) + '); the post goes on with the saved link.');
+      else for (const r of hc.results || []) if (!r.ok) hostBlocked.push(r.post + ': image is not on the repo / link is broken (' + r.problems.join('; ') + '); open the Posts tab, Check images, Resend images.');
       if (hostBlocked.length) p.items = p.items.filter((i) => !(hc.results || []).some((r) => !r.ok && r.post === i.post));
     }
     publish.brands[id] = {
@@ -181,7 +181,7 @@ function stageA(args) {
     if (!signRulesOf) { try { if (!signRules(loadBrand(id))?.rows.length) notes.push(`${id}: no "### Sign wording rules" block (brief.md section 10): ideas run without the product <-> scene context (audience, scene_type, [image] rules). Add the block to the brand skill.`); } catch {} }
     const r = step('ideas.mjs', ['init', '--brand', id, ...(args.restart ? ['--reset'] : []), ...(pickIds.length ? ['--items', pickIds.join(',')] : args.count && args.count !== true ? ['--count', String(args.count)] : [])]);
     for (const n of r.notes || []) notes.push(`${id}: ${n}`);
-    if (r.ok === false) { if (/trống/.test(r.error || '')) { needsResearch.push(id); errors.push(`${id}: stop: needs research (Library is empty): run Research for ${id} first, then Create again.`); } else errors.push(`${id} ideas: ${r.error}`); continue; }
+    if (r.ok === false) { if (/trống|empty/i.test(r.error || '')) { needsResearch.push(id); errors.push(`${id}: stop: needs research (Library is empty): run Research for ${id} first, then Create again.`); } else errors.push(`${id} ideas: ${r.error}`); continue; }
     if (r.warning) notes.push(`${id}: ${r.warning}`);
     if (!pickIds.length && !(r.items || []).length && r.store_ready_left === 0 && !readJson(path.join(workspace, 'store', id, 'ideas.json'), { ideas: [] }).ideas.some((i) => ['todo', 'ready'].includes(i.status))) { needsResearch.push(id); errors.push(`${id}: stop: needs research (Library has 0 available items): run Research for ${id} first (RUNBOOK 1.x), then Create again.`); continue; }
     const b = loadBrand(id);
@@ -464,13 +464,13 @@ function stageD(st, file, args) {
 function finish(st) {
   const q = step('queue.mjs', []);
   const notesFile = path.join(pipeDir(), 'runlog-notes.json');
-  writeJson(notesFile, { notes: ['pipeline.mjs create', ...(st.requested ? [`requested ${st.requested}, done ${(st.drafts || []).length}${(st.drafts || []).length < st.requested ? ` (Hết stock: chỉ còn ${(st.drafts || []).length} bài khả dụng, bạn chọn ${st.requested})` : ''}`] : []), ...(st.notes || [])].join(' · '), errors: st.errors || [] });
+  writeJson(notesFile, { notes: ['pipeline.mjs create', ...(st.requested ? [`requested ${st.requested}, done ${(st.drafts || []).length}${(st.drafts || []).length < st.requested ? ` (Out of stock: only ${(st.drafts || []).length} usable posts left, you chose ${st.requested})` : ''}`] : []), ...(st.notes || [])].join(' · '), errors: st.errors || [] });
   const log = step('runlog.mjs', ['add', '--mode', 'create', '--agent', st.agent || 'Claude Code', '--started', st.run_started, '--file', notesFile]);
   st.stage = 'done'; st.finished = stamp(); st.timing = { ...st.timing, total: Date.now() - Date.parse(st.run_started) };
   saveState(st);
   const ready = st.drafts.filter((id) => { try { return findDraft(id).status.status === 'ready'; } catch { return false; } });
   return { finished: true, to_review: ready, queue: q.ok === false ? q.error : q.brands ? Object.keys(q.brands) : q, runlog: log.ok === false ? log.error : log.id || log.file || 'written', timing_ms: st.timing,
-    next: 'Report in Vietnamese with the fixed headings of RUNBOOK 2.10 (captions of each To review draft verbatim, VN "chỉ để đọc, không đăng"); remind the user to open the Posts tab. Never approve.' };
+    next: 'Report in English with the fixed headings of RUNBOOK 2.10 (captions of each To review draft verbatim, VN "review only, not posted"); remind the user to open the Posts tab. Never approve.' };
 }
 
 function create(args) {
@@ -522,7 +522,7 @@ function publishRun(args) {
   if (requested !== null && !(Number.isInteger(requested) && requested > 0)) throw new Error('--limit must be a positive whole number.');
   const stock = scope.flatMap((id) => { try { return publishStock(id); } catch { return []; } }).sort((a, b) => a.when.localeCompare(b.when) || a.id.localeCompare(b.id));
   const available = stock.length, chosen = requested ? stock.slice(0, requested) : stock;
-  const stock_message = !available ? 'Hết stock: không còn bài đã duyệt chưa gửi' : requested && available < requested ? `Hết stock: chỉ còn ${available} bài đã duyệt (bạn chọn ${requested})` : '';
+  const stock_message = !available ? 'Out of stock: no approved posts left to send' : requested && available < requested ? `Out of stock: only ${available} approved posts left (you chose ${requested})` : '';
   if (!available) return { stop: true, requested: requested ?? 'all', available, selected: 0, stock_message, next: 'Nothing approved is waiting: do NOT make Metricool calls, do NOT write a run log. Report to me in Vietnamese only this line: ' + stock_message };
   const byBrand = {};
   for (const c of chosen) (byBrand[c.brand] ||= []).push(c.id);

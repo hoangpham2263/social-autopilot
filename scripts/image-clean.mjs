@@ -40,7 +40,7 @@ export function metadataChunks(buf, { allow = [] } = {}) {
     }
     return left;
   }
-  throw new Error('Không phải PNG/JPEG.');
+  throw new Error('Not a PNG/JPEG.');
 }
 // Built-in fallback for a machine without the remove-watermark skill folder: the same metadata-only clean, in this tool. PNG: only the
 // PICTURE chunks are copied (bytes unchanged, so the pixels are identical); JPEG: decoded and written as PNG (no metadata carried over,
@@ -73,9 +73,9 @@ export const REPORT = 'image-clean-report.json';
 // "chatgpt"; other generators get a provider here once the skill has notes for them (references/providers/README.md).
 export function providerFor(generator, s = settings()) {
   const provider = (s.remove_watermark?.providers || {})[generator];
-  if (!provider) throw new Error(`remove-watermark-skill chưa có provider cho ảnh "${generator}" (settings remove_watermark.providers).`);
+  if (!provider) throw new Error(`remove-watermark-skill has no provider for "${generator}" images (settings remove_watermark.providers).`);
   const notes = path.join(path.dirname(path.dirname(scriptPath(s))), 'references', 'providers', `${provider}.md`);
-  if (!fs.existsSync(notes)) throw new Error(`remove-watermark-skill chưa hỗ trợ provider "${provider}" (thiếu ${notes}); không đoán cách xử lý.`);
+  if (!fs.existsSync(notes)) throw new Error(`remove-watermark-skill does not support provider "${provider}" (missing ${notes}); not guessing how to handle it.`);
   return { provider, notes };
 }
 // A relative path is from the tool folder (config/settings.json ships "../remove-watermark-skill/...").
@@ -87,16 +87,16 @@ const sourceOf = (dir, status) => path.join(dir, status.watermark && fs.existsSy
 // Is image.png exactly the clean output of its source, with no metadata left and the same pixels? [] = yes.
 export function cleanProblems(dir, status = readJson(path.join(dir, 'status.json'), {})) {
   const image = path.join(dir, 'image.png'), reportFile = path.join(dir, REPORT);
-  if (!fs.existsSync(path.join(dir, 'image-generated.png'))) return ['thiếu image-generated.png (ảnh gốc của Codex)'];
-  if (!fs.existsSync(image)) return ['chưa có image.png'];
-  if (!fs.existsSync(reportFile)) return ['chưa làm sạch metadata (image-clean.mjs)'];
+  if (!fs.existsSync(path.join(dir, 'image-generated.png'))) return ['missing image-generated.png (the original Codex image)'];
+  if (!fs.existsSync(image)) return ['image.png is missing'];
+  if (!fs.existsSync(reportFile)) return ['metadata not cleaned yet (image-clean.mjs)'];
   const r = readJson(reportFile);
   const problems = [];
-  if (r.imageDataIdentical !== true) problems.push('report làm sạch: điểm ảnh bị đổi');
+  if (r.imageDataIdentical !== true) problems.push('clean report: pixels changed');
   const left = [].concat(r.outputChunks || []).filter((c) => !PICTURE.has(c));
-  if (left.length) problems.push(`report làm sạch: ảnh còn chunk metadata ${left.join(', ')}`);
-  if (r.outputHash !== sha256(image)) problems.push('image.png đã đổi sau khi làm sạch (chạy lại image-clean.mjs)');
-  if (r.sourceHash !== sha256(sourceOf(dir, status))) problems.push('report làm sạch không khớp ảnh nguồn hiện tại');
+  if (left.length) problems.push(`clean report: image still has metadata chunks ${left.join(', ')}`);
+  if (r.outputHash !== sha256(image)) problems.push('image.png changed after cleaning (run image-clean.mjs again)');
+  if (r.sourceHash !== sha256(sourceOf(dir, status))) problems.push('clean report does not match the current source image');
   return problems;
 }
 
@@ -107,20 +107,20 @@ export function cleanDraftImage(dir, { generator = 'codex', force = false } = {}
   const script = scriptPath(s);
   const provider = builtIn ? 'built-in' : providerFor(generator, s).provider;
   const source = sourceOf(dir, status);
-  if (!fs.existsSync(source)) throw new Error(`Thiếu ${path.basename(source)}.`);
+  if (!fs.existsSync(source)) throw new Error(`Missing ${path.basename(source)}.`);
   const tmp = path.join(dir, `image.clean.${process.pid}.png`);
   if (builtIn) builtInClean(source, tmp, path.join(dir, REPORT));
   else {
     const r = spawnSync(process.execPath, [script, '--in', source, '--out', tmp, '--report', path.join(dir, REPORT)], { encoding: 'utf8', windowsHide: true });
-    if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); throw new Error(`remove-watermark-skill dừng: ${(r.stderr || r.stdout || '').trim().split('\n').pop()}. Giữ ảnh gốc.`); }
+    if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); throw new Error(`remove-watermark-skill stopped: ${(r.stderr || r.stdout || '').trim().split('\n').pop()}. Original image kept.`); }
   }
   fs.renameSync(tmp, path.join(dir, 'image.png'));
   const report = readJson(path.join(dir, REPORT));
   const problems = cleanProblems(dir, status);
   setStatus(dir, status.status || 'needs_caption', { metadata_clean: { at: stamp(), provider, cleaner: builtIn ? 'built-in' : 'skill', source: path.basename(source), removed: report.removedChunks, pixels_identical: report.imageDataIdentical === true, problems } });
-  if (problems.length) throw new Error(`Làm sạch chưa đạt: ${problems.join('; ')}`);
+  if (problems.length) throw new Error(`Cleaning did not pass: ${problems.join('; ')}`);
   // Only what the report says: metadata chunks removed. Not a claim that an AI label or detector is bypassed.
-  return { image: path.join(dir, 'image.png'), original: path.join(dir, 'image-generated.png'), provider, cleaner: builtIn ? 'built-in' : 'skill', removed: report.removedChunks, pixels_identical: true, note: 'Chỉ bỏ metadata; ảnh vẫn là ảnh AI và vẫn khai báo AI.' };
+  return { image: path.join(dir, 'image.png'), original: path.join(dir, 'image-generated.png'), provider, cleaner: builtIn ? 'built-in' : 'skill', removed: report.removedChunks, pixels_identical: true, note: 'Only metadata removed; the image is still an AI image and still declared as AI.' };
 }
 
 if (isMain(import.meta.url)) main(() => {
@@ -137,10 +137,10 @@ export function cleanExtraImage(raw, out, s = settings()) {
   if (!haveScript(s)) builtInClean(raw, tmp, report);
   else {
     const r = spawnSync(process.execPath, [script, '--in', raw, '--out', tmp, '--report', report], { encoding: 'utf8', windowsHide: true });
-    if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); throw new Error(`remove-watermark-skill dừng (${path.basename(out)}): ${(r.stderr || r.stdout || '').trim().split('\n').pop()}`); }
+    if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); throw new Error(`remove-watermark-skill stopped (${path.basename(out)}): ${(r.stderr || r.stdout || '').trim().split('\n').pop()}`); }
   }
   const rep = readJson(report);
-  if (rep.imageDataIdentical !== true) { fs.rmSync(tmp, { force: true }); throw new Error(`${path.basename(out)}: làm sạch đổi điểm ảnh`); }
+  if (rep.imageDataIdentical !== true) { fs.rmSync(tmp, { force: true }); throw new Error(`${path.basename(out)}: cleaning changed pixels`); }
   fs.renameSync(tmp, out);
   return crypto.createHash('sha1').update(fs.readFileSync(out)).digest('hex');
 }

@@ -48,46 +48,46 @@ export const isoWithOffset = (date, time, tz) => `${date}T${normTime(time)}${off
 // The brand's Metricool blogId, refusing a blog gone from the account and any blog that belongs to another brand.
 export function targetBlog(brand) {
   const blog = brand.blog_id;
-  if (!blog) throw new Error(`${brand.id}: chưa có Metricool blogId (brand.json metricool.blog_id hoặc config/metricool-brands.json).`);
+  if (!blog) throw new Error(`${brand.id}: no Metricool blogId yet (brand.json metricool.blog_id or config/metricool-brands.json).`);
   const gone = removedBlog(blog);
   if (gone) throw new Error(`blogId ${blog} ("${gone.name}") is no longer in the Metricool account: nothing is sent to it.`);
   let owners = [];
   try { owners = (metricoolBrands().brands || []).filter((b) => String(b.blog_id) === blog); } catch {}
   const other = owners.find((b) => b.skill_id !== brand.id);
-  if (other) throw new Error(`blogId ${blog} thuộc brand Metricool "${other.name}" (skill_id ${other.skill_id ?? 'null'}), không phải ${brand.id}.`);
+  if (other) throw new Error(`blogId ${blog} belongs to the Metricool brand "${other.name}" (skill_id ${other.skill_id ?? 'null'}), not ${brand.id}.`);
   return blog;
 }
 
 function payloadItems(args, { now = new Date(), root = settings().skillsRoot } = {}) {
   const brand = findBrand(need(args, 'brand'), root);
-  if (!brand.enabled) throw new Error(`brand.json enabled: false (${brand.id}): không gửi gì lên Metricool.`);
+  if (!brand.enabled) throw new Error(`brand.json enabled: false (${brand.id}): nothing is sent to Metricool.`);
   if (args.draft || args.schedule) throw new Error('--draft/--schedule were removed: the tool always schedules real posts at the brand\'s slot time.');
   const blogId = targetBlog(brand);
   const draft = false;
   const plan = planPosts(args, { now, root, brand });
   const tz = brand.audience_timezone;
   const unsupported = plan.networkKeys.filter((n) => !MCP_NETWORKS.includes(n));
-  if (unsupported.length) throw new Error(`Đường MCP chưa hỗ trợ mạng ${unsupported.join(', ')} (chỉ ${MCP_NETWORKS.join(', ')}); dùng metricool-csv.mjs.`);
-  if (plan.mode === 'separate-posts') throw new Error('language_policy.mode separate-posts chưa hỗ trợ qua MCP (mỗi bài một id); dùng metricool-csv.mjs.');
+  if (unsupported.length) throw new Error(`The MCP route does not support the network ${unsupported.join(', ')} (only ${MCP_NETWORKS.join(', ')}); use metricool-csv.mjs.`);
+  if (plan.mode === 'separate-posts') throw new Error('language_policy.mode separate-posts is not supported through MCP (one id per post); use metricool-csv.mjs.');
   const problems = [], items = [];
   const cur = nowIn(tz, now);
   for (const it of plan.items) {
     const p = it.post, { date, time } = it.when;
-    if (!validDate(date) || !validTime(time)) { problems.push(`${p.id}: giờ "${date} ${time}" không hợp lệ.`); continue; }
-    if (date < cur.date || (date === cur.date && (!(args['allow-today'] || args.start === 'today') || time <= cur.time))) { problems.push(`${p.id}: ${date} ${time} ${tz} đã qua hoặc là hôm nay (hôm nay ${cur.date} ${cur.time}); chỉ ngày mai trở đi (--allow-today cho giờ sau bây giờ).`); continue; }
+    if (!validDate(date) || !validTime(time)) { problems.push(`${p.id}: time "${date} ${time}" is invalid.`); continue; }
+    if (date < cur.date || (date === cur.date && (!(args['allow-today'] || args.start === 'today') || time <= cur.time))) { problems.push(`${p.id}: ${date} ${time} ${tz} is in the past or today (today ${cur.date} ${cur.time}); only tomorrow onwards (--allow-today for a time later than now).`); continue; }
     // The register's delivery check must pass (posts.mjs checkPost).
     const cp = checkPost(brand, p.id);
-    if (cp?.errors) { problems.push(`${p.id}: kiểm bài báo ${cp.errors} lỗi (${cp.results[0].errors.join('; ')}).`); continue; }
+    if (cp?.errors) { problems.push(`${p.id}: post check reported ${cp.errors} errors (${cp.results[0].errors.join('; ')}).`); continue; }
     const text = it.texts[0].text;
-    if (!text.trim()) { problems.push(`${p.id}: caption trống.`); continue; }
+    if (!text.trim()) { problems.push(`${p.id}: caption is empty.`); continue; }
     const ai = aiLabelHits(text);
-    if (ai.length) { problems.push(`${p.id}: caption có nhãn AI (${ai.join(', ')}); không gắn nhãn AI khi đăng.`); continue; }
-    if (hasHidden(text)) { problems.push(`${p.id}: caption có ký tự ẩn.`); continue; }
+    if (ai.length) { problems.push(`${p.id}: caption has an AI label (${ai.join(', ')}); never label posts as AI when posting.`); continue; }
+    if (hasHidden(text)) { problems.push(`${p.id}: caption has hidden characters.`); continue; }
     const len = Array.from(text).length;
     const over = plan.networkKeys.filter((n) => len > TEXT_LIMITS[NETWORKS[n]]);
-    if (over.length) { problems.push(`${p.id}: caption ${len} ký tự, quá giới hạn ${over.join(', ')}.`); continue; }
+    if (over.length) { problems.push(`${p.id}: caption has ${len} characters, over the limit for ${over.join(', ')}.`); continue; }
     const badMedia = it.media.filter((m) => { try { return new URL(m).protocol !== 'https:' || WEBP_URL.test(m); } catch { return true; } });
-    if (badMedia.length) { problems.push(`${p.id}: media phải là link https không phải WebP: ${badMedia.join(', ')}.`); continue; }
+    if (badMedia.length) { problems.push(`${p.id}: media must be non-WebP https links: ${badMedia.join(', ')}.`); continue; }
     const info = {
       autoPublish: true,
       descendants: [],
@@ -121,7 +121,7 @@ function payloadItems(args, { now = new Date(), root = settings().skillsRoot } =
   const twice = items.filter((i) => { const p = regs[i.post]; return !p || p.status !== 'approved' || sentNetworks(p).length; });
   if (twice.length) throw new Error(`Refused: ${twice.map((i) => i.post).join(', ')} already on Metricool or not approved; a post is never sent twice.`);
   // A post that fails a check is blocked (listed with the reason); the others still go. Only when nothing is left is it an error.
-  if (problems.length && !items.length) throw Object.assign(new Error(`Không tạo được payload: ${problems.join(' ')}`), { problems });
+  if (problems.length && !items.length) throw Object.assign(new Error(`Cannot build the payload: ${problems.join(' ')}`), { problems });
   return { brand, blogId, draft, plan, items, blocked: problems };
 }
 
@@ -132,7 +132,7 @@ function runPayload(args) {
     languages: x.plan.langs, networks: x.plan.networkKeys, items: x.items, blocked: x.blocked, skipped: x.plan.skipped, warnings: x.plan.warnings,
     next: x.items.length
       ? 'Gửi ngay (giờ tính lúc chạy payload). Với từng item: nếu bây giờ đã quá send_before thì KHÔNG gửi item đó, chạy lại payload (giờ chuyển sang slot kế); còn lại gọi tool MCP Metricool createScheduledPost với đúng args (blogId, date, info; không sửa info), rồi chạy lệnh record với id, uuid, plannerUrl, publicationDate.dateTime, publicationDate.timezone Metricool trả về. Không bao giờ dùng blogId khác args.blogId.'
-      : 'Không có bài nào cần gửi.',
+      : 'No post to send.',
   });
 }
 
@@ -194,15 +194,15 @@ export function record(args, { root = settings().skillsRoot, now = new Date() } 
   const blogId = targetBlog(brand);
   const postId = need(args, 'post');
   const id = need(args, 'id').trim();
-  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`--id "${id}" không hợp lệ (id Metricool trả về, vd 421362711).`);
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`--id "${id}" is invalid (the id Metricool returned, e.g. 421362711).`);
   const uuid = args.uuid && args.uuid !== true ? String(args.uuid).trim() : '';
   const planner = args['planner-url'] && args['planner-url'] !== true ? String(args['planner-url']).trim() : '';
-  if (planner && !isUrl(planner)) throw new Error(`--planner-url "${planner}" phải là link https.`);
+  if (planner && !isUrl(planner)) throw new Error(`--planner-url "${planner}" must be an https link.`);
   const tz = need(args, 'tz').trim();
-  try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { throw new Error(`--tz "${tz}" không phải timezone hợp lệ.`); }
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { throw new Error(`--tz "${tz}" is not a valid time zone.`); }
   const pub = need(args, 'publication').trim();
   const w = wallIn(pub, tz, tz);
-  if (!w) throw new Error(`--publication "${pub}" phải là YYYY-MM-DDTHH:MM[:SS].`);
+  if (!w) throw new Error(`--publication "${pub}" must be YYYY-MM-DDTHH:MM[:SS].`);
   const publication = `${w.date}T${w.time}`;
   if (args.draft) throw new Error('--draft was removed: the tool always records real scheduled posts.');
   const draft = false;
@@ -211,14 +211,14 @@ export function record(args, { root = settings().skillsRoot, now = new Date() } 
   const channels = (brand.social.channels || []).filter((c) => c.enabled).map((c) => String(c.network).toLowerCase());
   const networks = args.networks && args.networks !== true ? String(args.networks).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : [...new Set(channels)];
   const bad = networks.filter((n) => !MCP_NETWORKS.includes(n));
-  if (!networks.length || bad.length) throw new Error(`--networks: chỉ ${MCP_NETWORKS.join(', ')} (${bad.join(', ') || 'trống'}).`);
+  if (!networks.length || bad.length) throw new Error(`--networks: only ${MCP_NETWORKS.join(', ')} (${bad.join(', ') || 'empty'}).`);
   const catalogFile = postsCatalogFile(brand.id);
   const result = withLock(catalogFile, () => {
     const catalog = readJson(catalogFile, { posts: [] });
     const entry = (catalog.posts || []).find((p) => p.id === postId);
-    if (!entry) throw new Error(`Sổ bài của ${brand.id} (workspace/posts/${brand.id}/catalog.json) không có ${postId}.`);
-    if (!toolMade(entry)) throw new Error(`${postId} là bài riêng của skill (không do tool tạo): tool không ghi gì cho bài này.`);
-    if (!['approved', 'scheduled'].includes(entry.status)) throw new Error(`${postId}: trạng thái "${entry.status}", chỉ ghi cho bài approved/scheduled.`);
+    if (!entry) throw new Error(`The post catalog of ${brand.id} (workspace/posts/${brand.id}/catalog.json) does not have ${postId}.`);
+    if (!toolMade(entry)) throw new Error(`${postId} is a skill-owned post (not made by the tool): the tool writes nothing for it.`);
+    if (!['approved', 'scheduled'].includes(entry.status)) throw new Error(`${postId}: status "${entry.status}", only approved/scheduled posts can be recorded.`);
     if ((entry.metricool_history || []).some((x) => String(x.id) === id)) throw new Error(`${postId}: Metricool id ${id} was unsent (metricool_history); it is never recorded again. Send the post fresh (payload).`);
     const mc = entry.metricool && typeof entry.metricool === 'object' && !Array.isArray(entry.metricool) ? entry.metricool : {};
     if (entry.status === 'published') throw new Error(`${postId}: already published; nothing is recorded again.`);
@@ -324,7 +324,7 @@ export function status(args, { root = settings().skillsRoot } = {}) {
     brand: brand.id, blog_id: brand.blog_id, posts, query, ignore_ids: [...new Set(ignore)],
     next: open.length
       ? 'Gọi getScheduledPosts với query, khớp theo id. PENDING: không làm gì. Bài còn metricool.<network>.draft true (nháp cũ): payload sẽ gửi lại thành bài hẹn giờ thật. ERROR: báo lỗi cho người dùng (id, plannerUrl, lý do). PUBLISHED: chạy node scripts/posts.mjs mark-published --brand <id> --post <POST> --date <yyyy-mm-dd theo audience_time> [--url <link bài>] --lang <ngôn ngữ đăng> (sổ bài của tool; không bao giờ ghi vào skill). Nháp cũ đã được người hẹn giờ trong Metricool (draft false, có giờ): chạy record lại với cùng --id. Bài có id trong ignore_ids (đã đưa về To review hoặc đã rút khỏi Metricool: posts.mjs unsend): bỏ qua, không record/mark-published.'
-      : 'Không có bài nào đang chờ trên Metricool.',
+      : 'No post is waiting on Metricool.',
   };
 }
 
@@ -344,6 +344,6 @@ if (isMain(import.meta.url)) main(async () => {
       try { const { mapMetricoolBrands } = await import('./skill-draft.mjs'); r.skills = mapMetricoolBrands(); } catch (e) { r.skills_error = e.message; } // every brand gets a skill folder (disabled until its first scan is accepted)
       out({ brands: r.brands.map(({ name, blog_id, skill_id, removed }) => ({ name, blog_id, skill_id, ...(removed ? { removed } : {}) })), added: r.added, removed: r.removed, skills: r.skills, updated_at: r.updated_at });
     }
-    else fail('Lệnh: payload --brand <id> [--posts POST-01,...] | record --brand <id> --post POST-xx --id <id> --uuid <uuid> --planner-url <url> --publication <dateTime> --tz <tz> | status --brand <id> | sync-brands --from <file> | sync-times --brand <id> --from <file> [--network facebook]');
+    else fail('Usage: payload --brand <id> [--posts POST-01,...] | record --brand <id> --post POST-xx --id <id> --uuid <uuid> --planner-url <url> --publication <dateTime> --tz <tz> | status --brand <id> | sync-brands --from <file> | sync-times --brand <id> --from <file> [--network facebook]');
   } catch (e) { fail(e.message, e.problems ? { problems: e.problems } : {}); }
 });

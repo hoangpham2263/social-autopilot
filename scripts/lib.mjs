@@ -67,7 +67,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
   }
   return args;
 }
-export const need = (args, key) => { if (!args[key] || args[key] === true) throw new Error(`Thiếu --${key}.`); return String(args[key]); };
+export const need = (args, key) => { if (!args[key] || args[key] === true) throw new Error(`Missing --${key}.`); return String(args[key]); };
 
 // ----- json files -----
 // A read snapshot (used by the app's server for ONE synchronous read-only request): the text of each file is read from disk once
@@ -88,7 +88,7 @@ const readText = (file) => {
 };
 export const readJson = (file, fallback) => {
   const text = readText(file);
-  if (text === null) { if (fallback !== undefined) return fallback; throw new Error(`Không có file ${file}`); }
+  if (text === null) { if (fallback !== undefined) return fallback; throw new Error(`No file ${file}`); }
   return JSON.parse(text.replace(/^﻿/, ''));
 };
 // Atomic write (temp file + rename), so a reader never sees half a file. Windows may refuse the rename for a moment
@@ -122,7 +122,7 @@ export function withLock(file, fn, { timeoutMs = 20000, staleMs = 120000 } = {})
       // The holder is gone (its process died): take the lock over at once; else a lock older than staleMs is a crashed run's.
       if (owner?.pid && !pidAlive(owner.pid)) { fs.rmSync(lock, { recursive: true, force: true }); continue; }
       try { if (Date.now() - fs.statSync(lock).mtimeMs > staleMs) { fs.rmSync(lock, { recursive: true, force: true }); continue; } } catch {}
-      if (Date.now() - start > timeoutMs) throw new Error(`Đang bận: ${path.basename(file)} đang được ${owner?.run ? `lượt chạy ${owner.run}` : 'tiến trình khác'}${owner?.pid ? ` (pid ${owner.pid})` : ''} ghi. Chạy lại sau.`);
+      if (Date.now() - start > timeoutMs) throw new Error(`Busy: ${path.basename(file)} is being written by ${owner?.run ? `run ${owner.run}` : 'another process'}${owner?.pid ? ` (pid ${owner.pid})` : ''}. Try again later.`);
       sleep(100);
     }
   }
@@ -167,23 +167,23 @@ const RESEARCH_DROPPED = ['max_sources_per_run', 'max_posts_per_source', 'max_po
 // Every key not sent keeps this machine's current value (defaults + workspace/settings.json, merged deeply); nothing is
 // reset to config/settings.json and no key is dropped. Values are checked strictly: a wrong type is refused, never coerced.
 export function saveSettings(input = {}) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('settings phải là một object.');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('settings must be an object.');
   const file = path.join(workspace, 'settings.json');
   return withLock(file, () => {
     const cur = rawSettings();
-    const int = (v, name, min = 0) => { const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v; if (!Number.isInteger(n) || n < min) throw new Error(`${name} phải là số nguyên >= ${min}.`); return n; };
-    const str = (v, name) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`${name} không được trống.`); if (/token|secret|password/i.test(v)) throw new Error(`${name} không được chứa token/mật khẩu.`); return v.trim(); };
-    const bool = (v, name) => { if (v === true || v === 'true') return true; if (v === false || v === 'false') return false; throw new Error(`${name} phải là true hoặc false (nhận ${JSON.stringify(v)}).`); };
-    const obj = (v, name) => { if (v === undefined) return {}; if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`${name} phải là object.`); return v; };
+    const int = (v, name, min = 0) => { const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v; if (!Number.isInteger(n) || n < min) throw new Error(`${name} must be an integer >= ${min}.`); return n; };
+    const str = (v, name) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`${name} must not be empty.`); if (/token|secret|password/i.test(v)) throw new Error(`${name} must not contain a token/password.`); return v.trim(); };
+    const bool = (v, name) => { if (v === true || v === 'true') return true; if (v === false || v === 'false') return false; throw new Error(`${name} must be true or false (got ${JSON.stringify(v)}).`); };
+    const obj = (v, name) => { if (v === undefined) return {}; if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`${name} must be an object.`); return v; };
     const pl = obj(input.planning, 'planning');
     const r = obj(input.research, 'research'), mc = obj(input.metricool, 'metricool'), cx = obj(input.codex, 'codex'), ff = obj(input.ffmpeg, 'ffmpeg'), rw = obj(input.remove_watermark, 'remove_watermark'), ih = obj(input.imageHost, 'imageHost');
     const cr = cur.research || {};
     const delay = [].concat(r.delay_seconds ?? cr.delay_seconds).map((x, i) => int(x, `research.delay_seconds[${i}]`));
-    if (delay.length !== 2 || delay[0] > delay[1]) throw new Error('research.delay_seconds phải là [min, max] với min <= max.');
+    if (delay.length !== 2 || delay[0] > delay[1]) throw new Error('research.delay_seconds must be [min, max] with min <= max.');
     // Metricool: always real scheduling (no draft mode any more); an old metricool.default_mode is dropped.
     void mc;
     const changes = {
-      image_engine: (() => { const v = input.image_engine ?? cur.image_engine ?? 'codex'; if (!IMAGE_ENGINES.includes(v)) throw new Error('image_engine phải là codex, flow hoặc antigravity.'); return v; })(),
+      image_engine: (() => { const v = input.image_engine ?? cur.image_engine ?? 'codex'; if (!IMAGE_ENGINES.includes(v)) throw new Error('image_engine must be codex, flow or antigravity.'); return v; })(),
       // Plan ahead (days): Create & publish makes enough posts to cover this many days at posts_per_day.
       planning: { ahead_days: int(pl.ahead_days ?? cur.planning?.ahead_days ?? 7, 'planning.ahead_days', 1) },
       // Research: only the human-like pause between page actions; there are no run or post limits.
@@ -201,7 +201,7 @@ export function saveSettings(input = {}) {
     const ch = cur.imageHost || {};
     if (ch.type) {
       const rawBase = str(ih.rawBase ?? ch.rawBase, 'imageHost.rawBase');
-      if (!/^https:\/\//.test(rawBase)) throw new Error('imageHost.rawBase phải là link https.');
+      if (!/^https:\/\//.test(rawBase)) throw new Error('imageHost.rawBase must be an https link.');
       const host = { path: str(ih.path ?? ch.path, 'imageHost.path'), rawBase, auto_after_writeback: bool(ih.auto_after_writeback ?? ch.auto_after_writeback ?? true, 'imageHost.auto_after_writeback') };
       for (const k of ['branch', 'remote']) if (ih[k] !== undefined || ch[k] !== undefined) host[k] = str(ih[k] ?? ch[k], `imageHost.${k}`);
       // remote_url: git URL of the public image repo, cloned into path when missing (empty = no auto-clone).
@@ -215,36 +215,36 @@ export function saveSettings(input = {}) {
     // Images per post (Settings > Tool settings): [min, max], 1..4, a random count in that range for every post (default [1, 4]).
     if (input.posts?.images_per_post !== undefined) {
       const ipp = input.posts.images_per_post.map(Number);
-      if (ipp.length !== 2 || !ipp.every((x) => Number.isInteger(x) && x >= 1 && x <= 4) || ipp[0] > ipp[1]) throw new Error('posts.images_per_post phải là [min, max] với 1 <= min <= max <= 4.');
+      if (ipp.length !== 2 || !ipp.every((x) => Number.isInteger(x) && x >= 1 && x <= 4) || ipp[0] > ipp[1]) throw new Error('posts.images_per_post must be [min, max] with 1 <= min <= max <= 4.');
       next.posts = { ...(cur.posts || {}), images_per_post: ipp };
     }
     // Album type of a post with 2+ images: random (default) | angle | scene.
     if (input.posts?.album_mode !== undefined) {
-      if (!['random', 'angle', 'scene'].includes(input.posts.album_mode)) throw new Error('posts.album_mode phải là random, angle hoặc scene.');
+      if (!['random', 'angle', 'scene'].includes(input.posts.album_mode)) throw new Error('posts.album_mode must be random, angle or scene.');
       next.posts = { ...(next.posts || cur.posts || {}), album_mode: input.posts.album_mode };
     }
     // Claude/Codex model + effort of every agent run (Settings > Claude / Codex): alias or model id, effort '' (CLI default) or a level.
     if (input.agent !== undefined) {
       const a = obj(input.agent, 'agent');
       next.agent = { ...(cur.agent || {}) };
-      if (a.claude_model !== undefined) { if (!validClaudeModel(a.claude_model)) throw new Error('agent.claude_model không hợp lệ (chọn trong danh sách hoặc gõ id model gồm chữ, số, . _ - [ ]).'); next.agent.claude_model = a.claude_model; }
-      if (a.claude_effort !== undefined) { if (!['', ...CLAUDE_EFFORTS].includes(a.claude_effort)) throw new Error('agent.claude_effort không hợp lệ.'); next.agent.claude_effort = a.claude_effort; }
-      if (a.codex_model !== undefined) { if (!validCodexValue(a.codex_model)) throw new Error('agent.codex_model không hợp lệ.'); next.agent.codex_model = a.codex_model; }
-      if (a.codex_effort !== undefined) { if (!validCodexValue(a.codex_effort)) throw new Error('agent.codex_effort không hợp lệ.'); next.agent.codex_effort = a.codex_effort; }
+      if (a.claude_model !== undefined) { if (!validClaudeModel(a.claude_model)) throw new Error('agent.claude_model is invalid (pick from the list or type a model id made of letters, digits, . _ - [ ]).'); next.agent.claude_model = a.claude_model; }
+      if (a.claude_effort !== undefined) { if (!['', ...CLAUDE_EFFORTS].includes(a.claude_effort)) throw new Error('agent.claude_effort is invalid.'); next.agent.claude_effort = a.claude_effort; }
+      if (a.codex_model !== undefined) { if (!validCodexValue(a.codex_model)) throw new Error('agent.codex_model is invalid.'); next.agent.codex_model = a.codex_model; }
+      if (a.codex_effort !== undefined) { if (!validCodexValue(a.codex_effort)) throw new Error('agent.codex_effort is invalid.'); next.agent.codex_effort = a.codex_effort; }
       // Antigravity (agy): backend of the Run button (claude | antigravity), its model id ('' = agy default) and effort.
       // Per-task agent (Run tab, Agent). The old single agent.backend is turned into research/create here and dropped.
-      for (const k of ['research', 'create']) if (a[k] !== undefined) { if (!AGENT_PICK.includes(a[k])) throw new Error('agent.' + k + ' phải là claude hoặc antigravity.'); next.agent[k] = a[k]; }
+      for (const k of ['research', 'create']) if (a[k] !== undefined) { if (!AGENT_PICK.includes(a[k])) throw new Error('agent.' + k + ' must be claude or antigravity.'); next.agent[k] = a[k]; }
       // The old single choice, still accepted: it sets research and create (unless they are sent too), it is never stored.
-      if (a.backend !== undefined) { if (!AGENT_BACKENDS.includes(a.backend)) throw new Error('agent.backend phải là claude hoặc antigravity.'); if (a.research === undefined) next.agent.research = a.backend; if (a.create === undefined) next.agent.create = a.backend; }
-      if (a.agy_model !== undefined) { if (!validAgyValue(a.agy_model)) throw new Error('agent.agy_model không hợp lệ.'); next.agent.agy_model = a.agy_model; }
+      if (a.backend !== undefined) { if (!AGENT_BACKENDS.includes(a.backend)) throw new Error('agent.backend must be claude or antigravity.'); if (a.research === undefined) next.agent.research = a.backend; if (a.create === undefined) next.agent.create = a.backend; }
+      if (a.agy_model !== undefined) { if (!validAgyValue(a.agy_model)) throw new Error('agent.agy_model is invalid.'); next.agent.agy_model = a.agy_model; }
       if (a.agy_effort === 'max') a.agy_effort = ''; // not supported by agy: stored as unset
-      if (a.agy_effort !== undefined) { if (!['', ...AGY_EFFORTS].includes(a.agy_effort)) throw new Error('agent.agy_effort không hợp lệ.'); next.agent.agy_effort = a.agy_effort; }
+      if (a.agy_effort !== undefined) { if (!['', ...AGY_EFFORTS].includes(a.agy_effort)) throw new Error('agent.agy_effort is invalid.'); next.agent.agy_effort = a.agy_effort; }
     }
     // Any save: a legacy agent.backend left in the file becomes research/create (only the ones not set yet) and is dropped.
     if (next.agent && next.agent.backend !== undefined) { next.agent = { ...next.agent }; const b = AGENT_PICK.includes(next.agent.backend) ? next.agent.backend : 'claude'; next.agent.research ??= b; next.agent.create ??= b; delete next.agent.backend; }
     { const create = agentFor({ agent: next.agent || cur.agent }, 'create');
 
-      if (changes.image_engine === 'antigravity' && create !== 'antigravity') throw new Error('Tạo ảnh = Antigravity cần agent Tạo bài = Antigravity. (Flow chạy được với cả Claude lẫn Antigravity.)');
+      if (changes.image_engine === 'antigravity' && create !== 'antigravity') throw new Error('Images = Antigravity needs Agent = Antigravity. (Flow works with both Claude and Antigravity.)');
     }
     // No approval step any more (user, 09/11/2026): older settings files lose their approval block on save.
     delete next.approval;
@@ -275,31 +275,31 @@ export function removedBlog(blogId) {
 }
 export function saveMetricoolBrands(input) {
   const list = Array.isArray(input?.brands) ? input.brands : null;
-  if (!list) throw new Error('Thiếu danh sách brands.');
+  if (!list) throw new Error('The brands list is missing.');
   const secrets = secretProblems(input);
-  if (secrets.length) throw new Error(`Không lưu token/mật khẩu: ${secrets.join('; ')}.`);
+  if (secrets.length) throw new Error(`Tokens/passwords are not stored: ${secrets.join('; ')}.`);
   let current = {};
   try { current = metricoolBrands(); } catch {}
-  if (input.account !== undefined && (!input.account || typeof input.account !== 'object' || Array.isArray(input.account))) throw new Error('account phải là object.');
+  if (input.account !== undefined && (!input.account || typeof input.account !== 'object' || Array.isArray(input.account))) throw new Error('account must be an object.');
   const account = { ...(current.account || {}), ...(input.account || {}) };
   if (account.brand_limit !== undefined && account.brand_limit !== null && account.brand_limit !== '') {
     const n = typeof account.brand_limit === 'string' && /^\d+$/.test(account.brand_limit.trim()) ? Number(account.brand_limit) : account.brand_limit;
-    if (!Number.isInteger(n) || n < 1) throw new Error('account.brand_limit phải là số nguyên >= 1.');
+    if (!Number.isInteger(n) || n < 1) throw new Error('account.brand_limit must be an integer >= 1.');
     account.brand_limit = n;
   }
-  if (account.brand_limit && list.filter((b) => !b?.removed).length > account.brand_limit) throw new Error(`Gói Metricool chỉ có ${account.brand_limit} brand (account.brand_limit), danh sách có ${list.length}.`);
+  if (account.brand_limit && list.filter((b) => !b?.removed).length > account.brand_limit) throw new Error(`The Metricool plan only has ${account.brand_limit} brands (account.brand_limit), the list has ${list.length}.`);
   const names = new Set(), skills = new Set();
   const brands = list.map((b, i) => {
-    if (!b || typeof b !== 'object') throw new Error(`Brand thứ ${i + 1} không hợp lệ.`);
+    if (!b || typeof b !== 'object') throw new Error(`Brand #${i + 1} is invalid.`);
     const name = String(b.name || '').trim();
-    if (!name) throw new Error(`Brand thứ ${i + 1} thiếu tên.`);
+    if (!name) throw new Error(`Brand #${i + 1} has no name.`);
     const key = name.normalize('NFC').toLowerCase();
-    if (names.has(key)) throw new Error(`Tên brand "${name}" bị trùng.`);
+    if (names.has(key)) throw new Error(`Brand name "${name}" is duplicated.`);
     names.add(key);
     const timezone = String(b.timezone || '').trim();
-    if (!validTimeZone(timezone)) throw new Error(`Brand "${name}": timezone "${timezone}" không phải múi giờ IANA hợp lệ (e.g. America/New_York).`);
+    if (!validTimeZone(timezone)) throw new Error(`Brand "${name}": timezone "${timezone}" is not a valid IANA timezone (e.g. America/New_York).`);
     const skill_id = b.skill_id ? String(b.skill_id).trim() : null;
-    if (skill_id) { if (skills.has(skill_id)) throw new Error(`skill_id "${skill_id}" gắn cho hơn một brand.`); skills.add(skill_id); }
+    if (skill_id) { if (skills.has(skill_id)) throw new Error(`skill_id "${skill_id}" is assigned to more than one brand.`); skills.add(skill_id); }
     const accounts = {}; if (b.accounts && typeof b.accounts === 'object') for (const [k, v] of Object.entries(b.accounts)) if (typeof v === 'string' && v.trim()) accounts[String(k).toLowerCase()] = v.trim().slice(0, 120);
     return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), ...(Object.keys(accounts).length ? { accounts } : {}), skill_id, ...(normalizeWebsite(b.website) ? { website: normalizeWebsite(b.website) } : {}),
       ...(b.removed === true ? { removed: true } : {}), last_checked: String(b.last_checked || '').trim() };
@@ -523,9 +523,9 @@ export function secretProblems(value, at = '') {
   const found = [];
   if (Array.isArray(value)) value.forEach((x, i) => found.push(...secretProblems(x, `${at}[${i}]`)));
   else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) {
-    if (secretKey(k)) found.push(`trường "${at}${k}" giống token/mật khẩu`);
+    if (secretKey(k)) found.push(`field "${at}${k}" looks like a token/password`);
     found.push(...secretProblems(v, `${at}${k}.`));
-  } else if (looksLikeToken(value)) found.push(`giá trị ở "${at.replace(/\.$/, '')}" giống token`);
+  } else if (looksLikeToken(value)) found.push(`value at "${at.replace(/\.$/, '')}" looks like a token`);
   return found;
 }
 
@@ -734,9 +734,9 @@ export function inspectBrand(dir) {
   const id = skillIdOf(dir), skillRoot = skillRootOf(dir);
   const result = { id, dir, skillRoot, enabled: false, ready: false, usable: false, problems: [] };
   const missing = [...(fs.existsSync(path.join(skillRoot, 'SKILL.md')) ? [] : ['SKILL.md']), ...BRAND_FILES.filter((f) => !fs.existsSync(path.join(dir, f)))];
-  if (missing.length) { result.skip = `thiếu ${missing.join(', ')}`; return result; }
+  if (missing.length) { result.skip = `missing ${missing.join(', ')}`; return result; }
   let social;
-  try { social = brandSocial(dir, id); } catch (e) { result.problems.push(`brand.json không đọc được: ${e.message}`); return result; }
+  try { social = brandSocial(dir, id); } catch (e) { result.problems.push(`brand.json could not be read: ${e.message}`); return result; }
   result.brand = social.brand || '';
   result.enabled = social.enabled === true;
   result.paused = social.paused_in_tool === true;
@@ -757,7 +757,7 @@ export function inspectBrand(dir) {
   result.ai_scenes_allowed = social.product_images?.ai_scenes_allowed !== false; // on unless explicitly false
   result.reference_redraw = social.product_images?.reference_redraw?.enabled === true; // scene-swap allowed (opt-in)
   const checker = skillScript(dir, 'check-skill.mjs');
-  if (!fs.existsSync(checker)) result.problems.push('thiếu scripts/skill/check-skill.mjs');
+  if (!fs.existsSync(checker)) result.problems.push('missing scripts/skill/check-skill.mjs');
   else {
     // The skill check is a child process (~170 ms per brand, paid by EVERY script call): its answer is kept for 60 s per brand, and dropped at once when a file it reads changes.
     const ck = readyCache(dir, [checker, path.join(dir, 'brief.md'), path.join(dir, 'brand.json'), path.join(skillRoot, 'SKILL.md'), path.join(dir, 'rules', 'manual.md')]);
@@ -765,7 +765,7 @@ export function inspectBrand(dir) {
     if (ck.hit) ({ ready, lines } = ck.hit);
     else {
       const r = spawnSync(process.execPath, [checker, ...skillScriptArgs(dir, ['--tool-ready'])], { cwd: skillRoot, encoding: 'utf8', windowsHide: true });
-      ready = r.status === 0; lines = String(r.stdout).split(/\r?\n/).filter((l) => /^\s+- |^LỖI /.test(l)).map((l) => l.replace(/^\s+- /, 'missing: ').trim());
+      ready = r.status === 0; lines = String(r.stdout).split(/\r?\n/).filter((l) => /^\s+- |^(?:LỖI|ERROR) /.test(l)).map((l) => l.replace(/^\s+- /, 'missing: ').trim());
       ck.save({ ready, lines });
     }
     result.ready = ready;
@@ -789,7 +789,7 @@ function readyCache(dir, files) {
 export function discoverBrands(s = settings()) {
   const root = s.skillsRoot;
   const dirs = brandDirsIn(brandsDirOf(s));
-  if (!fs.existsSync(root)) return { root, brands: [], skipped: [{ dir: root, reason: 'skillsRoot không tồn tại' }] };
+  if (!fs.existsSync(root)) return { root, brands: [], skipped: [{ dir: root, reason: 'skillsRoot does not exist' }] };
   const brands = [], skipped = [];
   for (const dir of dirs) {
     const b = inspectBrand(dir);
@@ -802,8 +802,8 @@ export function discoverBrands(s = settings()) {
 export function loadBrand(id, { allowDisabled = false } = {}) {
   const { brands, root } = discoverBrands();
   const b = brands.find((x) => x.id === id);
-  if (!b) throw new Error(`Không có thương hiệu "${id}" trong ${root}.`);
-  if (!allowDisabled && !b.usable) throw new Error(`Thương hiệu "${id}" chưa dùng được: ${b.enabled ? b.problems.join('; ') : b.paused ? 'paused in the tool (Brand Edit)' : 'brand.json enabled: false'}.`);
+  if (!b) throw new Error(`No brand "${id}" in ${root}.`);
+  if (!allowDisabled && !b.usable) throw new Error(`Brand "${id}" is not usable: ${b.enabled ? b.problems.join('; ') : b.paused ? 'paused in the tool (Brand Edit)' : 'brand.json enabled: false'}.`);
   return { ...b, social: brandSocial(b.dir, b.id), project: fs.readFileSync(path.join(b.dir, 'brief.md'), 'utf8') };
 }
 
@@ -843,10 +843,10 @@ export function latestRun(brand) {
 }
 export const draftsRoot = path.join(workspace, 'drafts');
 export function findDraft(id) {
-  if (!/^[a-z0-9-]+$/.test(id || '')) throw new Error('Mã bản nháp không hợp lệ.');
+  if (!/^[a-z0-9-]+$/.test(id || '')) throw new Error('Invalid draft id.');
   const brand = id.replace(/-\d{8}-\d{2}$/, '');
   const dir = path.join(draftsRoot, brand, id);
-  if (!fs.existsSync(path.join(dir, 'draft.json'))) throw new Error(`Không có bản nháp ${id}.`);
+  if (!fs.existsSync(path.join(dir, 'draft.json'))) throw new Error(`No draft ${id}.`);
   return { dir, draft: readJson(path.join(dir, 'draft.json')), status: readJson(path.join(dir, 'status.json'), { status: 'preparing' }) };
 }
 export function setStatus(dir, status, extra = {}) {

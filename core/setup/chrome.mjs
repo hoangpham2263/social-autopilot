@@ -83,12 +83,12 @@ export const EXTENSION_STORE_URL = "https://chromewebstore.google.com/detail/pla
 // blocked by the Flow account).
 export function extensionProfileProblem(settings = {}, { flow = false, ...opts } = {}) {
   const { profiles, selected } = localChromeProfiles({ settings, ...opts });
-  if (!selected) return "Chưa chọn profile Chrome: vào Settings > Browser > Chrome profile.";
+  if (!selected) return "No Chrome profile selected: go to Settings > Browser > Chrome profile.";
   const p = profiles.find((x) => x.folder === selected);
-  if (!p) return "Profile Chrome " + selected + " không còn trên máy: chọn profile khác ở Settings > Browser > Chrome profile.";
-  if (!p.playwright_extension) return selected + (p.email ? " (" + p.email + ")" : "") + " chưa có extension Playwright MCP Bridge: bấm Cài extension vào profile này (Settings > Browser) hoặc chọn profile khác. Tool không tự dùng profile khác.";
+  if (!p) return "Chrome profile " + selected + " is no longer on this computer: pick another profile in Settings > Browser > Chrome profile.";
+  if (!p.playwright_extension) return selected + (p.email ? " (" + p.email + ")" : "") + " does not have the Playwright MCP Bridge extension: press Install the extension in this profile (Settings > Browser) or pick another profile. The tool never switches profiles on its own.";
   const want = String(settings.browser?.flow_account || "").trim().toLowerCase();
-  if (flow && want && p.accounts?.length && !p.accounts.includes(want)) return "Tài khoản Flow " + want + " không đăng nhập trong profile " + selected + " (có: " + p.accounts.join(", ") + "). Sửa: chọn tài khoản có trong profile ở Settings > Browser > Tài khoản Google cho Flow, đăng nhập " + want + " vào profile này, hoặc chọn profile khác.";
+  if (flow && want && p.accounts?.length && !p.accounts.includes(want)) return "Flow account " + want + " is not signed in to profile " + selected + " (found: " + p.accounts.join(", ") + "). Fix: pick an account from this profile in Settings > Browser > Google account for Flow, sign in " + want + " to this profile, or pick another profile.";
   return "";
 }
 // Opens the Chrome Web Store page of the Playwright extension IN the chosen profile (the person installs it; nothing is installed for them).
@@ -117,9 +117,9 @@ export function extensionToken(workspaceDir, profile) { const t = readTokens(wor
 export function tokenProfiles(workspaceDir) { return Object.keys(readTokens(workspaceDir)).filter((k) => extensionToken(workspaceDir, k)); }
 export function saveExtensionToken(workspaceDir, profile, token) {
   const p = String(profile || "").trim();
-  if (!/^(Default|Profile \d{1,3})$/.test(p)) throw new Error("Profile không hợp lệ.");
+  if (!/^(Default|Profile \d{1,3})$/.test(p)) throw new Error("Invalid profile.");
   const t = cleanToken(token);
-  if (t && !TOKEN_RE.test(t)) throw new Error("Token không hợp lệ: chỉ dán chuỗi token (hoặc cả dòng PLAYWRIGHT_MCP_EXTENSION_TOKEN=...) trên trang Playwright MCP Bridge của profile đó.");
+  if (t && !TOKEN_RE.test(t)) throw new Error("Invalid token: paste only the token string (or the whole PLAYWRIGHT_MCP_EXTENSION_TOKEN=... line) from that profile's Playwright MCP Bridge page.");
   const all = readTokens(workspaceDir);
   if (t) all[p] = t; else delete all[p];
   mkdirSync(workspaceDir, { recursive: true });

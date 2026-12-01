@@ -44,26 +44,26 @@ export const fileId = (id) => String(id || '').replace(/[^\w.-]+/g, '_').slice(0
 export function resolveTask(args, run = null) {
   const num = (v) => (v && v !== true && Number(v) > 0 ? Math.floor(Number(v)) : 0);
   if (args['for-query'] || args['for-source']) {
-    if (!run) throw new Error('Chưa có lượt nghiên cứu: chạy research.mjs start trước.');
+    if (!run) throw new Error('No research run yet: run research.mjs start first.');
     const nxt = nextTask(run);
     if (args['for-query']) {
       const q = run.discovery?.queries?.find((x) => x.id === String(args['for-query']));
-      if (!q) throw new Error(`Truy vấn "${args['for-query']}" không có trong lượt này.`);
+      if (!q) throw new Error(`Query "${args['for-query']}" is not in this run.`);
       const share = nxt.step === 'discovery' && nxt.query === q.id ? nxt.share : 0;
       return { kind: 'query', id: q.id, platform: q.platform, url: q.url, found_by: q.found_by, dir: q.dir, raw_file: q.raw_file, max: num(args.max) || share || 30, mode: { full: true }, known_file: '', started: q.issued_at || '' };
     }
     const s = run.sources?.find((x) => x.id === String(args['for-source']));
-    if (!s) throw new Error(`Nguồn "${args['for-source']}" không có trong lượt này.`);
+    if (!s) throw new Error(`Source "${args['for-source']}" is not in this run.`);
     const share = nxt.step === 'reference' && nxt.source === s.id ? nxt.share : 0;
     return { kind: 'source', id: s.id, platform: s.platform || '', url: s.url, found_by: 'reference page', name: s.name, dir: s.dir, raw_file: s.raw_file, max: num(args.max) || share || 0, mode: srcMode(run, s), crawl: s.crawl || '', resume: s.registry_before?.resume || null, known_file: s.known_file || '', started: s.issued_at || '' };
   }
   const platform = String(args.platform && args.platform !== true ? args.platform : '').toLowerCase();
-  if (!platform) throw new Error('Thiếu --platform (hoặc --for-query / --for-source).');
+  if (!platform) throw new Error('Missing --platform (or --for-query / --for-source).');
   const adapter = getAdapter(platform);
-  if (!adapter) throw new Error(`Chưa có adapter cho "${platform}" (có: ${platformIds().join(', ')}). Viết scripts/platforms/${platform}.mjs và đăng ký trong scripts/platforms/index.mjs.`);
+  if (!adapter) throw new Error(`No adapter for "${platform}" (available: ${platformIds().join(', ')}). Write scripts/platforms/${platform}.mjs and register it in scripts/platforms/index.mjs.`);
   const query = args.query && args.query !== true ? String(args.query) : '';
   const url = args.url && args.url !== true ? String(args.url) : query ? adapter.searchUrl(query) : '';
-  if (!url) throw new Error('Cần --url <trang> hoặc --query <từ khoá|#hashtag>.');
+  if (!url) throw new Error('Need --url <page> or --query <keyword|#hashtag>.');
   const dir = path.resolve(args.out && args.out !== true ? String(args.out) : path.join(workspace, 'tmp', 'collect', `${platform}-${slug(query || url)}`));
   const found_by = args['found-by'] && args['found-by'] !== true ? String(args['found-by']) : query ? (/^\s*#/.test(query) ? `hashtag:${query.replace(/^\s*#/, '')}` : `keyword:${query}`) : 'reference page';
   return { kind: 'standalone', id: `${platform}-${slug(query || url)}`, platform, url, found_by, dir, raw_file: path.join(dir, 'raw.json'), max: num(args.max) || 30, mode: { full: true }, known_file: '' };
@@ -161,7 +161,7 @@ function fit(args) {
   const run = openRun(args, brand).run;
   const task = resolveTask(args, run);
   const raw = readJson(task.raw_file, null);
-  if (!raw) throw new Error(`Chưa có ${task.raw_file}: chạy collect.mjs trước.`);
+  if (!raw) throw new Error(`${task.raw_file} is missing: run collect.mjs first.`);
   const file = path.resolve(need(args, 'file'));
   const types = fitTypes(brand);
   const r = applyDecisions(raw, readJson(file, []), types, { brand: brand.id, others: knownBrandIds() });
@@ -176,10 +176,10 @@ function fit(args) {
   const tm = timeInfo(task.started);
   const forArg = task.kind === 'query' ? `--for-query ${task.id}` : `--for-source ${task.id}`;
   const nextBatch = `node scripts/collect.mjs from-page --brand ${brand.id} ${forArg} --next (next batch of ${queued} queued: ONE contact sheet again)`;
-  const base = tm.time_over && !stop ? TIME_NEXT : stop === 'target' ? 'Đủ bài giữ lại (need_more 0): dừng, rồi ingest + result.' : stop === 'poor_source' ? 'Nguồn này ít bài hợp thương hiệu: dừng, chuyển nguồn khác (ingest + result).'
+  const base = tm.time_over && !stop ? TIME_NEXT : stop === 'target' ? 'Enough posts kept (need_more 0): stop, then ingest + result.' : stop === 'poor_source' ? 'This source has few posts that fit the brand: stop and move to another source (ingest + result).'
     : r.undecided.length || r.refused.length ? `Posts without a decision stay pending (pending_fit ${c.pending_fit}): decide the ones you LOOKED at and run fit again; if you stop here, ingest keeps the rest pending for the next run (store/<brand>/pending.json), never rejected.`
     : queued ? nextBatch
-    : c.need_more > 0 ? 'Còn thiếu bài: cuộn tiếp, extract, from-page, nhìn contact sheet, fit lại.' : 'node scripts/research.mjs ingest ... rồi result ...';
+    : c.need_more > 0 ? 'Still short of posts: scroll on, extract, from-page, look at the contact sheet, fit again.' : 'node scripts/research.mjs ingest ... then result ...';
   out({ brand: brand.id, raw_file: task.raw_file, fit: r.fit, off_brand: r.off, undecided: r.undecided, ...(r.refused.length ? { refused: r.refused } : {}), ...c, summary, stop, ...(tm.started ? { time_limit_minutes: tm.time_limit_minutes, started: tm.started, elapsed: tm.elapsed } : {}), ...(tm.time_over && !stop ? { stop: 'time' } : {}),
     next: refusedNext(r.refused) + base });
 }
@@ -249,5 +249,5 @@ if (isMain(import.meta.url)) main(async () => {
   if (cmd === 'install') return (await import('./collect-pagemode.mjs')).install(args);
   if (cmd === 'script') return (await import('./collect-pagemode.mjs')).script(args);
   if (cmd === 'from-page') return (await import('./collect-pagemode.mjs')).fromPage(args);
-  throw new Error('Lệnh: install | check-chrome | script | from-page | fit | pending | status');
+  throw new Error('Commands: install | check-chrome | script | from-page | fit | pending | status');
 });

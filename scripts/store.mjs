@@ -50,7 +50,7 @@ import { imageHashes, hamming } from './phash.mjs';
 export const STATUSES = ['new', 'rejected'];
 export const LIST_FILTERS = STATUSES;
 export const MEDIA_TYPES = ['photo', 'album', 'video', 'text'];
-const validBrand = (b) => { if (!/^[a-z0-9][a-z0-9-]*$/.test(String(b || ''))) throw new Error('Mã thương hiệu không hợp lệ.'); return String(b); };
+const validBrand = (b) => { if (!/^[a-z0-9][a-z0-9-]*$/.test(String(b || ''))) throw new Error('Invalid brand id.'); return String(b); };
 export const storeDir = (brand) => path.join(workspace, 'store', validBrand(brand));
 // A reference page's avatar, saved by research.mjs ingest: store/<brand>/sources/<source>/avatar.<ext>; '' when none.
 export function sourceAvatar(brand, source) {
@@ -230,19 +230,19 @@ export function findDuplicate(post, items, cfg = dedupeSettings()) {
   }
   for (const it of items) for (const a of post.phash.filter(Boolean)) for (const b of it.image_phash || []) {
     const d = hamming(a, b);
-    if (d <= cfg.image_distance) return { item: it.id, rule: 'image_phash', detail: `khác ${d}/256 bit` };
+    if (d <= cfg.image_distance) return { item: it.id, rule: 'image_phash', detail: `${d}/256 bits different` };
   }
   if (post.caption_norm.length >= MIN_CAPTION) {
-    for (const it of items) if (it.caption_hash && it.caption_hash === post.caption_hash) return { item: it.id, rule: 'caption', detail: 'caption giống hệt' };
+    for (const it of items) if (it.caption_hash && it.caption_hash === post.caption_hash) return { item: it.id, rule: 'caption', detail: 'identical caption' };
     for (const it of items) {
       if (!it.caption_norm || it.caption_norm.length < MIN_CAPTION) continue;
       const sim = captionSimilarity(post.caption_norm, it.caption_norm);
-      if (sim >= cfg.caption_similarity) return { item: it.id, rule: 'caption_similar', detail: `giống ${Math.round(sim * 100)}%` };
+      if (sim >= cfg.caption_similarity) return { item: it.id, rule: 'caption_similar', detail: `${Math.round(sim * 100)}% similar` };
     }
   }
   return null;
 }
-const RULE_TEXT = { post_url: 'trùng link bài', post_id: 'trùng mã bài Facebook', image_sha1: 'trùng file ảnh', image_phash: 'trùng ảnh (gần giống)', caption: 'trùng caption', caption_similar: 'caption gần giống' };
+const RULE_TEXT = { post_url: 'same post link', post_id: 'same Facebook post id', image_sha1: 'same image file', image_phash: 'same image (near match)', caption: 'same caption', caption_similar: 'similar caption' };
 const validDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 export const duplicatesFile = (brand) => path.join(storeDir(brand), 'duplicates.json');
 export const rejectedFile = (brand) => path.join(storeDir(brand), 'rejected.json');
@@ -369,7 +369,7 @@ export function addPosts(brand, src, posts, { run = '', since = '', limit = 0, l
     const added = [], dropped = [], duplicates = [];
     let hidden = 0, unhashed = 0;
     for (const p of posts) {
-      if (since && validDate(p.posted_date) && p.posted_date < since) { dropped.push({ post_url: p.post_url, reason: `đăng trước --since ${since}` }); continue; }
+      if (since && validDate(p.posted_date) && p.posted_date < since) { dropped.push({ post_url: p.post_url, reason: `posted before --since ${since}` }); continue; }
       const files = p.images.map((f) => { const data = fs.readFileSync(f); return { f, data, sha1: sha1(data), phash: phashes.get(f) || '' }; })
         .filter((x, i, all) => all.findIndex((y) => y.sha1 === x.sha1) === i);
       unhashed += files.filter((x) => !x.phash).length;
@@ -378,7 +378,7 @@ export function addPosts(brand, src, posts, { run = '', since = '', limit = 0, l
       const cand = { post_url: p.post_url, alt_urls: p.alt_urls, sha1: files.map((x) => x.sha1), phash: files.map((x) => x.phash), caption_norm: norm, caption_hash: norm ? sha1(norm) : '' };
       const dup = findDuplicate(cand, s.items, cfg);
       if (dup) { duplicates.push({ post_url: p.post_url || '', matched: dup.item, rule: dup.rule, reason: RULE_TEXT[dup.rule], detail: dup.detail }); continue; }
-      if (limit && added.length >= limit) { dropped.push({ post_url: p.post_url, reason: 'vượt --max-posts' }); continue; }
+      if (limit && added.length >= limit) { dropped.push({ post_url: p.post_url, reason: 'over --max-posts' }); continue; }
       const id = `S${String(++s.next).padStart(4, '0')}`;
       const images = files.map((x, n) => {
         const name = `${id}-${n + 1}-${x.sha1.slice(0, 8)}${(path.extname(x.f) || '.jpg').toLowerCase().replace('.jpeg', '.jpg')}`;
@@ -467,23 +467,23 @@ export function counts(items, opts) {
 const inFilter = (i, status) => !status || i.status === status;
 // Every item carries its platform (old items: from the post link) and found_by ("reference page" when not recorded).
 export function listItems(brand, { status = '', source = '', platform = '' } = {}) {
-  if (status && !LIST_FILTERS.includes(status)) throw new Error(`Trạng thái phải là ${LIST_FILTERS.join(', ')}.`);
+  if (status && !LIST_FILTERS.includes(status)) throw new Error(`Status must be ${LIST_FILTERS.join(', ')}.`);
   const all = readStore(brand).items.map((i) => ({ ...i, platform: platformOf(i), found_by: i.found_by || 'reference page' }));
   const sources = [...new Set(all.map((i) => i.source_id))].sort();
   const platforms = [...new Set(all.map((i) => i.platform).filter(Boolean))].sort();
   const items = all.filter((i) => inFilter(i, status) && (!source || i.source_id === source) && (!platform || i.platform === platform));
   return { brand, dir: storeDir(brand), counts: counts(all), sources, platforms, items };
 }
-export const findItem = (brand, id) => { const i = readStore(brand).items.find((x) => x.id === id); if (!i) throw new Error(`Kho ${brand} không có ${id}.`); return i; };
+export const findItem = (brand, id) => { const i = readStore(brand).items.find((x) => x.id === id); if (!i) throw new Error(`Store ${brand} has no ${id}.`); return i; };
 
 // "Remove" (rejected: not used anymore, with an optional reason) and "Restore" (back to Available). An item keeps its
 // uses either way.
 export function setItemStatus(brand, id, status, { note = '', by = 'user' } = {}) {
   if (status === 'removed') status = 'rejected';
-  if (!['rejected', 'new'].includes(status)) throw new Error('Chỉ đổi được sang rejected (Remove) hoặc new (Restore).');
+  if (!['rejected', 'new'].includes(status)) throw new Error('Can only be changed to rejected (Remove) or new (Restore).');
   return withStore(brand, (s) => {
     const it = s.items.find((x) => x.id === id);
-    if (!it) throw new Error(`Kho ${brand} không có ${id}.`);
+    if (!it) throw new Error(`Store ${brand} has no ${id}.`);
     if (status === 'rejected' && it.status === 'rejected') throw new Error(`${id} is already removed.`);
     if (status === 'new' && it.status !== 'rejected') throw new Error(`Only a removed item can be restored (${id} is "${it.status}").`);
     it.status = status;
@@ -499,7 +499,7 @@ export function setItemStatus(brand, id, status, { note = '', by = 'user' } = {}
 // [{ id, fit, reason }]: fit:false -> status rejected, note "filter: <reason>", rejected_by "filter"; fit:true -> stays
 // new with filter { fit: true }. Items already used/rejected or unknown are reported, the rest applied.
 export const RULES_OF_THUMB = [
-  'drop recruitment / job posts (tuyển dụng)',
+  'drop recruitment / job posts',
   'drop contests, minigames, giveaways',
   'drop text-only posts and posts whose image is only text (no product)',
   'drop reshares without the product in the media',
@@ -522,16 +522,16 @@ export function classifyBatch(brand, { limit = 40, source = '' } = {}) {
   };
 }
 export function applyVerdicts(brand, list) {
-  if (!Array.isArray(list)) throw new Error('verdicts phải là mảng [{ id, fit, reason }].');
+  if (!Array.isArray(list)) throw new Error('verdicts must be an array [{ id, fit, reason }].');
   return withStore(brand, (s) => {
     const kept = [], filtered = [], skipped = [];
     for (const v of list) {
       const it = s.items.find((x) => x.id === v?.id);
       const reason = cleanText(String(v?.reason ?? '')).text.trim().slice(0, 300);
-      if (!it) { skipped.push({ id: v?.id ?? null, reason: 'không có trong kho' }); continue; }
-      if (typeof v.fit !== 'boolean') { skipped.push({ id: it.id, reason: 'fit phải là true hoặc false' }); continue; }
-      if (it.status !== 'new') { skipped.push({ id: it.id, reason: `đang "${it.status}"` }); continue; }
-      if (!v.fit && !reason) { skipped.push({ id: it.id, reason: 'fit:false cần reason' }); continue; }
+      if (!it) { skipped.push({ id: v?.id ?? null, reason: 'not in the store' }); continue; }
+      if (typeof v.fit !== 'boolean') { skipped.push({ id: it.id, reason: 'fit must be true or false' }); continue; }
+      if (it.status !== 'new') { skipped.push({ id: it.id, reason: `currently "${it.status}"` }); continue; }
+      if (!v.fit && !reason) { skipped.push({ id: it.id, reason: 'fit:false needs a reason' }); continue; }
       it.filter = { fit: v.fit, reason, at: stamp() };
       if (v.fit) kept.push(it.id);
       else { Object.assign(it, { status: 'rejected', note: `filter: ${reason}`, rejected_by: 'filter', rejected_at: stamp() }); filtered.push(it.id); }
@@ -546,7 +546,7 @@ export function markUsed(brand, ids, by) {
   return withStore(brand, (s) => {
     for (const id of [].concat(ids)) {
       const it = s.items.find((x) => x.id === id);
-      if (!it) throw new Error(`Kho ${brand} không có ${id}.`);
+      if (!it) throw new Error(`Store ${brand} has no ${id}.`);
       it.used_by = [...new Set([...(it.used_by || []), by])];
       it.uses = usesOf(it);
       if (DRAFT_ID.test(by) && !it.uses.some((u) => u.draft === by)) it.uses.push(useFromDraft(brand, by));
@@ -719,5 +719,5 @@ if (isMain(import.meta.url)) main(async () => {
   if (cmd === 'known') { const k = knownPosts(brand, args.source ? String(args.source) : ''); return out(k); }
   if (cmd === 'registry') return out({ brand, sources: args.source && args.source !== true ? { [String(args.source)]: registryOf(brand, String(args.source)) } : registryAll(brand) });
   if (cmd === 'recrawl') return out({ brand, source: need(args, 'source'), registry: resetRegistry(brand, need(args, 'source')) });
-  throw new Error('Lệnh: list | show | remove (reject) | restore | classify | verdict | known | registry | registry-seed | recrawl | migrate | migrate-uses');
+  throw new Error('Commands: list | show | remove (reject) | restore | classify | verdict | known | registry | registry-seed | recrawl | migrate | migrate-uses');
 });

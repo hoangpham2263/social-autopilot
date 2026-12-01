@@ -11,7 +11,7 @@ const { id, args } = resolveBrand();
 const selector = args[0];
 const posts = readPosts(id).posts || [];
 const pick = selector === '--all' ? posts : posts.filter((p) => p.id === selector || path.basename(p.folder || '') === selector);
-if (!selector || !pick.length) { console.error('LỖI Dùng: một mã bài (POST-xx), tên thư mục, hoặc --all.'); process.exit(1); }
+if (!selector || !pick.length) { console.error('ERROR Usage: a post id (POST-xx), a folder name, or --all.'); process.exit(1); }
 const brand = loadBrand(id, { allowDisabled: true });
 const results = pick.flatMap((p) => checkPost(brand, p).results);
 const errors = results.reduce((n, r) => n + r.errors.length, 0);

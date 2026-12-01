@@ -30,21 +30,21 @@ export function parsePageResult(text) {
   if (bm && /~[a-z0-9]{4}$/.test(bm[1])) return unpackB64(bm[1]).obj;
   try { return JSON.parse(t); } catch { /* wrapped in MCP output, or cut off */ }
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a < 0 || b <= a) throw new Error('Không đọc được kết quả của script trích xuất (không có { ... }): dán nguyên văn giá trị b64 (--b64) hoặc lưu kết quả ra file (--file).');
+  if (a < 0 || b <= a) throw new Error('Could not read the extraction script result (no { ... }): paste the b64 value verbatim (--b64) or save the result to a file (--file).');
   try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {
-    throw new Error(`Kết quả bị cắt cụt hoặc bị sửa (${String(e.message).slice(0, 80)}): dán lại NGUYÊN VĂN giá trị b64 (--b64) hoặc lưu ra file (--file).`);
+    throw new Error(`The result was truncated or altered (${String(e.message).slice(0, 80)}): paste the b64 value again VERBATIM (--b64) or save it to a file (--file).`);
   }
 }
 // One extract result -> verified (tiles.length === total, checksum of the ids). Throws when it was cut off or edited.
 // A result without total/checksum (hand-made) is accepted but marked verified:false.
 export function verifyPageResult(r) {
-  if (!r) throw new Error('Không có kết quả nào để đọc.');
+  if (!r) throw new Error('No result to read.');
   if (r.loginWall) return { result: r, verified: true };
   const tiles = r.tiles || [];
   if (r.total === undefined && r.checksum === undefined) return { result: { ...r, tiles }, verified: false };
-  if (tiles.length !== r.total) throw new Error(`Kết quả BỊ CẮT hoặc bị sửa: có ${tiles.length} tile nhưng script báo total ${r.total}. Dán lại nguyên văn.`);
+  if (tiles.length !== r.total) throw new Error(`The result was TRUNCATED or altered: ${tiles.length} tiles but the script reported total ${r.total}. Paste it again verbatim.`);
   const sum = checksumOf(tiles.map((t) => t.id || t.url));
-  if (sum !== r.checksum) throw new Error(`Checksum sai (${sum} thay vì ${r.checksum}): id trong kết quả đã bị sửa, bỏ sót hoặc đổi thứ tự. Dán lại nguyên văn, không gõ lại.`);
+  if (sum !== r.checksum) throw new Error(`Wrong checksum (${sum} instead of ${r.checksum}): ids in the result were altered, dropped or reordered. Paste it again verbatim, do not retype.`);
   return { result: { ...r, tiles }, verified: true };
 }
 // --b64 <line> | --file <result> | --stdin | --json '<compact>' -> ONE verified result.
@@ -59,9 +59,9 @@ export function loadPageResult(args, readStdin = () => fs.readFileSync(0, 'utf8'
   // The app writes the extract's result to exactly <task dir>/page-result.json: when it is not there, the post did not arrive. Say where it was
   // expected and what to do, so the agent never searches the disk for it (a run lost 8 minutes on a whole-drive find, 2026-11-21).
   if (!objs.length) throw new Error(autoFile
-    ? `Chưa có kết quả ở ${autoFile} (app chưa nhận bài gửi về). KHÔNG tìm file trên ổ đĩa: chạy lại collect.mjs script cho đúng task này rồi chạy lại đoạn trích trên trang (kết quả script trả saved:true là đã gửi), hoặc dùng --b64 <dòng b64 script trả về>.`
-    : "Thiếu kết quả: --b64 <chuỗi b64 một dòng> | --file <result.json> | --stdin | --json '<compact>'.");
-  if (objs.length > 1) throw new Error('Mỗi lần from-page chỉ nhận MỘT kết quả trích xuất (một lần chạy script).');
+    ? `No result at ${autoFile} (the app has not received the posts). Do NOT search the disk for files: run collect.mjs script again for this exact task, then run the page extraction again (a script result with saved:true means it was sent), or use --b64 <the b64 line the script returned>.`
+    : "Missing result: --b64 <one-line b64 string> | --file <result.json> | --stdin | --json '<compact>'.");
+  if (objs.length > 1) throw new Error('from-page takes ONE extraction result at a time (one script run).');
   return { ...verifyPageResult(objs[0]), ...(tag ? { tag } : {}) };
 }
 // Ids (and Facebook aliases) of a page result's tiles: what the next extract leaves out.
@@ -122,7 +122,7 @@ export const scrollHint = (platform, lo, hi) => `${platform === 'facebook' ? 'Fa
 export function script(args) {
   const { brand, task } = taskOf(args);
   const adapter = getAdapter(task.platform);
-  if (!adapter?.pageScript) throw new Error(`Nền tảng "${task.platform}" chưa có script trích xuất: viết scripts/platforms/${task.platform}.mjs (docs/research.md "Adapter").`);
+  if (!adapter?.pageScript) throw new Error(`Platform "${task.platform}" has no extraction script: write scripts/platforms/${task.platform}.mjs (docs/research.md "Adapter").`);
   const seen = readSeen(args.seen && args.seen !== true ? path.resolve(String(args.seen)) : seenFile(task));
   const max = Number(args.max) > 0 ? Number(args.max) : 0;
   // The script goes to the Playwright MCP's readable folder (research.script_dir, default ~/.playwright-mcp/social-autopilot): one file per
@@ -164,7 +164,7 @@ export async function fromPage(args) {
   const t0 = Date.now();
   const { brand, task, run } = taskOf(args);
   const adapter = getAdapter(task.platform);
-  if (!adapter) return fail(`Chưa có adapter cho nền tảng "${task.platform}".`, { platform: task.platform });
+  if (!adapter) return fail(`No adapter for platform "${task.platform}".`, { platform: task.platform });
   let loaded;
   // --next: no new page result, only the next batch of the backlog (posts read earlier, not downloaded yet)
   if (args.next) loaded = { result: null, verified: true };
@@ -237,11 +237,11 @@ export async function fromPage(args) {
   const idArg = task.kind === 'query' ? `--query ${task.id}` : task.kind === 'source' ? `--source ${task.id}` : '';
   const b = brand?.id || '<id>';
   const trust = isTrusted(task.platform) && !/^error/.test(note);
-  const done = task.kind === 'query' ? `Nhìn ảnh review[].image, ghi decisions: node scripts/collect.mjs fit --brand ${b} --for-query ${task.id} --file <decisions.json>; node scripts/research.mjs ingest --brand ${b} ${idArg}; node scripts/research.mjs result --brand ${b} ${idArg} --state ${state}`
+  const done = task.kind === 'query' ? `Look at the review[].image images, write decisions: node scripts/collect.mjs fit --brand ${b} --for-query ${task.id} --file <decisions.json>; node scripts/research.mjs ingest --brand ${b} ${idArg}; node scripts/research.mjs result --brand ${b} ${idArg} --state ${state}`
     : `node scripts/research.mjs ingest --brand ${b} ${idArg}; node scripts/research.mjs result --brand ${b} ${idArg} --state ${state}`;
   const [lo, hi] = scrollWait(task.platform);
-  const next = blocked ? `Bị chặn (${reason || 'login wall'}): node scripts/research.mjs result --brand ${b} ${idArg} --state blocked --note "${note.replace(/"/g, "'")}" (dừng nền tảng này).`
-    : tm.time_over && !stop ? (cnt.pending_fit > 0 && task.max ? 'Nhìn ảnh review[] và chạy collect.mjs fit ngay, rồi: ' : '') + TIME_NEXT
+  const next = blocked ? `Blocked (${reason || 'login wall'}): node scripts/research.mjs result --brand ${b} ${idArg} --state blocked --note "${note.replace(/"/g, "'")} (stop this platform).`
+    : tm.time_over && !stop ? (cnt.pending_fit > 0 && task.max ? 'Look at the review[] images and run collect.mjs fit now, then: ' : '') + TIME_NEXT
     : !blocked && cnt.pending_fit > 0 ? `${posts.length ? `Read the contact sheet ONCE (${sheets.map((x) => x.file).join(', ')}; review[].tile = tile number), ` : `The current batch still has ${cnt.pending_fit} posts without a decision (new posts went to the backlog): `}decide product_fit for the tiles you LOOKED at, then: node scripts/collect.mjs fit --brand ${b} ${task.kind === 'query' ? '--for-query' : '--for-source'} ${task.id} --file <decisions.json>, then read need_more.${backlog.length ? ` ${backlog.length} more wait in the backlog: from-page --next after fit.` : ''} ${BATCH_RULE}`
       : backlog.length && !stop ? `${backlog.length} posts read but not downloaded yet: node scripts/collect.mjs from-page ${forArgOf(task, brand)} --next (next batch, one contact sheet).`
       : crawlStop === 'hidden' && !stop ? `Chrome kept this tab in the background and the page loaded nothing more while hidden (Chrome pauses lazy loading in background tabs), so this is NOT the end of the source: node scripts/research.mjs ingest --brand ${b} ${idArg}; node scripts/research.mjs result --brand ${b} ${idArg} --state partial --note 'hidden tab' (resumable: the next run continues from here), then go on with the next source. Never bring Chrome to the front or focus a tab for this.`

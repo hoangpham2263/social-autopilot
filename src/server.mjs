@@ -85,8 +85,8 @@ const logFile = (name) => {
 const logError = (where, text) => {
   try { appendFileSync(logFile("app-errors.log"), `[${new Date().toISOString()}] ${where}\n  ${String(text).trim().replace(/\n/g, "\n  ")}\n\n`); } catch {}
 };
-process.on("uncaughtException", (e) => { logError("Máy chủ Social Autopilot", e.stack || e); process.exit(1); });
-process.on("unhandledRejection", (e) => logError("Máy chủ Social Autopilot", e?.stack || e));
+process.on("uncaughtException", (e) => { logError("Social Autopilot server", e.stack || e); process.exit(1); });
+process.on("unhandledRejection", (e) => logError("Social Autopilot server", e?.stack || e));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 const IMAGE_EXT = [".png", ".jpg", ".jpeg", ".webp"];
@@ -336,7 +336,7 @@ async function handle(req, res) {
   if (path === "/api/network" && req.method === "GET") { const a = addressUrls(); return send(res, 200, { lan: auth.lan, host: auth.host, port: PORT, defaultPassword: auth.usingDefault(), primary: a.primary, urls: a.urls.filter((u) => u !== a.local), local: a.local }); }
   if (path === "/api/client-error" && req.method === "POST") {
     const { message = "", stack = "" } = await body(req).catch(() => ({}));
-    logError("Giao diện Social Autopilot", [message, stack].filter(Boolean).join("\n").slice(0, 4000));
+    logError("Social Autopilot UI", [message, stack].filter(Boolean).join("\n").slice(0, 4000));
     return send(res, 200, { ok: true });
   }
   if (path === "/api/brands") return api(res, () => cached("brands", () => { const found = discovered(); return { ...found, metricool: brandOverview(found) }; }));
@@ -508,9 +508,9 @@ async function handle(req, res) {
     const d = listDrafts().find((x) => x.id === id);
     if (!d) throw new Error(`Unknown post ${id}.`);
     const post = d.status?.brand_post?.id;
-    if (!post) throw new Error("Post chưa được ghi vào brand.");
+    if (!post) throw new Error("The post is not saved in the brand yet.");
     const r = await runScript("host-image.mjs", ["publish", "--brand", d.draft.brand, "--post", post], 10 * 60000);
-    if (r.ok === false || r.error) throw new Error(r.error || "Gửi ảnh lỗi.");
+    if (r.ok === false || r.error) throw new Error(r.error || "Sending the images failed.");
     return { id, post, url: r.url || "", pending: !!r.pending };
   });
   // "Kiểm tra ảnh": read-only check of the hosted links of a brand's approved/scheduled posts (host-image.mjs check); broken ones get host_error.
@@ -518,14 +518,14 @@ async function handle(req, res) {
   if (path === "/api/host-check" && req.method === "POST") return api(res, async () => {
     const b = await body(req);
     const brand = String(b.brand || "");
-    if (!/^[\w.-]+$/.test(brand)) throw new Error("Thiếu brand.");
+    if (!/^[\w.-]+$/.test(brand)) throw new Error("Brand is missing.");
     const ids = Array.isArray(b.posts) ? b.posts.map(String) : [];
     const drafts = listDrafts(brand).filter((d) => d.status?.brand_post?.id);
     const postOfDraft = Object.fromEntries(drafts.map((d) => [d.id, d.status.brand_post.id]));
     const only = ids.map((i) => postOfDraft[i]).filter(Boolean);
     if (ids.length && !only.length) return { brand, checked: 0, ok_count: 0, bad_count: 0, results: [] };
     const r = await runScript("host-image.mjs", ["check", "--brand", brand, ...(only.length ? ["--posts", only.join(",")] : [])], 15 * 60000);
-    if (r.ok === false || r.error) throw new Error(r.error || "Kiểm tra ảnh lỗi.");
+    if (r.ok === false || r.error) throw new Error(r.error || "Checking the images failed.");
     const draftOfPost = Object.fromEntries(drafts.map((d) => [d.status.brand_post.id, d.id]));
     return { ...r, results: (r.results || []).map((x) => ({ ...x, id: draftOfPost[x.post] || "" })) };
   });
@@ -646,11 +646,11 @@ function listen(attempt = 0) {
     if (e.code === "EADDRINUSE") {
       return fetch(`http://127.0.0.1:${PORT}/api/root`).then((r) => r.json()).then((info) => {
         if (info.service !== "social-autopilot" || info.root !== root) throw new Error("other");
-        console.log(`Social Autopilot đang chạy: http://127.0.0.1:${PORT}/`);
+        console.log(`Social Autopilot is running: http://127.0.0.1:${PORT}/`);
         process.exit(0);
       }).catch(() => {
-        const msg = `Không mở được Social Autopilot: cổng ${PORT} đang bị chương trình khác dùng. Đóng chương trình đó rồi mở lại (cổng cố định, không tự đổi sang cổng khác).`;
-        console.error(msg); logError("Máy chủ Social Autopilot", msg); process.exit(1);
+        const msg = `Could not start Social Autopilot: port ${PORT} is used by another program. Close that program and start again (the port is fixed and never changes).`;
+        console.error(msg); logError("Social Autopilot server", msg); process.exit(1);
       });
     }
     throw e;

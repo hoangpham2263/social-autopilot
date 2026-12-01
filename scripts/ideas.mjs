@@ -62,10 +62,10 @@ export function copyProblems(idea, item) {
   const text = IDEA_FIELDS.map((f) => idea[f] || '').join('\n');
   const problems = [];
   const hits = sharedWords(text, item?.caption || '');
-  if (hits.length) problems.push(`chép chữ của bài tham khảo: "${hits[0]}"`);
-  if (/(\+?\d[\d .-]{7,}\d)/.test(text)) problems.push('có số điện thoại');
-  if (/https?:\/\/|www\.|\.vn\b|\.com\b/i.test(text)) problems.push('có link');
-  if (item?.store && item.store.length > 3 && text.toLowerCase().includes(item.store.toLowerCase())) problems.push(`có tên shop "${item.store}"`);
+  if (hits.length) problems.push(`copies text from the reference post: "${hits[0]}"`);
+  if (/(\+?\d[\d .-]{7,}\d)/.test(text)) problems.push('has a phone number');
+  if (/https?:\/\/|www\.|\.vn\b|\.com\b/i.test(text)) problems.push('has a link');
+  if (item?.store && item.store.length > 3 && text.toLowerCase().includes(item.store.toLowerCase())) problems.push(`has the shop name "${item.store}"`);
   return problems;
 }
 
@@ -81,14 +81,14 @@ function run(args, cmd, brand, file) {
   const itemOf = (idea) => store.items.find((x) => x.id === idea.item);
   const data = readJson(file, { brand: brand.id, next: 0, ideas: [] });
   const save = () => writeJson(file, data);
-  const find = () => { const id = need(args, 'id'); const i = data.ideas.find((x) => x.id === id); if (!i) throw new Error(`Không có ý ${id}.`); return i; };
+  const find = () => { const id = need(args, 'id'); const i = data.ideas.find((x) => x.id === id); if (!i) throw new Error(`No idea ${id}.`); return i; };
 
   if (cmd === 'init') {
     // An idea that never got filled (or, with --reset, any open idea without a draft) only reserves a library item: drop it.
     const before = data.ideas.length;
     data.ideas = data.ideas.filter((i) => !(OPEN.includes(i.status) && !(i.drafts || []).length && (args.reset || (!args.items && i.status === 'todo' && !CORE.some((f) => i[f])))));
     const dropped = before - data.ideas.length;
-    if (!store.items.length) throw new Error(`Kho ${brand.id} trống: chạy chế độ "Chỉ nghiên cứu" (research.mjs) trước.`);
+    if (!store.items.length) throw new Error(`Store ${brand.id} is empty: run the "Research only" mode (research.mjs) first.`);
     let chosen;
     const notes = [];
     const openIdea = (itemId) => data.ideas.find((i) => i.item === itemId && OPEN.includes(i.status));
@@ -97,7 +97,7 @@ function run(args, cmd, brand, file) {
       chosen = [];
       for (const id of [...new Set(String(args.items).split(',').map((x) => x.trim()).filter(Boolean))]) {
         const it = store.items.find((x) => x.id === id);
-        if (!it) throw new Error(`Kho ${brand.id} không có ${id}.`);
+        if (!it) throw new Error(`Store ${brand.id} has no ${id}.`);
         if (it.status !== 'new') throw new Error(`${id} is removed${it.note ? ' (' + it.note + ')' : ''}: restore it in the Library first (store.mjs restore) or pick another item.`);
         const open = openIdea(id);
         if (open) { notes.push(`${id} already has open idea ${open.id} (${open.status}): fill that one (no second idea made).`); continue; }
@@ -127,7 +127,7 @@ function run(args, cmd, brand, file) {
     return out({ file, added, ...(dropped ? { dropped_unfilled: dropped } : {}), items: chosen.map((x) => x.id), total: data.ideas.length, store_new_left: a.fresh.length, store_ready_left: left,
       ...(Object.keys(prev).length ? { previous_uses: prev, reuse_rule: REUSE_RULE } : {}), ...(notes.length ? { notes } : {}),
       ...(low ? { warning: `Library low: ${left} available posts ready (${a.fresh.length} never used, ${a.reusable.length} reusable after the ${cooldown}-day cooldown); run Research.` } : {}),
-      next: added.length ? 'Điền từng ý theo prompts/idea-abstract.md bằng ideas.mjs set.' : 'Kho không còn bài Available dùng được (chưa dùng hoặc hết cooldown): chạy chế độ "Chỉ nghiên cứu" để lấy thêm.' });
+      next: added.length ? 'Fill in each idea following prompts/idea-abstract.md with ideas.mjs set.' : 'The store has no usable Available posts left (unused or past cooldown): run the "Research only" mode to get more.' });
   }
   if (cmd === 'clean') { // drop every open idea without a draft (releases the library items they reserve)
     const before = data.ideas.length;
@@ -155,13 +155,13 @@ function run(args, cmd, brand, file) {
     if (cmd === 'pick') {
       const problems = [...copyProblems(idea, itemOf(idea)), ...reuseProblems(itemOf(idea), { scene: idea.scene, idea: idea.id }), ...ideaSignProblems(brand, idea, { exceptIdea: idea.id })];
       const missing = CORE.filter((f) => !idea[f]);
-      if (problems.length || missing.length) throw new Error(`Ý ${idea.id} chưa chọn được: ${[...missing.map((m) => 'thiếu ' + m), ...problems].join('; ')}`);
+      if (problems.length || missing.length) throw new Error(`Idea ${idea.id} cannot be picked: ${[...missing.map((m) => 'missing ' + m), ...problems].join('; ')}`);
     }
     idea.status = cmd === 'pick' ? 'picked' : 'rejected';
     if (args.note && args.note !== true) idea.note = String(args.note);
     idea.updated = stamp();
     save();
-    if (cmd === 'reject' && args.item === 'rejected' && itemOf(idea)?.status !== 'rejected') setItemStatus(brand.id, idea.item, 'rejected', { note: idea.note || `ý ${idea.id} bị bỏ` });
+    if (cmd === 'reject' && args.item === 'rejected' && itemOf(idea)?.status !== 'rejected') setItemStatus(brand.id, idea.item, 'rejected', { note: idea.note || `idea ${idea.id} was dropped` });
     return out({ idea });
   }
   if (cmd === 'check') { // checkpoint of steps 1-3 (idea + audience, scene_type + scene, new sign wording): fails with [CAUSE:..] lines
@@ -174,5 +174,5 @@ function run(args, cmd, brand, file) {
     const list = data.ideas.filter((i) => !args.status || i.status === args.status);
     return out({ file, ideas: list.map(({ id, item, status, product_type, scene, angle, caption_structure, drafts }) => ({ id, item, status, product_type, scene, angle, caption_structure, drafts: drafts || [] })) });
   }
-  throw new Error('Lệnh: init | clean | set | check | pick | reject | list');
+  throw new Error('Commands: init | clean | set | check | pick | reject | list');
 }

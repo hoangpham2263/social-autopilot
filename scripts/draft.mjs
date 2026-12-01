@@ -76,32 +76,32 @@ export function newDraft(args) {
   const brand = loadBrand(need(args, 'brand'));
   // Ideas come from the brand's store (ideas.mjs, workspace/store/<brand>/ideas.json); old "<date>/Ixx" ids are gone.
   const ideaId = need(args, 'idea');
-  if (ideaId.includes('/')) throw new Error('Ý giờ lấy từ kho: dùng --idea I001 (ideas.mjs list), không còn dạng <ngày>/Ixx.');
+  if (ideaId.includes('/')) throw new Error('Ideas now come from the store: use --idea I001 (ideas.mjs list), not the <date>/Ixx form.');
   const ideasFile = storeIdeasFile(brand.id);
   const ideas = readJson(ideasFile, { ideas: [] });
   const idea = ideas.ideas.find((i) => i.id === ideaId);
-  if (!idea) throw new Error(`Không có ý ${ideaId} trong ${ideasFile}.`);
-  if (idea.status !== 'picked' && !(idea.status === 'drafted' && args.again)) throw new Error(`Ý ${ideaId} đang "${idea.status}"; chỉ ý đã pick mới làm nháp (--again để làm thêm bản).`);
+  if (!idea) throw new Error(`No idea ${ideaId} in ${ideasFile}.`);
+  if (idea.status !== 'picked' && !(idea.status === 'drafted' && args.again)) throw new Error(`Idea ${ideaId} is "${idea.status}"; only picked ideas can be drafted (--again to make another version).`);
   const store = readStore(brand.id);
   const imagesDir = path.join(storeDir(brand.id), 'images');
   const ref = store.items.find((r) => r.id === idea.item) || {};
 
   // AI-built scenes are on by default for every brand (never an AI label on the post); only an explicit false stops them.
-  if (brand.social.product_images?.ai_scenes_allowed === false) throw new Error('brand.json product_images.ai_scenes_allowed = false: thương hiệu tắt dựng cảnh bằng AI.');
+  if (brand.social.product_images?.ai_scenes_allowed === false) throw new Error('brand.json product_images.ai_scenes_allowed = false: the brand turned off AI-built scenes.');
   // Default ("brand-image"): the product photo is the brand's own (inside its skill folder or a product_images.sources
   // folder). Opt-in "scene-swap" (--ref-image): a research reference of this brand is the product photo and only the
   // scene changes; only when the brand's brand.json has product_images.reference_redraw.enabled: true.
   let product, imageMode = 'brand-image', refUsed = ref, refMode = '', refHasFace = null;
   if (args['ref-image']) {
     const rr = brand.social.product_images?.reference_redraw || {};
-    if (rr.enabled !== true) throw new Error('brand.json product_images.reference_redraw.enabled khác true: thương hiệu chỉ dùng ảnh của chính mình (--product).');
-    if (args.product) throw new Error('Dùng --product hoặc --ref-image, không cả hai.');
+    if (rr.enabled !== true) throw new Error('brand.json product_images.reference_redraw.enabled is not true: the brand only uses its own photos (--product).');
+    if (args.product) throw new Error('Use --product or --ref-image, not both.');
     product = path.resolve(String(args['ref-image']));
-    if (!inside(imagesDir, product) || !fs.existsSync(product) || !IMAGE.test(product)) throw new Error(`--ref-image phải là ảnh trong kho của chính thương hiệu này (${imagesDir}).`);
+    if (!inside(imagesDir, product) || !fs.existsSync(product) || !IMAGE.test(product)) throw new Error(`--ref-image must be an image in this brand's own store (${imagesDir}).`);
     const hash = sha1(fs.readFileSync(product));
     refUsed = store.items.find((r) => (r.image_sha1 || []).includes(hash));
-    if (!refUsed) throw new Error('--ref-image không phải một ảnh đã ingest vào kho (items.json).');
-    if (rr.only_if_brand_can_produce !== false && !args['brand-can-produce']) throw new Error('reference_redraw.only_if_brand_can_produce: xác nhận thương hiệu làm được đúng sản phẩm này (brief.md mục 5) bằng --brand-can-produce.');
+    if (!refUsed) throw new Error('--ref-image is not an image ingested into the store (items.json).');
+    if (rr.only_if_brand_can_produce !== false && !args['brand-can-produce']) throw new Error('reference_redraw.only_if_brand_can_produce: confirm the brand can make exactly this product (brief.md section 5) with --brand-can-produce.');
     imageMode = 'scene-swap';
     // The agent looked at the reference: a human face -> new-scene, none -> keep-scene (user 10/11/2026).
     refMode = String(args['ref-mode'] && args['ref-mode'] !== true ? args['ref-mode'] : idea.ref_mode || '').trim();
@@ -111,17 +111,17 @@ export function newDraft(args) {
     if (refHasFace !== (refMode === 'new-scene')) throw new Error(`ref_has_face ${refHasFace} does not fit --ref-mode ${refMode}: a face in the reference -> new-scene, no face -> keep-scene.`);
   } else {
     product = path.resolve(need(args, 'product'));
-    if (!fs.existsSync(product) || !IMAGE.test(product)) throw new Error('Ảnh sản phẩm không có hoặc không phải PNG/JPEG/WebP.');
-    if (!ownImage(brand, product)) throw new Error(`Ảnh sản phẩm phải là ảnh của thương hiệu: trong ${brand.dir} (ảnh nguồn ở assets/photos/).`);
+    if (!fs.existsSync(product) || !IMAGE.test(product)) throw new Error('The product image is missing or not PNG/JPEG/WebP.');
+    if (!ownImage(brand, product)) throw new Error(`The product image must be the brand's own image: inside ${brand.dir} (source images in assets/photos/).`);
   }
   // The second image is only a mood reference, never a competitor's post (anything under workspace/runs/ or store/).
   let scene = '';
   if (args.scene) {
     scene = path.resolve(String(args.scene));
-    if (!fs.existsSync(scene) || !IMAGE.test(scene)) throw new Error('Ảnh không khí không có hoặc không phải ảnh.');
-    if (inside(path.join(workspace, 'runs'), scene) || inside(path.join(workspace, 'store'), scene)) throw new Error('Ảnh không khí không được là ảnh tham khảo của đối thủ (workspace/runs/, workspace/store/).');
+    if (!fs.existsSync(scene) || !IMAGE.test(scene)) throw new Error('The mood image is missing or not an image.');
+    if (inside(path.join(workspace, 'runs'), scene) || inside(path.join(workspace, 'store'), scene)) throw new Error('The mood image must not be a competitor reference image (workspace/runs/, workspace/store/).');
     const hash = sha1(fs.readFileSync(scene));
-    if (store.items.some((r) => (r.image_sha1 || []).includes(hash))) throw new Error('Ảnh không khí trùng một ảnh tham khảo của đối thủ.');
+    if (store.items.some((r) => (r.image_sha1 || []).includes(hash))) throw new Error('The mood image matches a competitor reference image.');
   }
 
   const day = today(brand.timezone).replace(/-/g, '');
@@ -186,9 +186,9 @@ export function newDraft(args) {
     SIGN_TEXT_NOTE: [refNote(refMode, refInfo.text, signText),
       signText && signModeOf === 'placeholder' ? 'Bảng hiện chữ giữ chỗ "' + signText + '" (khách tự điền chữ): caption không trích chữ này như tên khách, có thể nói kiểu "your name here"; không bịa tên khách.' : signText ? 'Chữ trên bảng là "' + signText + '": caption (mọi ngôn ngữ) nhắc đúng chữ này, không viết chữ mẫu kiểu "Your Names".' : '',
       signModeOf !== 'none' ? 'Viết caption TỪ Ý + người xem (audience, hook, why trong IDEA bên dưới), không viết theo những gì thấy trong ảnh; ảnh chỉ để xác nhận chữ trên bảng đúng.' : ''].filter(Boolean).join(' '),
-    IDEA: JSON.stringify(draft.idea, null, 2), NETWORKS: networks.map((x) => `- ${x.network} (${x.account || 'chưa có account'}): ${x.lang.join(', ')}`).join('\n') + `\nlanguage_policy.mode: ${mode}${brand.social.language_policy?.note ? ` (${brand.social.language_policy.note})` : ''}`,
+    IDEA: JSON.stringify(draft.idea, null, 2), NETWORKS: networks.map((x) => `- ${x.network} (${x.account || 'no account yet'}): ${x.lang.join(', ')}`).join('\n') + `\nlanguage_policy.mode: ${mode}${brand.social.language_policy?.note ? ` (${brand.social.language_policy.note})` : ''}`,
     SECTIONS: [].concat(brand.social.caption_rules?.project_md_sections || []).join('; ') || '1, 3, 7, 8, 10, 11',
-    FILES: [...brand.languages.map((l) => `- content-${l}.txt`), ...(brand.review_languages || []).map((l) => `- content-${l}.txt (chỉ để người dùng đọc, KHÔNG đăng; cùng giọng thương hiệu, cùng quy tắc)`)].join('\n'),
+    FILES: [...brand.languages.map((l) => `- content-${l}.txt`), ...(brand.review_languages || []).map((l) => `- content-${l}.txt (for the user to read only, NOT posted; same brand voice, same rules)`)].join('\n'),
     WEBSITE: projectField(brand.project, 'Website') || '(chưa có)', HASHTAG: projectField(brand.project, 'Hashtag cố định') || '(chưa có)',
   }), 'utf8');
   withLock(ideasFile, () => {
@@ -200,7 +200,7 @@ export function newDraft(args) {
   // The store item(s) behind this draft get one more use (scene, product, sign text); they stay available.
   for (const it of new Set([idea.item, refUsed.id].filter(Boolean))) markUsed(brand.id, it, id);
   const status = setStatus(dir, 'needs_prompt', { image_mode: imageMode, ...(imageMode === 'scene-swap' ? { source_shop: draft.inspiration.source_shop, source_url: draft.inspiration.source_url } : {}) });
-  return ({ id, dir, status: status.status, ...(refMode ? { ref_mode: refMode, ref_has_face: refHasFace } : {}), ...(so.compare || refMode === 'keep-scene' ? {} : { warnings: ['No --compare: name the comparison object and its real size (e.g. "the 4-seat wooden table below, 120 cm (47 in) wide"); the prompt falls back to a generic furniture line.'] }), next: `Mở ${path.join(dir, 'prompt.txt')}, thay {{PRODUCT_DESCRIPTION}} bằng mô tả đúng sản phẩm trong ảnh, rồi chạy draft.mjs image --id ${id}. Viết caption theo brief.md.` });
+  return ({ id, dir, status: status.status, ...(refMode ? { ref_mode: refMode, ref_has_face: refHasFace } : {}), ...(so.compare || refMode === 'keep-scene' ? {} : { warnings: ['No --compare: name the comparison object and its real size (e.g. "the 4-seat wooden table below, 120 cm (47 in) wide"); the prompt falls back to a generic furniture line.'] }), next: `Open ${path.join(dir, 'prompt.txt')}, replace {{PRODUCT_DESCRIPTION}} with an accurate description of the product in the image, then run draft.mjs image --id ${id}. Write the caption following brief.md.` });
 }
 
 // The caption brief's note for a reference-based draft (keep-scene / new-scene).
@@ -342,7 +342,7 @@ function codexCommand(s) {
       const found = execFileSync('where', [cmd], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const pick = found.find((f) => /\.(cmd|exe)$/i.test(f)) || found[0];
       return { file: pick, pre: [], shell: /\.cmd$/i.test(pick) };
-    } catch { throw new Error('Không tìm thấy Codex CLI (codex). Cài và đăng nhập Codex trước.'); }
+    } catch { throw new Error('Codex CLI (codex) not found. Install Codex and sign in first.'); }
   }
   return { file: cmd, pre: [], shell: false };
 }
@@ -388,7 +388,7 @@ export function takeCodexSlot(s = settings(), { waitMs = slotWait(s) } = {}) {
   for (;;) {
     const release = tryCodexSlot(n, dir);
     if (release) return release;
-    if (Date.now() > until) throw new Error(`Codex bận: cả ${n} lượt (codex.concurrency) đang chạy quá lâu.`);
+    if (Date.now() > until) throw new Error(`Codex is busy: all ${n} slots (codex.concurrency) have been running too long.`);
     sleepMs(300);
   }
 }
@@ -398,7 +398,7 @@ export async function takeCodexSlotAsync(s = settings(), { waitMs = slotWait(s) 
   for (;;) {
     const release = tryCodexSlot(n, dir);
     if (release) return release;
-    if (Date.now() > until) throw new Error(`Codex bận: cả ${n} lượt (codex.concurrency) đang chạy quá lâu.`);
+    if (Date.now() > until) throw new Error(`Codex is busy: all ${n} slots (codex.concurrency) have been running too long.`);
     await new Promise((r) => setTimeout(r, 300));
   }
 }
@@ -412,7 +412,7 @@ export async function imageBatch(args, s = settings()) {
   const todo = [], skipped = [];
   for (const d of all) {
     const left = fs.readFileSync(path.join(d.dir, 'prompt.txt'), 'utf8').match(/\{\{\w+\}\}/g);
-    if (left) skipped.push({ id: d.id, reason: `prompt.txt còn ${[...new Set(left)].join(', ')}` }); else todo.push(d);
+    if (left) skipped.push({ id: d.id, reason: `prompt.txt still has ${[...new Set(left)].join(', ')}` }); else todo.push(d);
   }
   const results = [];
   let next = 0;
@@ -429,7 +429,7 @@ export async function imageBatch(args, s = settings()) {
   const worker = async () => { while (next < todo.length) { const d = todo[next++]; const r = await one(d); results.push(r); tell(`image ${d.id} ${r.ok === false ? 'failed' : 'done'} (${results.length}/${todo.length})`); } };
   await Promise.all(Array.from({ length: Math.min(limit, todo.length) }, worker));
   return { brand, concurrency: limit, done: results.filter((r) => r.ok !== false).map((r) => r.id), failed: results.filter((r) => r.ok === false).map((r) => ({ id: r.id, error: r.error })), skipped, results,
-    next: 'Xem từng ảnh; ảnh đạt thì viết caption (có thể viết trong lúc ảnh khác đang chạy) rồi draft.mjs check.' };
+    next: 'Look at each image; for images that pass, write the caption (you can write while other images are running), then draft.mjs check.' };
 }
 
 export async function image(args, s = settings()) {
@@ -438,23 +438,23 @@ export async function image(args, s = settings()) {
   if (fs.existsSync(target) && !args.force) {
     // Main image made: only the album extras still missing (or all again with --force-extras).
     const album = draftImages(draft).length > 1 ? await imageExtras(dir, draft, s, { force: !!args['force-extras'] }) : null;
-    return ({ id: draft.id, skipped: !album, image: target, ...(album ? { album } : {}), ...(album?.failed.length ? { ok: false, error: album.failed.map((x) => `${x.file}: ${x.error}`).join('; ') } : {}), note: 'Đã có image.png (thêm --force để làm lại).' });
+    return ({ id: draft.id, skipped: !album, image: target, ...(album ? { album } : {}), ...(album?.failed.length ? { ok: false, error: album.failed.map((x) => `${x.file}: ${x.error}`).join('; ') } : {}), note: 'image.png already exists (add --force to redo).' });
   }
   const prompt = fs.readFileSync(path.join(dir, 'prompt.txt'), 'utf8');
   const left = prompt.match(/\{\{\w+\}\}/g);
-  if (left) throw new Error(`prompt.txt còn chỗ chưa điền: ${[...new Set(left)].join(', ')}`);
-  if (!fs.existsSync(draft.product_image)) throw new Error('Ảnh sản phẩm không còn.');
+  if (left) throw new Error(`prompt.txt still has unfilled placeholders: ${[...new Set(left)].join(', ')}`);
+  if (!fs.existsSync(draft.product_image)) throw new Error('The product image is gone.');
   const brandNow = loadBrand(draft.brand);
   if (draft.image_mode === 'scene-swap') {
-    if (brandNow.social.product_images?.reference_redraw?.enabled !== true) throw new Error('Thương hiệu đã tắt reference_redraw: bản nháp scene-swap không tạo ảnh được.');
-  } else if (!ownImage(brandNow, draft.product_image)) throw new Error('Ảnh sản phẩm không còn là ảnh của thương hiệu.');
-  if (brandNow.social.product_images?.ai_scenes_allowed === false) throw new Error('brand.json product_images.ai_scenes_allowed = false: không dựng cảnh AI.');
+    if (brandNow.social.product_images?.reference_redraw?.enabled !== true) throw new Error('The brand turned off reference_redraw: a scene-swap draft cannot make images.');
+  } else if (!ownImage(brandNow, draft.product_image)) throw new Error('The product image is no longer the brand\'s own image.');
+  if (brandNow.social.product_images?.ai_scenes_allowed === false) throw new Error('brand.json product_images.ai_scenes_allowed = false: no AI-built scenes.');
   // Claimed for this process ("generating", under the status lock): two batches (brands in parallel, --brand all
   // twice) never make the same image; a claim older than the Codex timeout is a dead run's and is taken over.
   const statusFile = path.join(dir, 'status.json');
   withLock(statusFile, () => {
     const st = readJson(statusFile, {});
-    if (busy(st, s)) throw new Error(`${draft.id} đang được tạo ảnh ở một tiến trình khác.`);
+    if (busy(st, s)) throw new Error(`${draft.id} is already generating images in another process.`);
     writeJson(statusFile, { ...st, status: 'generating', tool_status: 'generating', updated: stamp() });
   });
   // An earlier image is kept aside (image-old-<time>.png); the new Codex output becomes image-generated.png.
@@ -491,8 +491,8 @@ export async function image(args, s = settings()) {
   }
   if (!fs.existsSync(target)) {
     const quota = QUOTA.test(`${r.stdout}${r.stderr}`);
-    setStatus(dir, 'image_failed', { error: quota ? `Codex hết hạn mức ảnh${retried ? ' (đã chờ và thử lại 1 lần)' : ''}` : `Codex không tạo được image.png (mã ${r.status})` });
-    throw new Error(`${quota ? 'Codex hết hạn mức ảnh.' : 'Codex không tạo được image.png.'} Xem ${path.join(dir, 'codex.log')}`);
+    setStatus(dir, 'image_failed', { error: quota ? `Codex image quota used up${retried ? ' (waited and retried once)' : ''}` : `Codex could not make image.png (code ${r.status})` });
+    throw new Error(`${quota ? 'Codex image quota used up.' : 'Codex could not make image.png.'} See ${path.join(dir, 'codex.log')}`);
   }
   // Codex's file is the original (image-generated.png, never written again); image.png is the metadata-clean copy from
   // the remove-watermark skill. A new image drops an earlier watermark overlay and logo check.
@@ -503,7 +503,7 @@ export async function image(args, s = settings()) {
   // Album: the extras follow the NEW main image (same scene), so they are made again after every main image.
   const album = draftImages(draft).length > 1 ? await imageExtras(dir, draft, s, { force: true }) : null;
   const st2 = readJson(path.join(dir, 'status.json'));
-  return ({ id: draft.id, image: target, images: draftImages(draft).map((x) => path.join(dir, x)), ...(album ? { album } : {}), ...(album?.failed.length ? { album_failed: album.failed } : {}), ...(retried ? { retried_after_rate_limit: true } : {}), original: cleaned.original, metadata_removed: cleaned.removed, warnings: logoWarnings(prompt), status: st2.status, next: `Xem ${album ? 'mọi ảnh (image.png là ảnh bìa)' : 'ảnh'}; nếu đạt, viết caption theo brief.md rồi chạy draft.mjs check --id ${draft.id}.` });
+  return ({ id: draft.id, image: target, images: draftImages(draft).map((x) => path.join(dir, x)), ...(album ? { album } : {}), ...(album?.failed.length ? { album_failed: album.failed } : {}), ...(retried ? { retried_after_rate_limit: true } : {}), original: cleaned.original, metadata_removed: cleaned.removed, warnings: logoWarnings(prompt), status: st2.status, next: `Look at ${album ? 'every image (image.png is the cover)' : 'the image'}; if it passes, write the caption following brief.md, then run draft.mjs check --id ${draft.id}.` });
 }
 
 // Google Flow image (image_engine = flow): the file the agent downloaded from Flow (JPEG, sometimes PNG) becomes one image of the draft.
@@ -522,7 +522,7 @@ export function registerImage(args, s = settings()) {
   if (!Number.isInteger(n) || n < 1 || n > files.length) throw new Error(`--n must be 1..${files.length} (this draft has ${files.length} image(s)).`);
   if (draft.sign_workflow >= WORKFLOW_VERSION) { const pp = promptProblems(dir, draft); if (pp.length) throw new Error(pp.join(' | ')); } // step 4 before the image
   const from = path.resolve(String(need(args, 'from')));
-  if (!fs.existsSync(from) || !fs.statSync(from).isFile()) throw new Error(`Không thấy file: ${from}`);
+  if (!fs.existsSync(from) || !fs.statSync(from).isFile()) throw new Error(`File not found: ${from}`);
   const raw = fs.readFileSync(from), ext = sniffExt(raw);
   if (!ext) throw new Error(`--from must be a PNG or JPEG file (the ${agy ? 'generated image' : 'Flow download'}).`);
   const statusFile = path.join(dir, 'status.json');
@@ -701,12 +701,12 @@ export function watermark(args, s = settings()) {
   const { dir, draft, status } = findDraft(need(args, 'id'));
   const brand = loadBrand(draft.brand);
   const wm = brand.social.product_images?.watermark;
-  if (!wm?.enabled) return { id: draft.id, skipped: true, note: 'brand.json không bật product_images.watermark: không chèn logo.' };
-  if (status.watermark && !args.force) return { id: draft.id, skipped: true, note: 'Đã chèn watermark (--force để làm lại).' };
+  if (!wm?.enabled) return { id: draft.id, skipped: true, note: 'brand.json does not enable product_images.watermark: no logo added.' };
+  if (status.watermark && !args.force) return { id: draft.id, skipped: true, note: 'Watermark already added (--force to redo).' };
   const raw = path.join(dir, 'image-generated.png'), overlaid = path.join(dir, 'image-watermarked.png');
-  if (!fs.existsSync(raw)) throw new Error('Chưa có image-generated.png (chạy draft.mjs image trước).');
+  if (!fs.existsSync(raw)) throw new Error('image-generated.png is missing (run draft.mjs image first).');
   const logo = path.resolve(brand.dir, String(wm.file || ''));
-  if (!wm.file || !inside(brand.dir, logo) || !fs.existsSync(logo)) throw new Error('product_images.watermark.file phải là file logo có thật trong thư mục thương hiệu (assets/... hoặc sources/..., tương đối theo thư mục thương hiệu).');
+  if (!wm.file || !inside(brand.dir, logo) || !fs.existsSync(logo)) throw new Error('product_images.watermark.file must be a real logo file inside the brand folder (assets/... or sources/..., relative to the brand folder).');
   const head = fs.readFileSync(raw).subarray(0, 24);
   const width = head.subarray(1, 4).toString('latin1') === 'PNG' ? head.readUInt32BE(16) : 1024;
   const position = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(wm.position) ? wm.position : 'bottom-right';
@@ -715,7 +715,7 @@ export function watermark(args, s = settings()) {
   const x = position.endsWith('right') ? `W-w-${m}` : String(m), y = position.startsWith('bottom') ? `H-h-${m}` : String(m);
   const tmp = path.join(dir, 'image.watermark.png');
   const r = spawnSync(process.env.SA_FFMPEG || s.ffmpeg?.command || 'ffmpeg', ['-y', '-v', 'error', '-i', raw, '-i', logo, '-filter_complex', `[1:v]scale=${w}:-1,format=rgba,colorchannelmixer=aa=${opacity}[wm];[0:v][wm]overlay=${x}:${y}`, '-frames:v', '1', tmp], { encoding: 'utf8', windowsHide: true });
-  if (r.error || r.status !== 0 || !fs.existsSync(tmp)) throw new Error(`Không chèn được watermark: ${r.error?.code === 'ENOENT' ? 'chưa có ffmpeg (settings.ffmpeg.command)' : (r.stderr || '').trim().slice(0, 300)}`);
+  if (r.error || r.status !== 0 || !fs.existsSync(tmp)) throw new Error(`Could not add the watermark: ${r.error?.code === 'ENOENT' ? 'ffmpeg is missing (settings.ffmpeg.command)' : (r.stderr || '').trim().slice(0, 300)}`);
   fs.renameSync(tmp, overlaid);
   setStatus(dir, status.status, { watermark: { applied: stamp(), position, opacity, file: wm.file }, logo_check: null });
   const cleaned = cleanDraftImage(dir, { generator: 'codex', force: true }, s);
@@ -726,12 +726,12 @@ export function watermark(args, s = settings()) {
 // badge, size label or phone/website text is left. A new image (draft.mjs image) clears it.
 export function confirmClean(args) {
   const { dir, draft } = findDraft(need(args, 'id'));
-  if (draft.image_mode !== 'scene-swap') return { id: draft.id, skipped: true, note: 'Chỉ cần cho bản nháp scene-swap.' };
-  if (!fs.existsSync(path.join(dir, 'image.png'))) throw new Error('Chưa có image.png.');
+  if (draft.image_mode !== 'scene-swap') return { id: draft.id, skipped: true, note: 'Only needed for scene-swap drafts.' };
+  if (!fs.existsSync(path.join(dir, 'image.png'))) throw new Error('image.png is missing.');
   const noPeople = args['no-people'] === true || args['no-people'] === 'true';
   if (refModeOf(draft) === 'new-scene' && !noPeople) throw new Error('new-scene: LOOK for people too; once no person (face, body, hand, silhouette) is left in image.png add --no-people.');
   const missing = draftImages(draft).filter((x) => !fs.existsSync(path.join(dir, x)));
-  if (missing.length) throw new Error(`Album: chưa có ${missing.join(', ')}; xem đủ mọi ảnh rồi xác nhận.`);
+  if (missing.length) throw new Error(`Album: missing ${missing.join(', ')}; look at every image, then confirm.`);
   const imageHash = albumHash(dir, draft); // every image of the post (album) or image.png alone
   const st = setStatus(dir, readJson(path.join(dir, 'status.json'), {}).status, { logo_check: { confirmed: stamp(), by: need(args, 'by'), image_sha1: imageHash, ...(noPeople ? { no_people: true } : {}), note: args.note && args.note !== true ? String(args.note) : '' } });
   return { id: draft.id, status: st.status, logo_check: st.logo_check, next: `node scripts/draft.mjs check --id ${draft.id}` };
@@ -749,7 +749,7 @@ export function sizeCheck(args) {
   // keep-scene keeps the reference's own framing: nothing to measure.
   if (refModeOf(draft) === 'keep-scene') return { id: draft.id, skipped: true, framing: 'kept original framing', next: `node scripts/draft.mjs check --id ${draft.id}` };
   const file = path.join(dir, 'image.png');
-  if (!fs.existsSync(file)) throw new Error('Chưa có image.png.');
+  if (!fs.existsSync(file)) throw new Error('image.png is missing.');
   const num = (k) => (args[k] === undefined || args[k] === true ? null : Number(String(args[k]).replace('%', '')));
   const product = num('product-pct'), object = num('object-pct'), wall = num('wall-pct');
   if (product == null || !(product > 0 && product <= 100)) throw new Error('--product-pct N: product width as % of the image width (1-100).');
@@ -844,7 +844,7 @@ export function signCheck(args) {
 
 export function check(args) {
   const { dir, draft, status } = findDraft(need(args, 'id'));
-  if (['approved', 'rejected'].includes(status.status)) return ({ id: draft.id, status: status.status, note: 'Đã xử lý, không kiểm lại.' });
+  if (['approved', 'rejected'].includes(status.status)) return ({ id: draft.id, status: status.status, note: 'Already handled, not checked again.' });
   const { problems, warnings } = checkDraft(dir, draft, status);
   const next = problems.length ? (fs.existsSync(path.join(dir, 'image.png')) ? 'needs_caption' : status.status) : 'ready';
   const st = setStatus(dir, next, { problems });
@@ -873,7 +873,7 @@ if (isMain(import.meta.url)) main(async () => {
   if (cmd === 'redo-done') return out(redoDone(need(args, 'id')));
   if (cmd === 'show') return out(summary(findDraft(need(args, 'id'))));
   if (cmd === 'list') return out({ drafts: listDrafts(args.brand && String(args.brand)).filter((d) => !args.status || d.status.status === args.status).map((d) => ({ id: d.id, brand: d.draft.brand, status: d.status.status, dir: d.dir })) });
-  throw new Error('Lệnh: new | reprompt | image | register-image | flow-brief | flow-queue | register-batch | image-batch | watermark | confirm-clean | size-check | check-prompt | sign-check | check | redo-done | show | list');
+  throw new Error('Commands: new | reprompt | image | register-image | flow-brief | flow-queue | register-batch | image-batch | watermark | confirm-clean | size-check | check-prompt | sign-check | check | redo-done | show | list');
 });
 
 // Album: one prompt per extra image (prompt-02.txt, ...), filled from prompts/album-extra.txt. {{PRODUCT_DESCRIPTION}}
@@ -933,7 +933,7 @@ export async function imageExtras(dir, draft, s, { force = false } = {}) {
     const prompt = fs.existsSync(promptFile) ? fs.readFileSync(promptFile, 'utf8') : '';
     const left = prompt.match(/\{\{\w+\}\}/g);
     const fail = (error) => { failed.push({ file: f, error }); setImageState(dir, f, { state: 'failed', error }); };
-    if (!prompt || left) return fail(`prompt-${k}.txt ${prompt ? `còn ${[...new Set(left)].join(', ')}` : 'không có'}`);
+    if (!prompt || left) return fail(`prompt-${k}.txt ${prompt ? `still has ${[...new Set(left)].join(', ')}` : 'is missing'}`);
     const raw = path.join(dir, `image-${k}-generated.png`), work = path.join(dir, `.extra-${k}`);
     if (force && fs.existsSync(target)) fs.renameSync(target, path.join(dir, `image-old-${Date.now()}-${f}`));
     fs.rmSync(raw, { force: true }); fs.rmSync(work, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true });
@@ -951,7 +951,7 @@ export async function imageExtras(dir, draft, s, { force = false } = {}) {
     if (pick) fs.renameSync(path.join(work, pick), raw);
     else if (fs.existsSync(target)) fs.renameSync(target, raw); // Codex wrote next to the draft instead of its cwd
     fs.rmSync(work, { recursive: true, force: true });
-    if (!fs.existsSync(raw)) return fail(QUOTA.test(`${r.stdout}${r.stderr}`) ? 'Codex hết hạn mức ảnh' : `Codex không tạo được ${f} (mã ${r.status})`);
+    if (!fs.existsSync(raw)) return fail(QUOTA.test(`${r.stdout}${r.stderr}`) ? 'Codex image quota used up' : `Codex could not make ${f} (code ${r.status})`);
     try {
       const sha = cleanExtraImage(raw, target, s);
       setImageState(dir, f, { state: 'ok', sha1: sha, updated: stamp() }, { logo_check: null });

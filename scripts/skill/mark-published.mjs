@@ -7,6 +7,6 @@ const { id, args } = resolveBrand();
 const langAt = args.indexOf('--lang');
 const lang = langAt >= 0 ? args.splice(langAt, 2)[1] : '';
 const [post, date, url = ''] = args;
-if (!post || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { console.error('LỖI Cần <POST-ID> <yyyy-mm-dd> [url] [--lang vn,en]'); process.exit(1); }
+if (!post || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { console.error('ERROR Usage: <POST-ID> <yyyy-mm-dd> [url] [--lang vn,en]'); process.exit(1); }
 const r = markPublished({ brand: id, post, date, url, lang });
-console.log(`${post} đã đăng ${date}`, JSON.stringify(r.published));
+console.log(`${post} published ${date}`, JSON.stringify(r.published));

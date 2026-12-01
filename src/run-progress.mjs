@@ -70,8 +70,8 @@ export function etaMinutes(c, started, nowMs = Date.now()) {
 export function currentItem(c, friendly = []) {
   if (!c) return "";
   const open = new Set(arr(c.posts).filter((p) => p.images < p.total).map((p) => p.id));
-  for (const f of arr(friendly).slice().reverse().slice(0, 12)) { const m = /^Bài (\S+) · ảnh (\d) · (.+)$/.exec(String(f?.text || "")); if (m && open.has(m[1])) return m[0]; }
-  return c.next ? `Bài ${c.next.id} · ảnh ${c.next.n}` : "";
+  for (const f of arr(friendly).slice().reverse().slice(0, 12)) { const m = /^(?:Post|Bài) (\S+) · (?:image|ảnh) (\d) · (.+)$/.exec(String(f?.text || "")); if (m && open.has(m[1])) return m[0]; }
+  return c.next ? `Post ${c.next.id} · image ${c.next.n}` : "";
 }
 
 // Where the queue report comes from: the server hands in its short-lived cached copy (a full report costs ~0.5 s and this is polled while a run is open).
@@ -91,7 +91,7 @@ export function runProgress(st, allBrands = []) {
   const mode = st?.mode || "", started = st?.started || "", scope = scopeOf(st, allBrands);
   const out = { mode, active: !!st?.active, started };
   if (mode === "research") out.research = researchProgress(scope, started);
-  else if (mode === "create" && st?.redo) out.redo = redoProgress(st.redo, started); // Posts > Tạo lại cả bài: the whole image set of existing drafts
+  else if (mode === "create" && st?.redo) out.redo = redoProgress(st.redo, started); // Posts > Whole-post redo: the whole image set of existing drafts
   else if (mode === "create") out.create = createProgress(started, st?.pipe_id || "");
   else if (mode === "publish") out.publish = publishProgress(scope);
   return out;
@@ -111,7 +111,7 @@ export function progressOf(st, allBrands = []) {
       const c = redoProgress(st.redo, started);
       if (!c.imagesTotal) return null;
       const eta = st?.active ? etaMinutes(c, started) : 0, current = st?.active ? currentItem(c, st?.friendly) : "";
-      return { done: c.imagesDone, total: c.imagesTotal, label: `Tạo lại ${c.drafts} bài · ảnh ${c.imagesDone}/${c.imagesTotal}`, eta_min: eta, current, posts: c.posts, images_run: c.imagesRun, redo: true };
+      return { done: c.imagesDone, total: c.imagesTotal, label: `Redo ${c.drafts} posts · images ${c.imagesDone}/${c.imagesTotal}`, eta_min: eta, current, posts: c.posts, images_run: c.imagesRun, redo: true };
     }
     if (mode === "create") {
       const c = createProgress(started, st?.pipe_id || "");
@@ -119,7 +119,7 @@ export function progressOf(st, allBrands = []) {
       const posts = Math.max(c.requested, c.drafts);
       if (!posts) return null;
       const eta = st?.active ? etaMinutes(c, started) : 0, current = st?.active ? currentItem(c, st?.friendly) : "";
-      return { done: c.drafts + c.captions + c.imagesDone, total: posts * 2 + Math.max(c.imagesTotal, 0), label: `Bài ${c.drafts}/${posts} · Caption ${c.captions}/${c.drafts || posts} · Ảnh ${c.imagesDone}/${c.imagesTotal}`,
+      return { done: c.drafts + c.captions + c.imagesDone, total: posts * 2 + Math.max(c.imagesTotal, 0), label: `Posts ${c.drafts}/${posts} · Captions ${c.captions}/${c.drafts || posts} · Images ${c.imagesDone}/${c.imagesTotal}`,
         eta_min: eta, current, posts: c.posts, images_run: c.imagesRun };
     }
     if (mode === "publish") {

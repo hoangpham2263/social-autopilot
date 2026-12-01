@@ -15,7 +15,7 @@ export const postsDir = (id) => path.join(workspace, 'posts', id); // the tool's
 export const listBrands = () => fs.existsSync(brandsRoot())
   ? fs.readdirSync(brandsRoot(), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort() : [];
 
-// Splits `--brand` off argv. Returns { id, dir (skills/brands/<id>), posts (workspace/posts/<id>), args (the rest) }. Error: prints LỖI + the brand list, exit 1.
+// Splits `--brand` off argv. Returns { id, dir (skills/brands/<id>), posts (workspace/posts/<id>), args (the rest) }. Error: prints ERROR + the brand list, exit 1.
 export function resolveBrand(argv = process.argv.slice(2), { mustExist = true } = {}) {
   const args = [...argv];
   let id = null;
@@ -24,14 +24,14 @@ export function resolveBrand(argv = process.argv.slice(2), { mustExist = true } 
     if (args[i].startsWith('--brand=')) { id = args[i].slice(8); args.splice(i, 1); break; }
   }
   const brands = listBrands();
-  const list = brands.length ? brands.join(', ') : '(chưa có thương hiệu nào trong skills/brands/)';
-  const die = (m) => { console.error(`LỖI ${m}\n  Thương hiệu có sẵn: ${list}\n  Dùng: --brand <id>`); process.exit(1); };
+  const list = brands.length ? brands.join(', ') : '(no brand in skills/brands/ yet)';
+  const die = (m) => { console.error(`ERROR ${m}\n  Available brands: ${list}\n  Use: --brand <id>`); process.exit(1); };
   if (id === null) {
     if (brands.length === 1) id = brands[0];
-    else die(brands.length ? 'Có nhiều thương hiệu, cần chỉ rõ --brand <id>.' : 'Chưa có thương hiệu nào.');
+    else die(brands.length ? 'There are several brands: pass --brand <id>.' : 'There is no brand yet.');
   }
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) die(`Mã thương hiệu "${id}" không hợp lệ (chữ thường, số, gạch nối).`);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) die(`Brand id "${id}" is invalid (lowercase letters, digits, hyphens).`);
   const dir = brandDir(id);
-  if (mustExist && !fs.existsSync(dir)) die(`Không có thương hiệu "${id}" trong skills/brands/.`);
+  if (mustExist && !fs.existsSync(dir)) die(`No brand "${id}" in skills/brands/.`);
   return { id, dir, posts: postsDir(id), args };
 }

@@ -36,17 +36,17 @@ export function createCaptionPump({ agentRun, toolRoot, workspace, getSettings =
     });
     const j = job; let outText = "";
     j.active.set(id, child); j.launches[id] = (j.launches[id] || 0) + 1;
-    if (!j.said.has("start")) { j.said.add("start"); note(`Caption: viết song song với tạo ảnh, ${j.n} luồng (${choice.backend === "antigravity" ? "Antigravity" : "Claude"})`); }
+    if (!j.said.has("start")) { j.said.add("start"); note(`Captions: writing in parallel with images, ${j.n} threads (${choice.backend === "antigravity" ? "Antigravity" : "Claude"})`); }
     child.stdout?.on("data", (c) => { outText = (outText + c.toString("utf8")).slice(-20000); });
     child.stderr?.on("data", () => {});
     const end = () => {
       if (!j.active.has(id)) return; j.active.delete(id);
       let r = null; try { r = JSON.parse(outText.slice(outText.indexOf("{"))); } catch {}
-      if (r?.ok) { if (!r.skipped) { j.done.add(id); note(`Bài ${id}: caption xong`); } return; }
+      if (r?.ok) { if (!r.skipped) { j.done.add(id); note(`Post ${id}: caption done`); } return; }
       const cause = r?.cause || "FAILED";
-      if (["QUOTA", "AUTH"].includes(cause)) { j.fatal = cause; report(j); note(`Caption dừng: ${cause === "QUOTA" ? "hết hạn mức" : "cần đăng nhập lại"} CLI viết caption; agent sẽ viết phần còn thiếu`); return; }
-      if ((j.launches[id] || 0) >= maxLaunches || cause === "TOOL") { j.failed.add(id); report(j); note(`Bài ${id}: caption chưa viết được (${String(r?.error || cause).slice(0, 80)}); agent sẽ viết`); }
-      else note(`Bài ${id}: caption lỗi, tự thử lại (lần ${(j.launches[id] || 0) + 1}/${maxLaunches})`);
+      if (["QUOTA", "AUTH"].includes(cause)) { j.fatal = cause; report(j); note(`Captions stopped: the caption CLI ${cause === "QUOTA" ? "hit its quota" : "needs to sign in again"}; the agent will write the rest`); return; }
+      if ((j.launches[id] || 0) >= maxLaunches || cause === "TOOL") { j.failed.add(id); report(j); note(`Post ${id}: caption could not be written (${String(r?.error || cause).slice(0, 80)}); the agent will write it`); }
+      else note(`Post ${id}: caption failed, retrying (attempt ${(j.launches[id] || 0) + 1}/${maxLaunches})`);
     };
     child.on("close", end); child.on("error", end);
   }
@@ -61,7 +61,7 @@ export function createCaptionPump({ agentRun, toolRoot, workspace, getSettings =
     if (job.fatal) return status();
     const choice = captionChoice(getSettings() || {});
     const found = choice.backend === "antigravity" ? findAgy?.() : findCli?.();
-    if (!found?.found) { if (!job.said.has("nocli")) { job.said.add("nocli"); job.fatal = "NO_CLI"; report(job); note("Caption: không thấy CLI để viết caption song song; agent sẽ tự viết"); } return status(); }
+    if (!found?.found) { if (!job.said.has("nocli")) { job.said.add("nocli"); job.fatal = "NO_CLI"; report(job); note("Captions: no CLI found to write captions in parallel; the agent will write them"); } return status(); }
     const state = readJson(join(workspace, "pipeline", job.pipe, "create.json"), null);
     for (const id of Array.isArray(state?.drafts) ? state.drafts : []) {
       if (job.active.size >= job.n) break;

@@ -81,7 +81,7 @@ export function openLoginBrowser({ platform = "", settings = {}, toolRoot, works
   if (bs.mode === "extension") {
     const prof = String(settings.research?.chrome_profile || "").trim();
     const { profiles } = localChromeProfiles({ settings, plat, env, exists });
-    if (!prof || !profiles.some((p) => p.folder === prof)) throw new Error("Chưa chọn profile Chrome hợp lệ: chọn ở Settings > Browser > Chrome profile.");
+    if (!prof || !profiles.some((p) => p.folder === prof)) throw new Error("No valid Chrome profile selected: pick one in Settings > Browser > Chrome profile.");
     const tgt = platform ? PLATFORMS.find((p) => p.id === platform) : null;
     if (platform && !tgt) throw new Error("Unknown platform.");
     const rr = settings.research || {};
@@ -213,19 +213,19 @@ cachedLoginStatus.cache = null;
 // Strict check of the settings block `browser` (used by saveSettings). Returns the merged block; throws on a wrong value.
 export function validateBrowserSettings(input, cur = {}) {
   if (input === undefined) return undefined;
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("browser phải là object.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("browser must be an object.");
   const out = { mode: cur.mode === "extension" ? "extension" : "own", headless: cur.headless ?? true, profile_dir: cur.profile_dir || DEFAULT_PROFILE_DIR, ...(cur.flow_account ? { flow_account: cur.flow_account } : {}) };
   // browser.flow_account: the email of the already logged-in Google account Flow must use ("" = whichever Flow opens with).
   if (input.flow_account !== undefined) {
     const v = typeof input.flow_account === "string" ? input.flow_account.trim() : "";
-    if (v && (v.length > 120 || !/^[^\s@"<>]+@[^\s@"<>]+\.[^\s@"<>]+$/.test(v))) throw new Error("browser.flow_account phải là một email.");
+    if (v && (v.length > 120 || !/^[^\s@"<>]+@[^\s@"<>]+\.[^\s@"<>]+$/.test(v))) throw new Error("browser.flow_account must be an email.");
     if (v) out.flow_account = v; else delete out.flow_account;
   }
-  if (input.mode !== undefined) { if (!BROWSER_MODES.includes(input.mode)) throw new Error("browser.mode phải là own hoặc extension."); out.mode = input.mode; }
-  if (input.headless !== undefined) { if (input.headless === true || input.headless === "true") out.headless = true; else if (input.headless === false || input.headless === "false") out.headless = false; else throw new Error("browser.headless phải là true hoặc false."); }
+  if (input.mode !== undefined) { if (!BROWSER_MODES.includes(input.mode)) throw new Error("browser.mode must be own or extension."); out.mode = input.mode; }
+  if (input.headless !== undefined) { if (input.headless === true || input.headless === "true") out.headless = true; else if (input.headless === false || input.headless === "false") out.headless = false; else throw new Error("browser.headless must be true or false."); }
   if (input.profile_dir !== undefined) {
     const v = typeof input.profile_dir === "string" ? input.profile_dir.trim() : "";
-    if (!v || v.length > 300 || /[\0"<>|*?]/.test(v) || /token|secret|password/i.test(v)) throw new Error("browser.profile_dir không hợp lệ.");
+    if (!v || v.length > 300 || /[\0"<>|*?]/.test(v) || /token|secret|password/i.test(v)) throw new Error("browser.profile_dir is invalid.");
     out.profile_dir = v;
   }
   return out;

@@ -18,7 +18,7 @@ export { secretProblems };
 function brandDir(id) {
   const { brands, root } = discoverBrands();
   const b = brands.find((x) => x.id === id);
-  if (!b) throw new Error(`Không có thương hiệu "${id}" trong ${root}.`);
+  if (!b) throw new Error(`No brand "${id}" in ${root}.`);
   return b.dir;
 }
 
@@ -30,8 +30,8 @@ export function checkSkill(dir) {
   const lines = (r, re) => String(r.stdout).split(/\r?\n/).filter((l) => re.test(l));
   return {
     ok: plain.status === 0,
-    errors: lines(plain, /^LỖI /).map((l) => l.slice(4).trim()),
-    warnings: lines(plain, /^CẢNH BÁO /).map((l) => l.slice(9).trim()),
+    errors: lines(plain, /^(?:LỖI|ERROR) /).map((l) => l.replace(/^(?:LỖI|ERROR) /, '').trim()),
+    warnings: lines(plain, /^(?:CẢNH BÁO|WARNING) /).map((l) => l.replace(/^(?:CẢNH BÁO|WARNING) /, '').trim()),
     tool_ready: ready.status === 0,
     missing: lines(ready, /^\s+- /).map((l) => l.replace(/^\s+- /, '').trim()),
   };
@@ -55,7 +55,7 @@ export function saveOverride(id, input) {
 // Skills are read-only for the tool: saving is refused (kept as a function so the app answers with a clear message).
 export function saveSocial(id) {
   brandDir(id);
-  throw new Error('Skill chỉ đọc: social-autopilot không bao giờ ghi vào thư mục skill. Sửa brand.json trong thư mục thương hiệu (rồi chạy scripts/check-skill.mjs --tool-ready của skill, bộ dùng chung: kèm --brand <id>).');
+  throw new Error('Skill is read-only: social-autopilot never writes to the skill folder. Edit brand.json in the brand folder (then run the skill scripts/check-skill.mjs --tool-ready, the shared one: with --brand <id>).');
 }
 
 if (isMain(import.meta.url)) main(() => {
@@ -64,5 +64,5 @@ if (isMain(import.meta.url)) main(() => {
   if (cmd === 'show') return out(readSocial(need(args, 'brand')));
   if (cmd === 'set') return saveSocial(need(args, 'brand'));
   if (cmd === 'override') return out(saveOverride(need(args, 'brand'), JSON.parse(need(args, 'json'))));
-  throw new Error('Lệnh: show | override (skill chỉ đọc: không có set)');
+  throw new Error('Commands: show | override (skill is read-only: no set)');
 });

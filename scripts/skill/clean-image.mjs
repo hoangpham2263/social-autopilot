@@ -22,14 +22,14 @@ function jpegSegments(buf) {
   const segs = [];
   let i = 2;
   while (i < buf.length) {
-    if (buf[i] !== 0xff) throw new Error('JPEG lỗi cấu trúc tại byte ' + i);
+    if (buf[i] !== 0xff) throw new Error('JPEG structure error at byte ' + i);
     const m = buf[i + 1];
     if (m === 0xda) return { segs, tail: buf.subarray(i) };
     const len = buf.readUInt16BE(i + 2);
     segs.push({ marker: m, raw: buf.subarray(i, i + 2 + len), id: buf.toString('latin1', i + 4, i + 4 + 14) });
     i += 2 + len;
   }
-  throw new Error('JPEG không có SOS');
+  throw new Error('JPEG has no SOS');
 }
 
 // APP0 JFIF, APP2 ICC, APP14 Adobe và segment không phải APPn/COM được giữ.
@@ -38,7 +38,7 @@ const jpegKeep = s => s.marker === 0xe0 || s.marker === 0xee || (s.marker === 0x
 function kind(buf) {
   if (buf.subarray(0, 8).equals(PNG_SIG)) return 'png';
   if (buf[0] === 0xff && buf[1] === 0xd8) return 'jpeg';
-  throw new Error('Chỉ hỗ trợ PNG/JPEG');
+  throw new Error('Only PNG/JPEG are supported');
 }
 
 function report(buf) {
@@ -55,17 +55,17 @@ function clean(buf) {
 const args = process.argv.slice(2);
 if (args[0] === '--check') {
   const left = report(fs.readFileSync(args[1]));
-  console.log(left.length ? 'CÒN METADATA: ' + left.join(', ') : 'SẠCH: không còn metadata cần loại');
+  console.log(left.length ? 'METADATA LEFT: ' + left.join(', ') : 'CLEAN: no metadata left to remove');
   process.exit(left.length ? 1 : 0);
 }
 const [src, dst] = args;
-if (!src || !dst) throw new Error('Cần <vào> <ra>');
-if (path.resolve(src) === path.resolve(dst)) throw new Error('Không ghi đè file nguồn');
+if (!src || !dst) throw new Error('Usage: <in> <out>');
+if (path.resolve(src) === path.resolve(dst)) throw new Error('Never overwrite the source file');
 const input = fs.readFileSync(src);
 const removed = report(input);
 const output = clean(input);
 fs.mkdirSync(path.dirname(dst), { recursive: true });
 fs.writeFileSync(dst, output);
 const left = report(output);
-console.log(`Đã loại: ${removed.join(', ') || 'không có'} | Kiểm tra bản ra: ${left.length ? 'CÒN ' + left.join(', ') : 'SẠCH'}`);
+console.log(`Removed: ${removed.join(', ') || 'none'} | Output check: ${left.length ? 'LEFT ' + left.join(', ') : 'CLEAN'}`);
 process.exit(left.length ? 1 : 0);

@@ -52,7 +52,7 @@ export function requiredWaitMs(st, now = Date.now()) {
 
 async function gate(args) {
   const tag = String(args.tag || '').trim();
-  if (!tag) { out({ ok: false, error: 'Thiếu --tag <draft>#<n>.' }); process.exit(1); }
+  if (!tag) { out({ ok: false, error: 'Missing --tag <draft>#<n>.' }); process.exit(1); }
   const st = load();
   const waitMs = requiredWaitMs(st);
   if (waitMs > 0) await sleep(waitMs + rnd(0, 1500));
@@ -74,7 +74,7 @@ async function gate(args) {
 const DOWNLOAD_LOCK = process.env.PR_FLOW_DOWNLOAD_LOCK || path.join(os.tmpdir(), 'flow-download.lock');
 async function downloadLock(action, args) {
   const tag = String(args.tag || '').trim();
-  if (!tag) { out({ ok: false, error: 'Thiếu --tag <draft>#<n>.' }); process.exit(1); }
+  if (!tag) { out({ ok: false, error: 'Missing --tag <draft>#<n>.' }); process.exit(1); }
   if (action === 'release') {
     let cur = null; try { cur = JSON.parse(fs.readFileSync(DOWNLOAD_LOCK, 'utf8')); } catch {}
     if (!cur) { out({ ok: true, released: false, note: 'no lock held' }); return; }
@@ -82,7 +82,7 @@ async function downloadLock(action, args) {
     try { fs.rmSync(DOWNLOAD_LOCK, { force: true }); } catch {}
     out({ ok: true, released: true, tag }); return;
   }
-  if (action !== 'acquire') { out({ ok: false, error: 'Lệnh: download-lock acquire|release --tag <draft>#<n>' }); process.exit(1); }
+  if (action !== 'acquire') { out({ ok: false, error: 'Commands: download-lock acquire|release --tag <draft>#<n>' }); process.exit(1); }
   const staleMs = Math.max(1, Number(args['stale-min']) || 5) * 60000, giveUp = Date.now() + Math.max(1, Number(args['wait-min']) || 10) * 60000;
   const started = Date.now();
   for (;;) {
@@ -110,7 +110,7 @@ function imageInfo(buf) {
 }
 export async function downloadCollect(args) {
   const tag = String(args.tag || '').trim();
-  if (!tag) return { ok: false, error: 'Thiếu --tag <draft>#<n>.' };
+  if (!tag) return { ok: false, error: 'Missing --tag <draft>#<n>.' };
   const m = /^([a-z0-9][a-z0-9-]*)#([1-4])$/i.exec(tag), key = m ? `${m[1]}-${m[2]}` : tag.replace(/[^\w.-]+/g, '-');
   const dir = args.dir || process.env.SA_DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
   const ws = path.resolve(process.env.SA_WORKSPACE || path.join(ROOT, 'workspace'));
@@ -158,7 +158,7 @@ function projectCmd(sub, args) {
     return out({ ok: true, profile: key, url: all[key].url });
   }
   if (sub === 'clear') { delete all[key]; fs.mkdirSync(path.dirname(PROJECTS_FILE), { recursive: true }); fs.writeFileSync(PROJECTS_FILE, JSON.stringify(all, null, 2)); return out({ ok: true, profile: key, cleared: true }); }
-  out({ ok: false, error: 'Lệnh: project get | project set --url <url> | project clear' }); process.exit(1);
+  out({ ok: false, error: 'Commands: project get | project set --url <url> | project clear' }); process.exit(1);
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -171,5 +171,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   else if (cmd === 'status') { const st = load(); out({ ok: true, profile: PROFILE || 'shared', file: FILE, in_group: st.in_group, group_size: st.group_size, last_2min: st.times.filter((t) => Date.now() - t < 120000).length, total_recorded: st.times.length }); }
   else if (cmd === 'project') projectCmd(rest.find((x) => !x.startsWith('--')), args);
   else if (cmd === 'reset') { save({ times: [], in_group: 0, group_size: rnd(2, 3), tags: [] }); out({ ok: true, reset: true }); }
-  else { out({ ok: false, error: 'Lệnh: project get|set --url <url>|clear | gate --tag <draft>#<n> | download-lock acquire|release --tag <draft>#<n> | download-collect --tag <draft>#<n> [--dest d] | status | reset' }); process.exit(1); }
+  else { out({ ok: false, error: 'Commands: project get|set --url <url>|clear | gate --tag <draft>#<n> | download-lock acquire|release --tag <draft>#<n> | download-collect --tag <draft>#<n> [--dest d] | status | reset' }); process.exit(1); }
 }

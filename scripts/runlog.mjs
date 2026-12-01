@@ -191,5 +191,5 @@ if (isMain(import.meta.url)) main(() => {
   }
   if (cmd === 'list') return out({ logs: listLogs({ brand: str('brand'), mode: str('mode'), limit: Number(str('limit')) || 0 }).map(({ id, mode, agent, ended, result, headline, brands }) => ({ id, mode, agent, ended, result, headline, brands: (brands || []).map((b) => b.brand) })) });
   if (cmd === 'show') return out({ log: showLog(need(args, 'id')) });
-  throw new Error('Lệnh: add --mode research|create|publish --agent <name> [--brand a,b] [--started ISO] [--file json | --stdin] [--notes ..] | list [--brand] [--mode] [--limit] | show --id <id>');
+  throw new Error('Usage: add --mode research|create|publish --agent <name> [--brand a,b] [--started ISO] [--file json | --stdin] [--notes ..] | list [--brand] [--mode] [--limit] | show --id <id>');
 });

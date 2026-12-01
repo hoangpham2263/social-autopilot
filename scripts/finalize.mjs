@@ -29,14 +29,14 @@ export function finalize(id, by = APPROVER) {
   return withLock(path.join(dir, 'finalize'), () => {
     const { draft, status } = findDraft(id);
     if (status.brand_post) return { id, status: 'approved', brand_post: status.brand_post, reused: true };
-    if (status.status === 'rejected') throw new Error(`Bản nháp ${id} đã bỏ.`);
-    if (!['ready', 'check_failed', 'approved'].includes(status.status)) throw new Error(`Bản nháp ${id} đang "${status.status}"; chạy draft.mjs check trước (cần "ready").`);
+    if (status.status === 'rejected') throw new Error(`Draft ${id} was dropped.`);
+    if (!['ready', 'check_failed', 'approved'].includes(status.status)) throw new Error(`Draft ${id} is "${status.status}"; run draft.mjs check first (it must be "ready").`);
     const brand = loadBrand(draft.brand);
     const problems = [];
-    if (draft.image_mode === 'scene-swap' && brand.social.product_images?.reference_redraw?.enabled !== true) problems.push('thương hiệu đã tắt product_images.reference_redraw: không dùng bản scene-swap');
+    if (draft.image_mode === 'scene-swap' && brand.social.product_images?.reference_redraw?.enabled !== true) problems.push('the brand turned off product_images.reference_redraw: do not use a scene-swap draft');
     problems.push(...checkDraft(dir, { ...draft, brand_dir: brand.dir }, status).problems);
-    for (const l of [...brand.languages, ...(brand.review_languages || [])]) if (!fs.existsSync(path.join(dir, `content-${l}.txt`))) problems.push(`thiếu content-${l}.txt`);
-    if (problems.length) { setStatus(dir, 'check_failed', { problems: [...new Set(problems)] }); throw new Error(`Kiểm tra tự động không đạt: ${[...new Set(problems)].join('; ')}`); }
+    for (const l of [...brand.languages, ...(brand.review_languages || [])]) if (!fs.existsSync(path.join(dir, `content-${l}.txt`))) problems.push(`missing content-${l}.txt`);
+    if (problems.length) { setStatus(dir, 'check_failed', { problems: [...new Set(problems)] }); throw new Error(`Automatic check failed: ${[...new Set(problems)].join('; ')}`); }
     setStatus(dir, 'approved', { by, note: '', approved: stamp(), problems: [] });
     return writeBack(id);
   });
@@ -56,7 +56,7 @@ export async function finalizeAll({ id = '' }, s = settings()) {
   for (const x of ids) {
     try { results.push({ ok: true, ...(await withHost(finalize(x), s)) }); } catch (e) { results.push({ ok: false, id: x, error: e.message }); }
   }
-  return { results, done: results.filter((r) => r.ok).map((r) => r.id), failed: results.filter((r) => !r.ok).map((r) => r.id), next: 'Lượt Create & publish sau: node scripts/metricool-mcp.mjs payload --brand <id> (hẹn giờ thật trên Metricool)' };
+  return { results, done: results.filter((r) => r.ok).map((r) => r.id), failed: results.filter((r) => !r.ok).map((r) => r.id), next: 'Next Create & publish run: node scripts/metricool-mcp.mjs payload --brand <id> (real scheduling on Metricool)' };
 }
 
 // "Bỏ" before the draft reaches the brand folder (optional; nothing waits for it).
@@ -64,8 +64,8 @@ export function cancel({ id, note = '', by = 'user' }) {
   const { dir } = findDraft(id);
   return withLock(path.join(dir, 'finalize'), () => {
     const { status } = findDraft(id);
-    if (status.brand_post) throw new Error(`Bản nháp ${id} đã ghi vào thương hiệu (${status.brand_post.id}); nếu đã gửi Metricool thì xoá nháp trong Metricool.`);
-    if (status.status === 'rejected') throw new Error(`Bản nháp ${id} đã bỏ rồi.`);
+    if (status.brand_post) throw new Error(`Draft ${id} is already written to the brand (${status.brand_post.id}); if it was sent to Metricool, delete the draft in Metricool.`);
+    if (status.status === 'rejected') throw new Error(`Draft ${id} was already dropped.`);
     return { id, status: setStatus(dir, 'rejected', { by: String(by || 'user').trim() || 'user', note: String(note || '').trim(), rejected: stamp() }).status };
   });
 }
@@ -83,15 +83,15 @@ export function backToReview({ id, metricoolDeleted = false, by = 'user' }, s = 
   return withLock(path.join(dir, 'finalize'), () => {
     const { draft, status } = findDraft(id);
     const bp = status.brand_post;
-    if (!bp?.id) throw new Error(`Bản nháp ${id} chưa được duyệt (không ở Approved/Scheduled): không có gì để đưa về To review.`);
+    if (!bp?.id) throw new Error(`Draft ${id} is not approved (not in Approved/Scheduled): nothing to send back to To review.`);
     const brand = loadBrand(draft.brand, { allowDisabled: true });
     const catalogFile = postsCatalogFile(brand.id);
     const entry = (readJson(catalogFile, { posts: [] }).posts || []).find((p) => p.id === bp.id);
-    if (entry && entry.source !== `social-autopilot ${draft.id}`) throw new Error(`${bp.id} trong catalog không phải bài tool ghi cho ${draft.id}: không đụng tới.`);
-    if (entry && (entry.status === 'published' || Object.values(entry.metricool || {}).some((v) => v && (v.published || v.status === 'published')))) throw new Error(`${bp.id} đã đăng (Posted): không đưa về To review.`);
+    if (entry && entry.source !== `social-autopilot ${draft.id}`) throw new Error(`${bp.id} in the catalog is not a post the tool wrote for ${draft.id}: left untouched.`);
+    if (entry && (entry.status === 'published' || Object.values(entry.metricool || {}).some((v) => v && (v.published || v.status === 'published')))) throw new Error(`${bp.id} is already posted (Posted): not sent back to To review.`);
     const scheduled = scheduledIn(entry);
     if (scheduled.length && !metricoolDeleted) {
-      const e = new Error(`${bp.id} đã hẹn giờ trên Metricool (${scheduled.map((m) => `${m.network} id ${m.id}${m.publication ? `, ${String(m.publication).slice(0, 16).replace('T', ' ')}` : ''}`).join('; ')}). Xoá bài đó trong Metricool trước, rồi chạy lại với --metricool-deleted.`);
+      const e = new Error(`${bp.id} is scheduled on Metricool (${scheduled.map((m) => `${m.network} id ${m.id}${m.publication ? `, ${String(m.publication).slice(0, 16).replace('T', ' ')}` : ''}`).join('; ')}). Delete that post in Metricool first, then run again with --metricool-deleted.`);
       e.code = 'METRICOOL_SCHEDULED';
       throw e;
     }
@@ -100,7 +100,7 @@ export function backToReview({ id, metricoolDeleted = false, by = 'user' }, s = 
     if (entry) {
       const hosted = [entry.media_url, entry.video_url, entry.thumbnail_url].flat().filter(Boolean).length > 0;
       try { host = hostRemove({ brand: brand.id, post: bp.id, force: true }, s); }
-      catch (err) { if (hosted) throw new Error(`Gỡ ảnh khỏi repo ảnh lỗi (chưa đổi gì trong catalog): ${err.message}`); host = { removed: false, skipped: err.message }; }
+      catch (err) { if (hosted) throw new Error(`Removing the images from the image repo failed (catalog unchanged): ${err.message}`); host = { removed: false, skipped: err.message }; }
     }
     // 2. Register entry + post folder into workspace/posts/<brand>/archive/ (never deleted; the number is not used again).
     const at = stamp();
@@ -140,5 +140,5 @@ if (isMain(import.meta.url)) main(async () => {
   }
   if (cmd === 'unapprove' || cmd === 'back-to-review') return out(backToReview({ id: need(args, 'id'), metricoolDeleted: args['metricool-deleted'] === true }));
   if (cmd === 'cancel') return out(cancel({ id: need(args, 'id'), note: args.note === true ? '' : args.note, by: args.by === true ? '' : args.by }));
-  throw new Error('Lệnh: approve --id <draft> | cancel --id <draft> | unapprove --id <draft> [--metricool-deleted]');
+  throw new Error('Commands: approve --id <draft> | cancel --id <draft> | unapprove --id <draft> [--metricool-deleted]');
 });

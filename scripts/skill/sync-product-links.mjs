@@ -12,10 +12,10 @@ const { id, dir, args } = resolveBrand();
 const dry = args.includes('--dry');
 const profile = fs.readFileSync(path.join(dir, 'brief.md'), 'utf8');
 const site = profile.match(/^- Website(?:[ \t]*\([^)\n]*\))*[ \t]*:[ \t]*(https:\/\/\S+)/m)?.[1];
-if (!site) { console.error('LỖI brief.md chưa có Website https.'); process.exit(1); }
+if (!site) { console.error('ERROR brief.md has no https Website.'); process.exit(1); }
 const r = await scanSite({ site, parts: ['products'] });
-if (!r.feed?.products?.length) { console.error(`LỖI không lấy được sản phẩm nào từ ${r.site}; giữ nguyên file cũ.`); process.exit(1); }
-console.log(`${r.site}: ${r.feed.products.length} sản phẩm, ${r.feed.collections.length} collection (${r.feed.source})${dry ? ' (--dry, không ghi)' : ''}`);
+if (!r.feed?.products?.length) { console.error(`ERROR no products could be fetched from ${r.site}; the old file is kept.`); process.exit(1); }
+console.log(`${r.site}: ${r.feed.products.length} products, ${r.feed.collections.length} collections (${r.feed.source})${dry ? ' (--dry, nothing written)' : ''}`);
 if (!dry) {
   const file = path.join(dir, 'sources', 'website-products.json');
   if (fs.existsSync(file)) {

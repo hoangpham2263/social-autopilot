@@ -86,13 +86,13 @@ export function convertZoned(date, time, fromTz, toTz) {
   return nowIn(toTz, zonedToInstant(date, t, fromTz));
 }
 const dayDiff = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
-// "2026-11-10 10:00 America/Los_Angeles = 01:00 ngày hôm sau (2026-11-11) Indian/Christmas trong Metricool"
+// "2026-11-10 10:00 America/Los_Angeles = 01:00 next day (2026-11-11) Indian/Christmas in Metricool"
 export function describeTimes(planned, metricool) {
   const hm = (t) => String(t).slice(0, 5);
-  if (planned.timezone === metricool.timezone) return `${planned.date} ${hm(planned.time)} ${planned.timezone} (Metricool cùng múi giờ, không quy đổi)`;
+  if (planned.timezone === metricool.timezone) return `${planned.date} ${hm(planned.time)} ${planned.timezone} (same Metricool time zone, no conversion)`;
   const dd = dayDiff(planned.date, metricool.date);
-  const rel = dd === 0 ? 'cùng ngày' : dd === 1 ? 'ngày hôm sau' : dd === -1 ? 'ngày hôm trước' : `${dd > 0 ? '+' : ''}${dd} ngày`;
-  return `${planned.date} ${hm(planned.time)} ${planned.timezone} = ${hm(metricool.time)} ${rel} (${metricool.date}) ${metricool.timezone} trong Metricool`;
+  const rel = dd === 0 ? 'same day' : dd === 1 ? 'next day' : dd === -1 ? 'previous day' : `${dd > 0 ? '+' : ''}${dd} days`;
+  return `${planned.date} ${hm(planned.time)} ${planned.timezone} = ${hm(metricool.time)} ${rel} (${metricool.date}) ${metricool.timezone} in Metricool`;
 }
 const validTz = (tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 export function validDate(s) {
@@ -131,11 +131,11 @@ export function brandInfo(dir) {
   return {
     id, dir, social, enabled: social.enabled === true,
     brand_name: name,
-    brand_name_source: configured ? 'brand.json metricool.brand_name' : 'brief.md "Tên thương hiệu" (chưa có metricool.brand_name)',
+    brand_name_source: configured ? 'brand.json metricool.brand_name' : 'brief.md "Tên thương hiệu" (no metricool.brand_name yet)',
     brand_name_configured: configured,
     // timezone = the Metricool brand's timezone: CSV Date/Time are written in it.
     timezone: tz,
-    timezone_source: cfgTz ? `metricool-brands.json (brand "${cfg.name}")` : ownTz ? 'brand.json metricool.timezone' : 'brand.json cadence.timezone (chưa có metricool.timezone)',
+    timezone_source: cfgTz ? `metricool-brands.json (brand "${cfg.name}")` : ownTz ? 'brand.json metricool.timezone' : 'brand.json cadence.timezone (no metricool.timezone yet)',
     timezone_configured: !!(ownTz || cfgTz),
     config_timezone: cfgTz, config_brand: cfg?.name || '',
     // Metricool blogId: brand.json metricool.blog_id, else the config brand matched above; config_skill_id tells whose it is.
@@ -148,7 +148,7 @@ export function brandInfo(dir) {
 export function allBrands(root = settings().skillsRoot) { return brandDirs(root).map(brandInfo); }
 export function findBrand(id, root = settings().skillsRoot) {
   const dir = brandDirs(root).find((d) => [path.basename(d), path.basename(d).replace(/-skills$/, '')].includes(id));
-  if (!dir) throw new Error(`Không có thương hiệu "${id}" trong ${root}.`);
+  if (!dir) throw new Error(`No brand "${id}" in ${root}.`);
   return brandInfo(dir);
 }
 
@@ -173,8 +173,8 @@ export async function checkUrl(url, { timeoutMs = 15000 } = {}) {
     const okStatus = r.status === 200 || r.status === 206;
     const okType = /^(image|video)\//.test(r.type);
     const webp = /^image\/webp\b/.test(r.type);
-    return { ok: okStatus && okType && !webp, status: r.status, content_type: r.type, error: !okStatus ? `HTTP ${r.status}` : !okType ? `content-type "${r.type || '(trống)'}" không phải image/* hay video/*` : webp ? 'máy chủ trả ảnh WebP (content-type image/webp): Metricool báo "Unsupported .webp format"; dùng PNG/JPG trên repo ảnh' : '' };
-  } catch (e) { return { ok: false, status: 0, content_type: '', error: e.name === 'AbortError' ? 'hết thời gian chờ' : e.message }; }
+    return { ok: okStatus && okType && !webp, status: r.status, content_type: r.type, error: !okStatus ? `HTTP ${r.status}` : !okType ? `content-type "${r.type || '(empty)'}" is not image/* or video/*` : webp ? 'the server returns a WebP image (content-type image/webp): Metricool reports "Unsupported .webp format"; use PNG/JPG on the image repo' : '' };
+  } catch (e) { return { ok: false, status: 0, content_type: '', error: e.name === 'AbortError' ? 'timed out' : e.message }; }
 }
 
 // ----- validation of rows (objects keyed by header) -----
@@ -185,32 +185,32 @@ export function validateRows(rows, ctx) {
   const errors = [], warnings = [], times = [];
   const err = (row, field, error) => errors.push({ row, field, error });
   const known = ctx.brands.filter((b) => b.brand_name_configured);
-  if (!ctx.brand && !known.length) warnings.push('Chưa thương hiệu nào có brand.json metricool.brand_name: không kiểm được Brand name với nhãn trong Metricool.');
+  if (!ctx.brand && !known.length) warnings.push('No brand has brand.json metricool.brand_name yet: the Brand name cannot be checked against the Metricool label.');
   const seen = new Map(), zones = new Map();
   rows.forEach((r, i) => {
     const n = i + 2; // line number of the row's first line counted as CSV records (header = 1)
     // Brand name
     const name = r['Brand name'] ?? '';
     let tz = '', aud = '';
-    if (!name.trim()) err(n, 'Brand name', 'trống (Metricool không biết đưa bài vào brand nào)');
-    else if (name !== name.trim()) err(n, 'Brand name', `có khoảng trắng thừa: "${name}"`);
+    if (!name.trim()) err(n, 'Brand name', 'empty (Metricool cannot tell which brand the post belongs to)');
+    else if (name !== name.trim()) err(n, 'Brand name', `has extra spaces: "${name}"`);
     else if (ctx.brand) {
-      if (name !== ctx.brand.brand_name) err(n, 'Brand name', `"${name}" khác tên brand Metricool của ${ctx.brand.id}: "${ctx.brand.brand_name}" (${ctx.brand.brand_name_source})`);
+      if (name !== ctx.brand.brand_name) err(n, 'Brand name', `"${name}" differs from the Metricool brand name of ${ctx.brand.id}: "${ctx.brand.brand_name}" (${ctx.brand.brand_name_source})`);
       tz = ctx.brand.timezone; aud = ctx.brand.audience_timezone || tz;
     } else {
       const b = known.find((x) => x.brand_name === name);
       if (b) { tz = b.timezone; aud = b.audience_timezone || tz; }
-      else if (known.length) err(n, 'Brand name', `"${name}" không khớp metricool.brand_name nào (${known.map((x) => `"${x.brand_name}"`).join(', ')}); phân biệt hoa thường và dấu cách`);
+      else if (known.length) err(n, 'Brand name', `"${name}" matches no metricool.brand_name (${known.map((x) => `"${x.brand_name}"`).join(', ')}); case and spaces matter`);
     }
-    if (tz && !validTz(tz)) { err(n, 'Brand name', `timezone "${tz}" của brand không hợp lệ`); tz = ''; }
+    if (tz && !validTz(tz)) { err(n, 'Brand name', `the brand timezone "${tz}" is invalid`); tz = ''; }
     if (!aud || !validTz(aud)) aud = tz;
     if (tz) zones.set(name, tz);
     if (!tz) tz = aud = 'Pacific/Kiritimati'; // unknown brand timezone: compare with the earliest "today" on Earth (UTC+14)
     // Date / Time
     const date = r.Date ?? '', time = r.Time ?? '';
     const dateOk = validDate(date), timeOk = validTime(time);
-    if (!dateOk) err(n, 'Date', `"${date}" không phải ngày YYYY-MM-DD hợp lệ (Metricool sẽ đặt "hôm nay giờ hiện tại")`);
-    if (!timeOk) err(n, 'Time', `"${time}" không phải giờ HH:MM:SS hợp lệ`);
+    if (!dateOk) err(n, 'Date', `"${date}" is not a valid YYYY-MM-DD date (Metricool would use "today, current time")`);
+    if (!timeOk) err(n, 'Time', `"${time}" is not a valid HH:MM:SS time`);
     if (dateOk) {
       // The row's instant on the audience's wall clock (the CSV values themselves when the zones are equal).
       const conv = timeOk && aud !== tz;
@@ -218,72 +218,72 @@ export function validateRows(rows, ctx) {
       if (timeOk && zones.has(name)) times.push({ row: n, metricool: { date, time, timezone: tz }, planned: { ...local, timezone: aud }, note: describeTimes({ ...local, timezone: aud }, { date, time, timezone: tz }) });
       const at = conv ? `${aud} (Metricool ${tz}: ${date} ${time})` : aud;
       const now = nowIn(aud, ctx.now);
-      if (local.date < now.date) err(n, 'Date', `${local.date} đã qua (hôm nay ở ${at} là ${now.date})`);
+      if (local.date < now.date) err(n, 'Date', `${local.date} is in the past (today in ${at} is ${now.date})`);
       else if (local.date === now.date) {
-        if (!ctx.allowToday) err(n, 'Date', `${local.date} là hôm nay ở ${at}; chỉ nhận ngày mai trở đi (dùng --allow-today nếu thật sự muốn)`);
-        else if (timeOk && local.time <= now.time) err(n, 'Time', `${local.time} hôm nay đã qua ở ${at} (bây giờ ${now.time})`);
+        if (!ctx.allowToday) err(n, 'Date', `${local.date} is today in ${at}; only tomorrow onwards is accepted (use --allow-today if you really want it)`);
+        else if (timeOk && local.time <= now.time) err(n, 'Time', `${local.time} today has passed in ${at} (now ${now.time})`);
       }
     }
     // Draft
-    if (!BOOL(r.Draft ?? '')) err(n, 'Draft', `"${r.Draft ?? ''}" phải là true hoặc false (viết thường)`);
+    if (!BOOL(r.Draft ?? '')) err(n, 'Draft', `"${r.Draft ?? ''}" must be true or false (lowercase)`);
     // Networks
     const on = [];
     for (const col of NETWORK_COLUMNS) {
       const v = r[col] ?? '';
       if (v === 'true') on.push(col);
-      else if (v !== '' && v !== 'false') err(n, col, `"${v}" phải là true, false hoặc trống (viết thường)`);
+      else if (v !== '' && v !== 'false') err(n, col, `"${v}" must be true, false or empty (lowercase)`);
     }
-    if (!on.length) err(n, 'networks', 'không có mạng nào true (Facebook, Instagram, ...)');
+    if (!on.length) err(n, 'networks', 'no network is true (Facebook, Instagram, ...)');
     for (const col of AI_LABEL_COLUMNS) {
       const v = r[col] ?? '';
-      if (v !== '' && v !== 'false') err(n, col, `"${v}": không gắn nhãn AI khi đăng (quy tắc người dùng); phải là false hoặc trống`);
+      if (v !== '' && v !== 'false') err(n, col, `"${v}": never label posts as AI when posting (user rule); must be false or empty`);
     }
     // Media
     const media = [];
     let gap = 0;
     for (let k = 1; k <= MAX_MEDIA; k++) {
       const url = r[pics(k)] ?? '', alt = r[alts(k)] ?? '';
-      if (!url) { if (alt) err(n, alts(k), `có alt text nhưng ${pics(k)} trống`); if (!gap) gap = k; continue; }
-      if (gap) err(n, pics(k), `${pics(gap)} trống nhưng ${pics(k)} có link (ảnh phải liền nhau từ 1)`);
+      if (!url) { if (alt) err(n, alts(k), `has alt text but ${pics(k)} is empty`); if (!gap) gap = k; continue; }
+      if (gap) err(n, pics(k), `${pics(gap)} is empty but ${pics(k)} has a link (images must be consecutive from 1)`);
       media.push(url);
-      if (/\s/.test(url)) err(n, pics(k), 'link có khoảng trắng');
+      if (/\s/.test(url)) err(n, pics(k), 'link contains spaces');
       let u = null; try { u = new URL(url); } catch {}
-      if (!u || u.protocol !== 'https:') err(n, pics(k), `"${url}" phải là link https`);
-      if (WEBP_URL.test(url)) err(n, pics(k), `link là WebP (".webp" hoặc format=webp): Metricool báo "Unsupported .webp format" (xét chuỗi trong URL, kể cả khi CDN trả JPEG); dùng PNG/JPG trên repo ảnh`);
+      if (!u || u.protocol !== 'https:') err(n, pics(k), `"${url}" must be an https link`);
+      if (WEBP_URL.test(url)) err(n, pics(k), `link is WebP (".webp" or format=webp): Metricool reports "Unsupported .webp format" (judged by the URL text, even if the CDN returns JPEG); use PNG/JPG on the image repo`);
     }
     const thumb = r['Video Thumbnail Url'] ?? '';
     if (thumb) {
       let u = null; try { u = new URL(thumb); } catch {}
-      if (!u || u.protocol !== 'https:') err(n, 'Video Thumbnail Url', `"${thumb}" phải là link https`);
-      if (WEBP_URL.test(thumb)) err(n, 'Video Thumbnail Url', 'link là WebP (".webp" hoặc format=webp; Metricool không nhận)');
+      if (!u || u.protocol !== 'https:') err(n, 'Video Thumbnail Url', `"${thumb}" must be an https link`);
+      if (WEBP_URL.test(thumb)) err(n, 'Video Thumbnail Url', 'link is WebP (".webp" or format=webp; Metricool rejects it)');
     }
     const videos = media.filter((m) => VIDEO_EXT.test(m));
-    if (videos.length && media.length > videos.length) err(n, 'Picture Url', 'trộn video và ảnh trong một bài');
-    if (videos.length > 1) err(n, 'Picture Url', 'nhiều hơn 1 video trong một bài');
+    if (videos.length && media.length > videos.length) err(n, 'Picture Url', 'video and images mixed in one post');
+    if (videos.length > 1) err(n, 'Picture Url', 'more than 1 video in one post');
     for (const col of on) {
-      if (NEEDS_MEDIA.includes(col) && !media.length) err(n, col, `${col} cần ít nhất 1 ảnh/video`);
-      if (NEEDS_VIDEO.includes(col) && !videos.length) err(n, col, `${col} cần video`);
-      if (MEDIA_LIMITS[col] && media.length > MEDIA_LIMITS[col]) err(n, col, `${col} nhận tối đa ${MEDIA_LIMITS[col]} ảnh, bài có ${media.length}`);
+      if (NEEDS_MEDIA.includes(col) && !media.length) err(n, col, `${col} needs at least 1 image/video`);
+      if (NEEDS_VIDEO.includes(col) && !videos.length) err(n, col, `${col} needs a video`);
+      if (MEDIA_LIMITS[col] && media.length > MEDIA_LIMITS[col]) err(n, col, `${col} accepts at most ${MEDIA_LIMITS[col]} images, the post has ${media.length}`);
     }
     // Text
     const text = r.Text ?? '';
-    if (!text.trim()) err(n, 'Text', 'trống');
+    if (!text.trim()) err(n, 'Text', 'empty');
     else {
       const len = Array.from(text).length;
-      for (const col of on) if (len > TEXT_LIMITS[col]) err(n, 'Text', `${len} ký tự, quá giới hạn ${col} (${TEXT_LIMITS[col]})`);
-      if (hasHidden(text)) err(n, 'Text', 'có ký tự ẩn (zero-width, NBSP, BOM, ...)');
+      for (const col of on) if (len > TEXT_LIMITS[col]) err(n, 'Text', `${len} characters, over the ${col} limit (${TEXT_LIMITS[col]})`);
+      if (hasHidden(text)) err(n, 'Text', 'has hidden characters (zero-width, NBSP, BOM, ...)');
       const ai = aiLabelHits(text);
-      if (ai.length) err(n, 'Text', `có nhãn AI (${ai.map((x) => `"${x}"`).join(', ')}): không gắn nhãn AI khi đăng (quy tắc người dùng)`);
+      if (ai.length) err(n, 'Text', `has an AI label (${ai.map((x) => `"${x}"`).join(', ')}): never label posts as AI when posting (user rule)`);
     }
     // Same brand + time + network twice
     for (const col of on) {
       const key = `${name}|${date}|${time}|${col}`;
-      if (seen.has(key)) warnings.push(`Dòng ${n} trùng brand, giờ và mạng ${col} với dòng ${seen.get(key)}.`);
+      if (seen.has(key)) warnings.push(`Row ${n} has the same brand, time and network ${col} as row ${seen.get(key)}.`);
       else seen.set(key, n);
     }
     r._media = media;
   });
-  if (new Set(zones.values()).size > 1) warnings.push(`File trộn brand khác timezone (${[...zones].map(([b, z]) => `${b}: ${z}`).join(', ')}); chưa kiểm chứng Metricool dùng timezone brand đích hay calendar đang mở (docs/metricool.md mục 6). Nên tách file theo timezone.`);
+  if (new Set(zones.values()).size > 1) warnings.push(`The file mixes brands with different time zones (${[...zones].map(([b, z]) => `${b}: ${z}`).join(', ')}); not verified whether Metricool uses the target brand time zone or the open calendar (docs/metricool.md section 6). Split the file by time zone.`);
   return { errors, warnings, times };
 }
 
@@ -409,11 +409,11 @@ function captionText(brand, post, langs, mode, separator) {
   const texts = [];
   for (const lang of langs) {
     const fileName = post.captions?.[lang];
-    if (!fileName) throw new Error(`${post.id}: catalog không có caption "${lang}".`);
+    if (!fileName) throw new Error(`${post.id}: the catalog has no caption "${lang}".`);
     const st = post.caption_status?.[lang];
-    if (st && st !== 'approved') throw new Error(`${post.id}: caption "${lang}" chưa "approved" (caption_status ${st}).`);
+    if (st && st !== 'approved') throw new Error(`${post.id}: caption "${lang}" is not "approved" yet (caption_status ${st}).`);
     const file = path.join(postFolder(brand.id, post), fileName);
-    if (!fs.existsSync(file)) throw new Error(`${post.id}: không có file ${file}.`);
+    if (!fs.existsSync(file)) throw new Error(`${post.id}: file ${file} does not exist.`);
     texts.push(cleanText(fs.readFileSync(file, 'utf8')).text);
   }
   return mode === 'one-post-bilingual' ? texts.join(separator) : texts[0];
@@ -470,7 +470,7 @@ export function assertLinked(brand) {
   try { list = metricoolBrands().brands || []; } catch {}
   const byBlog = brand.blog_id && list.find((b) => String(b.blog_id) === String(brand.blog_id));
   if (byBlog?.removed) throw new Error(`Metricool brand "${byBlog.name}" is no longer in the account: nothing is sent to it.`);
-  if (byBlog && (byBlog.skill_id !== brand.id)) throw new Error(`Brand Metricool "${byBlog.name}" không nối với bộ skill ${brand.id} (skill_id của brand Metricool khác): không gửi gì lên Metricool.`);
+  if (byBlog && (byBlog.skill_id !== brand.id)) throw new Error(`Metricool brand "${byBlog.name}" is not linked to the skill ${brand.id} (the Metricool brand has a different skill_id): nothing is sent to Metricool.`);
 }
 // Approved posts of a brand that Publish approved can still send (not on Metricool yet, with media), oldest approved first.
 // Same selection as planPosts without --posts; pipeline.mjs publish --limit N counts the stock with it across brands.
@@ -489,15 +489,15 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
   assertLinked(brand);
   const social = brand.social;
   const warnings = [], skipped = [];
-  if (!brand.audience_timezone || !validTz(brand.audience_timezone)) throw new Error(`cadence.timezone "${brand.cadence_timezone}" không hợp lệ.`);
+  if (!brand.audience_timezone || !validTz(brand.audience_timezone)) throw new Error(`cadence.timezone "${brand.cadence_timezone}" is invalid.`);
 
   // Networks and languages from enabled channels.
   const channels = (social.channels || []).filter((c) => c.enabled);
   const unknown = channels.filter((c) => !NETWORKS[String(c.network).toLowerCase()]).map((c) => c.network);
-  if (unknown.length) throw new Error(`Mạng không có cột trong template Metricool: ${unknown.join(', ')}.`);
+  if (unknown.length) throw new Error(`Networks with no column in the Metricool template: ${unknown.join(', ')}.`);
   const networkKeys = [...new Set(channels.map((c) => String(c.network).toLowerCase()))];
   const networks = [...new Set(networkKeys.map((k) => NETWORKS[k]))];
-  if (!networks.length) throw new Error(`${brand.id}: brand.json không có kênh nào enabled.`);
+  if (!networks.length) throw new Error(`${brand.id}: brand.json has no enabled channel.`);
   // Reviewer-only languages (language_policy.review_langs) are never posted: they are for the approver to read.
   const reviewOnly = reviewLanguages(social);
   const chanLangs = [...new Set(channels.flatMap((c) => [].concat(c.lang || [])))].filter((l) => !reviewOnly.includes(l));
@@ -506,9 +506,9 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
   if (args.lang && args.lang !== true) {
     langs = String(args.lang).split(',').map((s) => s.trim()).filter(Boolean); mode = langs.length > 1 ? 'one-post-bilingual' : 'single';
     const bad = langs.filter((l) => reviewOnly.includes(l));
-    if (bad.length) throw new Error(`--lang ${bad.join(',')}: ngôn ngữ chỉ để đọc (language_policy.review_langs), không đăng.`);
+    if (bad.length) throw new Error(`--lang ${bad.join(',')}: review-only language (language_policy.review_langs), never posted.`);
   }
-  if (!langs.length) throw new Error(`${brand.id}: kênh không khai báo lang.`);
+  if (!langs.length) throw new Error(`${brand.id}: the channel declares no lang.`);
   if (mode === 'single') langs = langs.slice(0, 1);
   const separator = typeof social.metricool?.bilingual_separator === 'string' ? social.metricool.bilingual_separator : '\n\n';
 
@@ -516,7 +516,7 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
   // The tool's own register (workspace/posts/<brand>/catalog.json); skill catalogs are never read for posting.
   const all = readPosts(brand.id).posts || [];
   const isSent = (p) => networkKeys.some((n) => sentNetworks(p).includes(n));
-  const sentReason = (p) => `đã gửi lên Metricool (metricool.${sentNetworks(p).join('/')}.id)`;
+  const sentReason = (p) => `already sent to Metricool (metricool.${sentNetworks(p).join('/')}.id)`;
   const wanted = args.posts && args.posts !== true ? String(args.posts).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const problems = [];
   let posts;
@@ -524,17 +524,17 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
     posts = [];
     for (const id of wanted) {
       const p = all.find((x) => x.id === id);
-      if (!p) problems.push(`${id}: không có trong sổ bài của tool.`);
+      if (!p) problems.push(`${id}: not in the tool post catalog.`);
       else if (isSent(p)) skipped.push({ post: id, reason: sentReason(p) });
-      else if (p.status !== 'approved') problems.push(`${id}: trạng thái "${p.status}", chỉ xuất bài approved.`);
-      else if (!list(p.media_url).length && !list(p.video_url).length) problems.push(`${id}: chưa có media_url/video_url (chạy host-image.mjs publish).`);
+      else if (p.status !== 'approved') problems.push(`${id}: status "${p.status}", only approved posts are exported.`);
+      else if (!list(p.media_url).length && !list(p.video_url).length) problems.push(`${id}: no media_url/video_url yet (run host-image.mjs publish).`);
       else posts.push(p);
     }
   } else {
     posts = all.filter((p) => p.status === 'approved');
     for (const p of posts.filter(isSent)) skipped.push({ post: p.id, reason: sentReason(p) });
     posts = posts.filter((p) => !isSent(p));
-    for (const p of posts.filter((x) => !list(x.media_url).length && !list(x.video_url).length)) warnings.push(`${p.id}: bỏ qua, chưa có media_url/video_url.`);
+    for (const p of posts.filter((x) => !list(x.media_url).length && !list(x.video_url).length)) warnings.push(`${p.id}: skipped, no media_url/video_url yet.`);
     posts = posts.filter((p) => list(p.media_url).length || list(p.video_url).length);
     // --limit N (Publish approved): at most N posts of the brand this run, oldest approved first.
     const limit = Number(args.limit);
@@ -546,8 +546,8 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
       posts = posts.filter((p) => keep.has(p.id));
     }
   }
-  for (const s of skipped) warnings.push(`${s.post}: bỏ qua, ${s.reason}.`);
-  if (problems.length) throw Object.assign(new Error(`Không xuất được: ${problems.join(' ')}`), { problems });
+  for (const s of skipped) warnings.push(`${s.post}: skipped, ${s.reason}.`);
+  if (problems.length) throw Object.assign(new Error(`Cannot export: ${problems.join(' ')}`), { problems });
 
   // Times: catalog schedule, --date/--time, else next cadence slot. Times of other posts (scheduled or sent) stay taken.
   const taken = new Set();
@@ -572,15 +572,15 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
     if (!when) { problems.push(`${p.id}: no posting time found (catalog schedule, best times, --date/--time).`); continue; }
     const planned = { date: when.date, time: when.time, timezone: brand.audience_timezone };
     const images = list(p.media_url), video = list(p.video_url);
-    if (images.length && video.length) { problems.push(`${p.id}: có cả media_url và video_url; Metricool không trộn ảnh với video.`); continue; }
+    if (images.length && video.length) { problems.push(`${p.id}: has both media_url and video_url; Metricool does not mix images with video.`); continue; }
     const media = video.length ? video : images;
-    if (media.length > MAX_MEDIA) { problems.push(`${p.id}: ${media.length} ảnh, Metricool nhận tối đa ${MAX_MEDIA}.`); continue; }
+    if (media.length > MAX_MEDIA) { problems.push(`${p.id}: ${media.length} images, Metricool accepts at most ${MAX_MEDIA}.`); continue; }
     const alt = list(p.media_alt ?? p.image_alt);
-    if (!alt.length) warnings.push(`${p.id}: chưa có alt text (catalog media_alt).`);
+    if (!alt.length) warnings.push(`${p.id}: no alt text yet (catalog media_alt).`);
     const texts = mode === 'separate-posts' ? langs.map((l) => ({ lang: l, text: captionText(brand, p, [l], 'single', separator) })) : [{ lang: langs.join('+'), text: captionText(brand, p, langs, mode, separator) }];
     items.push({ post: p, when, planned, media, video: video.length > 0, alt, texts, facebook_post_type: p.facebook_post_type || (video.length ? 'REEL' : 'POST') });
   }
-  if (problems.length) throw Object.assign(new Error(`Không xuất được: ${problems.join(' ')}`), { problems });
+  if (problems.length) throw Object.assign(new Error(`Cannot export: ${problems.join(' ')}`), { problems });
   return { brand, social, channels, networkKeys, networks, langs, mode, items, warnings, skipped };
 }
 
@@ -590,18 +590,18 @@ export function buildExport(args, { now = new Date(), root = settings().skillsRo
   assertLinked(brand);
   const header = templateHeader();
   const warnings = [];
-  if (!brand.enabled) warnings.push(`brand.json enabled: false (${brand.id}). Chỉ xuất file, không gửi gì.`);
-  if (!brand.brand_name) throw new Error(`Không có tên brand Metricool: thêm brand.json metricool.brand_name cho ${brand.id}.`);
-  if (!brand.brand_name_configured) warnings.push(`Brand name "${brand.brand_name}" lấy từ brief.md; nhãn trong Metricool có thể khác (vd "Dreamy Vows"). Thêm brand.json metricool.brand_name.`);
-  if (!brand.timezone || !validTz(brand.timezone)) throw new Error(`Timezone "${brand.timezone}" không hợp lệ (${brand.timezone_source}).`);
-  if (!brand.audience_timezone || !validTz(brand.audience_timezone)) throw new Error(`cadence.timezone "${brand.cadence_timezone}" không hợp lệ.`);
-  if (!brand.timezone_configured) warnings.push(`Không biết múi giờ brand trong Metricool (thêm brand.json metricool.timezone hoặc brand trong config/metricool-brands.json): tạm coi là ${brand.timezone} (cadence.timezone), KHÔNG quy đổi giờ. Metricool đọc Date/Time theo múi giờ của brand trong Metricool.`);
+  if (!brand.enabled) warnings.push(`brand.json enabled: false (${brand.id}). The file is exported only, nothing is sent.`);
+  if (!brand.brand_name) throw new Error(`No Metricool brand name: add brand.json metricool.brand_name for ${brand.id}.`);
+  if (!brand.brand_name_configured) warnings.push(`Brand name "${brand.brand_name}" is taken from brief.md; the Metricool label may differ (e.g. "Dreamy Vows"). Add brand.json metricool.brand_name.`);
+  if (!brand.timezone || !validTz(brand.timezone)) throw new Error(`Time zone "${brand.timezone}" is invalid (${brand.timezone_source}).`);
+  if (!brand.audience_timezone || !validTz(brand.audience_timezone)) throw new Error(`cadence.timezone "${brand.cadence_timezone}" is invalid.`);
+  if (!brand.timezone_configured) warnings.push(`The brand time zone in Metricool is unknown (add brand.json metricool.timezone or the brand in config/metricool-brands.json): assuming ${brand.timezone} (cadence.timezone), times are NOT converted. Metricool reads Date/Time in the brand time zone set in Metricool.`);
   const notes = [];
-  if (brand.audience_timezone !== brand.timezone) notes.push(`Giờ đăng được quy đổi tự động sang múi giờ Metricool: lên lịch theo ${brand.audience_timezone} (cadence.timezone, khách xem), ghi Date/Time theo ${brand.timezone} (${brand.timezone_source}). Gọn hơn (không bắt buộc): đặt múi giờ brand trong Metricool = ${brand.audience_timezone}.`);
+  if (brand.audience_timezone !== brand.timezone) notes.push(`Post times are converted automatically to the Metricool time zone: scheduled in ${brand.audience_timezone} (cadence.timezone, the audience), Date/Time written in ${brand.timezone} (${brand.timezone_source}). Simpler (optional): set the brand time zone in Metricool to ${brand.audience_timezone}.`);
 
   const plan = planPosts(args, { now, root, brand });
   warnings.push(...plan.warnings);
-  if (!plan.items.length) throw new Error(`${brand.id}: không có bài approved nào có media_url${plan.skipped.length ? ' chưa gửi lên Metricool' : ''}.`);
+  if (!plan.items.length) throw new Error(`${brand.id}: no approved post with a media_url${plan.skipped.length ? ' that is not on Metricool yet' : ''}.`);
   const { networks } = plan;
   const rows = [], map = [];
   for (const it of plan.items) {
@@ -622,7 +622,7 @@ export function buildExport(args, { now = new Date(), root = settings().skillsRo
       map.push({ post: it.post.id, lang: t.lang, date: mcWhen.date, time: mcWhen.time, time_source: when.source, planned, metricool: mcWhen, time_note: describeTimes(planned, mcWhen), media: media.length });
     }
   }
-  warnings.push('Đường CSV: Metricool KHÔNG chép ảnh ngoài về máy chủ của nó (saveExternalMediaFiles false): file ảnh trên repo ảnh phải còn nguyên đến khi bài đã đăng. Không gỡ file (host-image.mjs remove) trước giờ đăng.');
+  warnings.push('CSV route: Metricool does NOT copy external images to its own server (saveExternalMediaFiles false): the image files on the image repo must stay until the post is published. Do not remove files (host-image.mjs remove) before the post time.');
   return { brand, header, rows, map, networks, langs: plan.langs, mode: plan.mode, warnings, notes };
 }
 
@@ -630,13 +630,13 @@ export function buildExport(args, { now = new Date(), root = settings().skillsRo
 async function runExport(args) {
   const outFile = path.resolve(need(args, 'out'));
   const root = settings().skillsRoot;
-  if (outFile === path.resolve(root) || inside(root, outFile)) throw new Error(`--out không được nằm trong thư mục thương hiệu (${root}).`);
+  if (outFile === path.resolve(root) || inside(root, outFile)) throw new Error(`--out must not be inside the brand folder (${root}).`);
   const now = new Date();
   const x = buildExport(args, { now, root });
   const v = validateRows(x.rows, { brands: allBrands(root), brand: x.brand, allowToday: !!args['allow-today'], now });
   const checks = args['check-urls'] ? await checkMedia(x.rows, v.errors) : undefined;
   const warnings = [...x.warnings, ...v.warnings];
-  if (v.errors.length) return fail(`File không hợp lệ, KHÔNG ghi ${outFile}: ${v.errors.length} lỗi.`, { errors: v.errors, posts: x.map, warnings, url_checks: checks });
+  if (v.errors.length) return fail(`Invalid file, ${outFile} NOT written: ${v.errors.length} errors.`, { errors: v.errors, posts: x.map, warnings, url_checks: checks });
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, toMetricoolCsv(x.header, x.rows), 'utf8');
   out({
@@ -644,30 +644,30 @@ async function runExport(args) {
     timezone: x.brand.timezone, timezone_source: x.brand.timezone_source, audience_timezone: x.brand.audience_timezone, notes: x.notes, draft: false, networks: x.networks,
     languages: x.langs, language_mode: x.mode, rows: x.rows.length, posts: x.map, columns: x.header.length,
     url_checks: checks, warnings,
-    next: 'Kiểm tra bằng: node scripts/metricool-csv.mjs validate <file> --check-urls. Tool không import; người dùng tự import trong Metricool (Calendar > ⋮ > Import CSV) và KHÔNG bấm Import nếu preview còn dòng lỗi.',
+    next: 'Check with: node scripts/metricool-csv.mjs validate <file> --check-urls. The tool does not import; the user imports in Metricool (Calendar > ⋮ > Import CSV) and must NOT press Import if the preview still shows error rows.',
   });
 }
 
 export async function validateFile(file, { brandId = '', allowToday = false, checkUrls = false, now = new Date(), root = settings().skillsRoot } = {}) {
-  if (!fs.existsSync(file)) throw new Error(`Không có file ${file}`);
+  if (!fs.existsSync(file)) throw new Error(`File ${file} does not exist`);
   const raw = fs.readFileSync(file, 'utf8');
   const warnings = [], errors = [];
-  if (raw.charCodeAt(0) === 0xfeff) warnings.push('File có BOM; template của Metricool không có BOM.');
-  if (raw.includes('�')) errors.push({ row: 0, field: 'file', error: 'có ký tự U+FFFD: file không phải UTF-8 chuẩn' });
+  if (raw.charCodeAt(0) === 0xfeff) warnings.push('The file has a BOM; the Metricool template has none.');
+  if (raw.includes('�')) errors.push({ row: 0, field: 'file', error: 'contains U+FFFD: the file is not valid UTF-8' });
   const records = parseCsv(raw);
   const header = templateHeader();
   const got = records[0] || [];
   if (got.length !== header.length || got.some((h, i) => h !== header[i])) {
     const i = header.findIndex((h, k) => got[k] !== h);
-    errors.push({ row: 1, field: 'header', error: `Header khác template (${got.length}/${header.length} cột); khác đầu tiên ở cột ${i + 1}: "${got[i] ?? ''}" thay vì "${header[i] ?? ''}"` });
+    errors.push({ row: 1, field: 'header', error: `Header differs from the template (${got.length}/${header.length} columns); first difference at column ${i + 1}: "${got[i] ?? ''}" instead of "${header[i] ?? ''}"` });
     return { file, rows: Math.max(0, records.length - 1), errors, warnings };
   }
   const rows = [];
   records.slice(1).forEach((rec, i) => {
-    if (rec.length !== header.length) errors.push({ row: i + 2, field: 'row', error: `${rec.length} cột, cần ${header.length}` });
+    if (rec.length !== header.length) errors.push({ row: i + 2, field: 'row', error: `${rec.length} columns, expected ${header.length}` });
     rows.push(Object.fromEntries(header.map((h, k) => [h, rec[k] ?? ''])));
   });
-  if (!rows.length) errors.push({ row: 0, field: 'file', error: 'không có dòng bài nào' });
+  if (!rows.length) errors.push({ row: 0, field: 'file', error: 'no post rows' });
   const brands = allBrands(root);
   const brand = brandId ? findBrand(brandId, root) : null;
   const v = validateRows(rows, { brands, brand, allowToday, now });
@@ -679,9 +679,9 @@ export async function validateFile(file, { brandId = '', allowToday = false, che
 
 async function runValidate(args) {
   const file = args._[1] || (args.file !== true && args.file);
-  if (!file) throw new Error('Thiếu đường dẫn file: validate <file.csv>');
+  if (!file) throw new Error('Missing file path: validate <file.csv>');
   const r = await validateFile(path.resolve(String(file)), { brandId: args.brand && args.brand !== true ? String(args.brand) : '', allowToday: !!args['allow-today'], checkUrls: !!args['check-urls'] });
-  if (r.errors.length) return fail(`${r.errors.length} lỗi trong ${r.file}. Metricool sẽ nhập TẤT CẢ các dòng thành nháp và ngày sai thành "hôm nay giờ hiện tại": sửa hết rồi mới import.`, r);
+  if (r.errors.length) return fail(`${r.errors.length} errors in ${r.file}. Metricool would import ALL rows as drafts and wrong dates as "today, current time": fix everything before importing.`, r);
   out({ ...r, valid: true });
 }
 
@@ -691,5 +691,5 @@ if (isMain(import.meta.url)) main(async () => {
   if (cmd === 'export') {
     try { await runExport(args); } catch (e) { fail(e.message, e.problems ? { problems: e.problems } : {}); }
   } else if (cmd === 'validate') await runValidate(args);
-  else fail('Lệnh: export --brand <id> [--posts POST-01,POST-02] [--lang en] [--date YYYY-MM-DD --time HH:MM] --out <file> | validate <file> [--brand <id>] [--allow-today] [--check-urls]');
+  else fail('Usage: export --brand <id> [--posts POST-01,POST-02] [--lang en] [--date YYYY-MM-DD --time HH:MM] --out <file> | validate <file> [--brand <id>] [--allow-today] [--check-urls]');
 });

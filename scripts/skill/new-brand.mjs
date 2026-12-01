@@ -7,6 +7,6 @@ const args = process.argv.slice(2);
 const siteAt = args.indexOf('--site');
 const site = siteAt >= 0 ? args.splice(siteAt, 2)[1] : '';
 const name = args[0];
-if (!name) { console.error('LỖI Cần: node scripts/skill/new-brand.mjs "<Tên thương hiệu>" [--site https://...]'); process.exit(1); }
-try { const r = createBrand({ name, site }); console.log(`Đã tạo thương hiệu ${r.id}: ${r.dir}\nTiếp theo: Scan latest trong app (hoặc điền brief.md), rồi node scripts/skill/check-skill.mjs --brand ${r.id}`); }
-catch (e) { console.error('LỖI', e.message); process.exit(1); }
+if (!name) { console.error('ERROR Usage: node scripts/skill/new-brand.mjs "<Brand name>" [--site https://...]'); process.exit(1); }
+try { const r = createBrand({ name, site }); console.log(`Brand created ${r.id}: ${r.dir}\nNext: Scan latest in the app (or fill brief.md), then node scripts/skill/check-skill.mjs --brand ${r.id}`); }
+catch (e) { console.error('ERROR', e.message); process.exit(1); }

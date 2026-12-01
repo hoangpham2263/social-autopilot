@@ -17,7 +17,7 @@ const usedOnly = args.includes('--used-only');
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 
 const feed = readJson(path.join(dir, 'sources', 'website-products.json'), null);
-if (!feed?.products?.length) { console.error(`LỖI chưa có skills/brands/${id}/sources/website-products.json. Chạy: node scripts/skill/sync-product-links.mjs --brand ${id} (hoặc nút Scan latest > Products)`); process.exit(1); }
+if (!feed?.products?.length) { console.error(`ERROR missing skills/brands/${id}/sources/website-products.json. Run: node scripts/skill/sync-product-links.mjs --brand ${id} (or the Scan latest > Products button)`); process.exit(1); }
 const site = feed.site.replace(/\/?$/, '/');
 const cfg = { allow_types: [], allow_handles: [], deny_types: ['Digital', 'Gift Card'], deny_title: '\\b(gift ?card|test|sample|tip|shipping|insurance|sticker|swatch)\\b', price_in_caption: false, min_title_distance: 0.7, ...readJson(path.join(dir, 'rules', 'website-products.json'), {}) };
 const deny = new RegExp(cfg.deny_title, 'i');
@@ -34,7 +34,7 @@ if (fs.existsSync(postsRoot)) for (const d of fs.readdirSync(postsRoot, { withFi
 const byHandle = new Map(feed.products.map(p => [p.handle, p]));
 const typeUsed = {};
 for (const h of used) { const t = byHandle.get(h)?.type; if (t) typeUsed[t] = (typeUsed[t] || 0) + 1; }
-if (usedOnly) { console.log(`${id}: ${used.size} sản phẩm đã có bài`, JSON.stringify(typeUsed)); process.exit(0); }
+if (usedOnly) { console.log(`${id}: ${used.size} products already have posts`, JSON.stringify(typeUsed)); process.exit(0); }
 
 const allow = new Set(cfg.allow_types.map(t => t.toLowerCase()));
 const skipped = { used: 0, type: 0, deny: 0, duplicate: 0 };
@@ -80,8 +80,8 @@ for (const p of picked) {
   if (!offline) {
     try {
       const res = await fetch(`${site}products/${p.handle}.js`, { headers: { 'user-agent': 'brand-content-skills product source' } });
-      if (res.status === 404) { c.notes.push('trang sản phẩm không còn (404): bỏ ứng viên'); c.skip = true; }
-      else if (!res.ok) c.notes.push(`không đọc được chi tiết (HTTP ${res.status}); chỉ có tên và loại`);
+      if (res.status === 404) { c.notes.push('product page is gone (404): candidate dropped'); c.skip = true; }
+      else if (!res.ok) c.notes.push(`could not read the details (HTTP ${res.status}); only name and type available`);
       else {
         const j = await res.json();
         const imgs = (j.images || []).map(u => (u.startsWith('//') ? 'https:' + u : u));
@@ -92,12 +92,12 @@ for (const p of picked) {
           variant_count: (j.variants || []).length, description_text: strip(j.description).slice(0, 1800),
         };
         if (cfg.price_in_caption) c.facts.price_from_usd = Math.min(...(j.variants || []).map(v => v.price / 100));
-        else c.notes.push('giá trong feed không dùng cho caption (price_in_caption=false)');
-        if (j.available === false) { c.skip = true; c.notes.push('hết hàng/không bán: bỏ ứng viên'); }
-        if (!c.images.length) c.notes.push('feed không có ảnh');
+        else c.notes.push('feed price is not used in captions (price_in_caption=false)');
+        if (j.available === false) { c.skip = true; c.notes.push('out of stock/not for sale: candidate dropped'); }
+        if (!c.images.length) c.notes.push('feed has no images');
       }
-    } catch (e) { c.notes.push(`lỗi mạng: ${e.message}`); }
-  } else c.notes.push('--offline: chưa lấy ảnh/dữ kiện; chạy lại không kèm --offline trước khi viết bài');
+    } catch (e) { c.notes.push(`network error: ${e.message}`); }
+  } else c.notes.push('--offline: images/facts not fetched; run again without --offline before writing the post');
   c.rules = [
     'Nguồn của chính thương hiệu, không phải bài đối thủ; ảnh sản phẩm trên website là ảnh tham chiếu sản phẩm đúng dáng/vân/màu.',
     'Không chép nguyên văn mô tả trang; viết lại theo giọng bài, dữ kiện (vật liệu, kích thước, màu) chỉ lấy từ facts/mô tả trang này hoặc brief.md.',
@@ -114,5 +114,5 @@ const out = {
 const file = opt('--out', null) ? path.resolve(opt('--out')) : path.join(workspace, 'website-products', id, `candidates-${out.generated}.json`);
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
-console.log(`${id}: ${ok.length}/${limit} ứng viên website-products (đã có bài: ${used.size}; bỏ: ${JSON.stringify(skipped)}) -> ${file}`);
-for (const c of ok) console.log(`- ${c.type || '?'} | ${c.title} | ảnh ${c.images.length} | ${c.product_url}`);
+console.log(`${id}: ${ok.length}/${limit} website-products candidates (already have posts: ${used.size}; dropped: ${JSON.stringify(skipped)}) -> ${file}`);
+for (const c of ok) console.log(`- ${c.type || '?'} | ${c.title} | images ${c.images.length} | ${c.product_url}`);

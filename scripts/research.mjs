@@ -58,7 +58,7 @@ import { addPosts, knownPosts, recordProgress, readProgress, readStore, counts, 
 
 const logFile = () => path.join(workspace, 'research-log.json');
 const readLog = () => { const l = readJson(logFile(), {}); return { runs: l.runs || [], collected: l.collected || {} }; };
-export const STATES = { end: 'cuộn tới hết trang', known: 'dừng ở bài đã có trong kho', since: 'tới mốc --since', limit: 'đủ phần --max-posts của nguồn', blocked: 'bị chặn (checkpoint/captcha/đăng nhập)', partial: 'dừng giữa chừng', skipped: 'không mở: hết phần --max-posts (quota)' };
+export const STATES = { end: 'scrolled to the end of the page', known: 'stopped at a post already in the store', since: 'reached the --since date', limit: 'reached the source share of --max-posts', blocked: 'blocked (checkpoint/captcha/login)', partial: 'stopped midway', skipped: 'not opened: --max-posts share used up (quota)' };
 
 export const crawlMode = (mode = {}) => (mode.backfill ? 'backfill' : mode.full ? 'full' : 'new');
 // The smart crawl of one source, decided from its registry status (never from a user selector):
@@ -69,18 +69,18 @@ export const smartCrawl = (reg = {}) => (reg.status === 'complete' ? { crawl: 't
 export const srcMode = (run, src) => ({ ...(run?.mode || {}), ...(run?.mode?.full || run?.mode?.backfill ? {} : (src?.mode || {})) });
 // The label stored with the items: a resumed crawl brings the OLDER posts, so it counts as 'backfill' for the bounds of the source.
 export const itemCrawlMode = (run, src) => (!run?.mode?.full && !run?.mode?.backfill && src?.crawl === 'resume' ? 'backfill' : crawlMode(srcMode(run, src)));
-const seenText = (p) => (p ? [p.date || 'không rõ ngày', p.post_id ? `mã ${p.post_id}` : '', p.post_url || ''].filter(Boolean).join(', ') : 'không rõ');
+const seenText = (p) => (p ? [p.date || 'date unknown', p.post_id ? `id ${p.post_id}` : '', p.post_url || ''].filter(Boolean).join(', ') : 'unknown');
 
 // Where the crawling agent stops on a source (docs/research.md, "Khi nào dừng").
 // share: this source's part of the brand's --max-posts (start: the even split; ingest gives the exact remainder).
 export function stopRule(mode, known, share = 0, crawl = '') {
   const rules = [];
   if (crawl === 'resume' && known.count) rules.push(`resume: this source is only partly collected (${known.count} posts in the Library, oldest ${seenText(known.oldest_seen)}): scroll on to the END of the page, skipping known posts without opening them (not a stop point), collect every post that is not in known.json; when the session time budget ends first, record result --state partial (the tool saves the resume cursor, the next run continues from it)`);
-  else if (mode.backfill && known.count) rules.push(`backfill: cuộn NHANH qua các bài đã có trong known.json (không mở, không tải, chỉ đối chiếu link/mã), bắt đầu lấy khi đã qua bài cũ nhất trong kho (oldest_seen: ${seenText(known.oldest_seen)}); từ đó lấy mọi bài chưa có, cuộn tới hết trang`);
-  else if (mode.full || !known.count) rules.push(known.count ? 'cuộn tới hết trang (--full: không dừng ở bài đã có; bài đã có vẫn bị bỏ khi ingest)' : 'kho chưa có bài của nguồn này: cuộn tới hết trang');
-  else rules.push(`dừng khi gặp 3 bài liên tiếp đã có trong known.json (bài ghim đầu trang có thể cũ: bỏ qua, đi tiếp); bài mới nhất trong kho: ${known.newest_posted_date || 'không rõ ngày'}`);
-  if (mode.since) rules.push(`dừng khi tới bài đăng trước ${mode.since}`);
-  if (mode.max_posts) rules.push(`dừng sau ${share || mode.max_posts} bài mới (phần của nguồn này trong tối đa ${mode.max_posts} bài mới cho cả thương hiệu)`);
+  else if (mode.backfill && known.count) rules.push(`backfill: scroll FAST past the posts already in known.json (do not open or download, only match link/id), start collecting once past the oldest post in the store (oldest_seen: ${seenText(known.oldest_seen)}); from there take every post not in the store, scroll to the end of the page`);
+  else if (mode.full || !known.count) rules.push(known.count ? 'scroll to the end of the page (--full: do not stop at posts already in the store; those are still dropped on ingest)' : 'the store has no post of this source yet: scroll to the end of the page');
+  else rules.push(`stop at 3 consecutive posts already in known.json (a pinned post at the top may be old: skip it, keep going); newest post in the store: ${known.newest_posted_date || 'date unknown'}`);
+  if (mode.since) rules.push(`stop at posts published before ${mode.since}`);
+  if (mode.max_posts) rules.push(`stop after ${share || mode.max_posts} new posts (this source share of at most ${mode.max_posts} new posts for the whole brand)`);
   return rules.join('; ');
 }
 
@@ -89,8 +89,8 @@ export function stopRule(mode, known, share = 0, crawl = '') {
 // in the store is already older than --since.
 export function backfillSkip(mode, known, progress = {}) {
   if (!mode.backfill) return '';
-  if (progress.reached_end) return 'đã cuộn tới hết trang trước đây (reached_end): không còn bài cũ hơn';
-  if (mode.since && known.oldest_seen?.date && known.oldest_seen.date < mode.since) return `bài cũ nhất trong kho (${known.oldest_seen.date}) đã trước --since ${mode.since}`;
+  if (progress.reached_end) return 'already scrolled to the end of the page before (reached_end): no older posts';
+  if (mode.since && known.oldest_seen?.date && known.oldest_seen.date < mode.since) return `the oldest post in the store (${known.oldest_seen.date}) is already before --since ${mode.since}`;
   return '';
 }
 
@@ -227,7 +227,7 @@ function start(args, s) {
 
   const unknownPlatforms = (askedPlatforms || []).filter((p) => p !== 'none' && !DISCOVERY_PLATFORMS.includes(p) && !RETIRED_PLATFORMS.includes(p));
   const retiredNotes = [...new Set([...(disc.retired || []), ...(askedPlatforms || []).filter((p) => RETIRED_PLATFORMS.includes(p))])].map((p) => `${p}: not supported, skipped`);
-  if (unknownPlatforms.length) throw new Error(`--platforms: không biết ${unknownPlatforms.join(', ')} (chỉ ${DISCOVERY_PLATFORMS.join(', ')}, hoặc none).`);
+  if (unknownPlatforms.length) throw new Error(`--platforms: unknown ${unknownPlatforms.join(', ')} (only ${DISCOVERY_PLATFORMS.join(', ')}, or none).`);
   const skillPlatforms = disc.platforms.map((p) => p.id);
   const platformsAll = askedPlatforms ? (askedPlatforms.includes('none') ? [] : askedPlatforms.filter((p) => skillPlatforms.includes(p))) : skillPlatforms;
   const platforms = platformsAll.filter((p) => !unav[p]);
@@ -240,9 +240,9 @@ function start(args, s) {
   const srcPlatform = (x) => x.platform || platformOf({ source_url: x.url }) || '';
   const sources = noRef ? [] : all.filter((x) => (!only.length || only.includes(x.id)) && !unav[srcPlatform(x)]);
   const chromeSkipped = unavailableLines(Object.fromEntries(Object.entries(unav).filter(([id]) => platformsAll.includes(id) || all.some((x) => srcPlatform(x) === id))));
-  if (args.since !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(args.since))) throw new Error('--since cần dạng YYYY-MM-DD.');
-  if (args['max-posts'] !== undefined && !(Number.isInteger(Number(args['max-posts'])) && Number(args['max-posts']) > 0)) throw new Error('--max-posts cần số nguyên dương.');
-  if (args.full && args.backfill) throw new Error('--full và --backfill không dùng cùng lúc.');
+  if (args.since !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(args.since))) throw new Error('--since must be YYYY-MM-DD.');
+  if (args['max-posts'] !== undefined && !(Number.isInteger(Number(args['max-posts'])) && Number(args['max-posts']) > 0)) throw new Error('--max-posts must be a positive integer.');
+  if (args.full && args.backfill) throw new Error('--full and --backfill cannot be used together.');
   const mode = { since: args.since ? String(args.since) : '', max_posts: args['max-posts'] ? Number(args['max-posts']) : 100, full: !!args.full, backfill: !!args.backfill };
   const before = readJson(runFile, null);
   const progress = readProgress(brand.id).sources || {};
@@ -307,7 +307,7 @@ function start(args, s) {
   const log = readLog();
   log.runs.push({ brand: brand.id, date, started: stamp(), mode });
   writeJson(logFile(), log);
-  const next = !crawl.length && !queries.length ? 'Không còn source nào để backfill (xem run.skipped). Chạy research.mjs report.'
+  const next = !crawl.length && !queries.length ? 'No source left to backfill (see run.skipped). Run research.mjs report.'
     : `Loop: node scripts/research.mjs next --brand ${brand.id} → collect exactly that source/query with Playwright MCP (docs/research.md) → ingest → result, until next says "done" (RUNBOOK 1.2). All enabled sources first (${crawl.length}: ${crawl.map(({ x, reg }) => `${x.id} ${reg.status}`).join(', ') || 'none'}), then ${queries.length} discovery queries over ${platforms.length} platforms${discOn ? '' : ' (Discovery is off in the skill)'}.${mode.backfill ? ' Backfill: scroll fast past known posts, start collecting after oldest_seen.' : ''}`;
   out({ reused: !!before, archived, dir, run: { ...run, discovery: run.discovery ? { ...run.discovery, queries: run.discovery.queries.length } : null }, discovery: run.discovery ? { on: true, platforms, keywords, hashtags, queries: queries.length, max_per_platform: disc.max_per_platform, ...(platformsIgnored.length ? { platforms_ignored: platformsIgnored } : {}) } : null, ...(retiredNotes.length || chromeSkipped.length ? { notes: [...retiredNotes, ...chromeSkipped] } : {}), next });
 }
@@ -340,24 +340,24 @@ function readRaw(args, sourceDir) {
 // (where the agent saves downloads, <source>/raw/); anything else is dropped with the reason.
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 export function imageProblem(file, sourceDir) {
-  if (!file) return 'không có file ảnh';
-  if (!inside(sourceDir, file)) return 'ảnh phải nằm trong thư mục source của lượt này (<source>/raw/)';
-  if (!IMAGE_EXT.test(file)) return 'không phải ảnh jpg/jpeg/png/webp';
-  let st; try { st = fs.statSync(file); } catch { return 'không có file ảnh'; }
-  if (!st.isFile()) return 'không phải file';
+  if (!file) return 'no image file';
+  if (!inside(sourceDir, file)) return 'the image must be inside this run source folder (<source>/raw/)';
+  if (!IMAGE_EXT.test(file)) return 'not a jpg/jpeg/png/webp image';
+  let st; try { st = fs.statSync(file); } catch { return 'no image file'; }
+  if (!st.isFile()) return 'not a file';
   const head = Buffer.alloc(12);
   const fd = fs.openSync(file, 'r'); try { fs.readSync(fd, head, 0, 12, 0); } finally { fs.closeSync(fd); }
   const isPng = head.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   const isJpg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
   const isWebp = head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WEBP';
-  return isPng || isJpg || isWebp ? '' : 'nội dung file không phải ảnh jpg/png/webp';
+  return isPng || isJpg || isWebp ? '' : 'file content is not a jpg/png/webp image';
 }
 
 export function openRun(args, brand) {
   const date = args.date ? String(args.date) : latestRun(brand.id);
   const dir = runDir(brand.id, date || today(brand.timezone));
   const runFile = path.join(dir, 'run.json');
-  if (!date || !fs.existsSync(runFile)) throw new Error('Chưa có lượt nghiên cứu: chạy research.mjs start trước.');
+  if (!date || !fs.existsSync(runFile)) throw new Error('No research run yet: run research.mjs start first.');
   return { date, dir, runFile, run: readJson(runFile) };
 }
 
@@ -368,7 +368,7 @@ function checkImages(list, base) {
     const files = [].concat(p.images || p.image || []).filter(Boolean).map((f) => path.resolve(base, String(f)));
     const checked = files.map((f) => ({ f, bad: imageProblem(f, base) }));
     const good = checked.filter((x) => !x.bad).map((x) => x.f);
-    if (!good.length) { dropped.push({ post_url: p.post_url || '', image: [].concat(p.images || p.image || []).join(', '), reason: checked[0]?.bad || 'không có file ảnh' }); continue; }
+    if (!good.length) { dropped.push({ post_url: p.post_url || '', image: [].concat(p.images || p.image || []).join(', '), reason: checked[0]?.bad || 'no image file' }); continue; }
     posts.push({ ...p, images: good, page_pos: p.page_pos ?? pos + 1 });
   }
   return { dropped, posts };
@@ -406,9 +406,9 @@ const seenRejected = (raw, extra = {}) => (raw && !Array.isArray(raw) && Array.i
 function ingestQuery(args, brand, { dir, runFile, run }) {
   const qid = String(args.query);
   const d = run.discovery, q = d?.queries?.find((x) => x.id === qid);
-  if (!q) throw new Error(`Truy vấn "${qid}" không có trong lượt này (research.mjs next cho biết truy vấn tiếp theo).`);
+  if (!q) throw new Error(`Query "${qid}" is not in this run (research.mjs next gives the next query).`);
   const rawPath = path.join(q.dir, 'raw.json');
-  if (!fs.existsSync(rawPath)) return out({ dir, query: qid, added: 0, note: 'chưa có raw.json' });
+  if (!fs.existsSync(rawPath)) return out({ dir, query: qid, added: 0, note: 'no raw.json yet' });
   const parked = parkUndecided(brand.id, rawPath, q.dir, { source: `discovery-${q.platform}`, query: q.id, platform: q.platform, found_by: q.found_by, source_url: q.url, run: run.date });
   const raw = readJson(rawPath);
   const list = (Array.isArray(raw) ? raw : raw.posts || []).map((p) => ({ ...p, platform: q.platform, found_by: q.found_by }));
@@ -441,8 +441,8 @@ function ingest(args) {
   if (args.query && args.query !== true) return ingestQuery(args, brand, opened);
   const { dir, runFile, run } = opened;
   const productFit = brandDiscovery(brand.social).product_fit;
-  if (args.source && !run.sources.some((x) => x.id === args.source)) throw new Error(`Source "${args.source}" không có trong lượt này (chỉ source bật trong brand.json của ${brand.id}).`);
-  if (args.csv && !args.source) throw new Error('--csv cần --source.');
+  if (args.source && !run.sources.some((x) => x.id === args.source)) throw new Error(`Source "${args.source}" is not in this run (only sources enabled in brand.json of ${brand.id}).`);
+  if (args.csv && !args.source) throw new Error('--csv needs --source.');
   const mode = run.mode || {};
   // with a target the posts need a fit decision: the ones without one are parked (pending for the next run), never stored or rejected
   const parkedBy = {};
@@ -453,7 +453,7 @@ function ingest(args) {
   const report = [];
   for (const src of run.sources.filter((x) => !args.source || x.id === args.source)) {
     const raw = readRaw(args, src.dir);
-    if (!raw) { report.push({ source: src.id, added: 0, note: 'chưa có raw.json' }); continue; }
+    if (!raw) { report.push({ source: src.id, added: 0, note: 'no raw.json yet' }); continue; }
     const base = args.csv ? path.dirname(path.resolve(String(args.csv))) : src.dir;
     const avatar = args.csv ? '' : readPageAvatar(src.dir);
     if (avatar && !imageProblem(avatar, src.dir)) {
@@ -497,27 +497,27 @@ function ingest(args) {
     const unj = new Set((r.unjudged || []).map((x) => x.post_url));
     const entry = { at: stamp(), raw_posts: raw.length, already_ingested: already, kept: keptNow, unjudged: (r.unjudged || []).length, post_urls: fresh.map((p) => String(p.post_url || '')).filter((u) => u && !unj.has(u)), added: r.added, duplicates: r.duplicates, dropped: [...dropped, ...r.dropped], hidden_chars_removed: r.hidden, images_without_phash: r.unhashed };
     writeJson(logPath, { source: src.id, ingests: [...(readJson(logPath, { ingests: [] }).ingests || []), entry] });
-    report.push({ source: src.id, ...(mode.max_posts ? { kept: keptReport, summary: `kept ${keptReport} · added ${r.added.length} · duplicates ${r.duplicates.length} · rejected_off_brand ${r.rejected.length + seen.length} · unjudged ${(r.unjudged || []).length}${already ? ` · already ingested ${already}` : ''}` } : {}), added: r.added.length, unjudged: (r.unjudged || []).length, rejected_off_brand: r.rejected.length + seen.length, ...(r.rejected.length + seen.length ? { rejected_list: [...r.rejected, ...seen] } : {}), ...(already ? { already_ingested: already } : {}), new_this_crawl: src.new, ids: r.added, duplicates: r.duplicates.length, duplicate_list: r.duplicates, note: `${r.duplicates.length} bài trùng bỏ qua`, hidden_chars_removed: r.hidden, dropped: entry.dropped, ...(r.unhashed ? { images_without_phash: r.unhashed } : {}),
+    report.push({ source: src.id, ...(mode.max_posts ? { kept: keptReport, summary: `kept ${keptReport} · added ${r.added.length} · duplicates ${r.duplicates.length} · rejected_off_brand ${r.rejected.length + seen.length} · unjudged ${(r.unjudged || []).length}${already ? ` · already ingested ${already}` : ''}` } : {}), added: r.added.length, unjudged: (r.unjudged || []).length, rejected_off_brand: r.rejected.length + seen.length, ...(r.rejected.length + seen.length ? { rejected_list: [...r.rejected, ...seen] } : {}), ...(already ? { already_ingested: already } : {}), new_this_crawl: src.new, ids: r.added, duplicates: r.duplicates.length, duplicate_list: r.duplicates, note: `${r.duplicates.length} duplicate posts skipped`, hidden_chars_removed: r.hidden, dropped: entry.dropped, ...(r.unhashed ? { images_without_phash: r.unhashed } : {}),
       // --max-posts: what is left for the brand and the next source's share (a dry source leaves its share to the others).
       ...(mode.max_posts ? (() => { const used = run.sources.reduce((a, x) => a + (x.new || 0), 0), rest = run.sources.filter((x) => !x.ingested).length; return { brand_posts_left: Math.max(0, mode.max_posts - used), next_source_share: rest ? Math.ceil(Math.max(0, mode.max_posts - used) / rest) : 0 }; })() : {}) });
   }
   writeJson(logFile(), log);
   Object.assign(run, { ingested: stamp() });
   writeJson(runFile, run);
-  out({ dir, store: storeDir(brand.id), sources: report, next: 'research.mjs result --brand <id> --source <sid> --state <end|known|since|limit|blocked|partial> cho từng source đã xong; cuối cùng research.mjs report.' });
+  out({ dir, store: storeDir(brand.id), sources: report, next: 'research.mjs result --brand <id> --source <sid> --state <end|known|since|limit|blocked|partial> for each finished source; finally research.mjs report.' });
 }
 
-export const QUERY_STATES = { done: 'đã xem hết kết quả hợp', limit: 'đủ phần của truy vấn', empty: 'không có bài hợp', blocked: 'bị chặn (đăng nhập/captcha/checkpoint)', partial: 'dừng giữa chừng', skipped: 'bỏ qua' };
+export const QUERY_STATES = { done: 'went through all matching results', limit: 'reached the query share', empty: 'no matching posts', blocked: 'blocked (login/captcha/checkpoint)', partial: 'stopped midway', skipped: 'skipped' };
 // The run is done when every reference page has a result and no discovery query is pending.
 const runDone = (run) => (run.sources || []).every((x) => x.result) && !(run.discovery?.queries || []).some((q) => q.state === 'pending');
 const runStatus = (run) => (runDone(run) ? ((run.sources || []).some((x) => x.result?.state === 'blocked') || (run.discovery?.queries || []).some((q) => q.state === 'blocked') ? 'done-with-blocked' : 'done') : run.status);
 function queryResult(args, brand, runFile, run) {
   const q = run.discovery?.queries?.find((x) => x.id === String(args.query));
-  if (!q) throw new Error(`Truy vấn "${args.query}" không có trong lượt này.`);
+  if (!q) throw new Error(`Query "${args.query}" is not in this run.`);
   const state = need(args, 'state');
-  if (!QUERY_STATES[state]) throw new Error(`--state (truy vấn) phải là: ${Object.keys(QUERY_STATES).join(', ')}.`);
+  if (!QUERY_STATES[state]) throw new Error(`--state (query) must be one of: ${Object.keys(QUERY_STATES).join(', ')}.`);
   const note = args.note && args.note !== true ? cleanText(args.note).text : '';
-  if (state === 'blocked' && !note) throw new Error(`--state ${state} cần --note "<lý do>".`);
+  if (state === 'blocked' && !note) throw new Error(`--state ${state} needs --note "<reason>".`);
   if (!['blocked', 'skipped', 'partial', 'empty'].includes(state) && pendingFitOf(q.dir) > 0) throw new Error(FIT_FIRST);
   Object.assign(q, { state, label: QUERY_STATES[state], note, at: stamp() });
   // A login wall / captcha on a platform: its other queries are skipped this run (other platforms go on).
@@ -525,7 +525,7 @@ function queryResult(args, brand, runFile, run) {
   if (state === 'blocked') for (const x of run.discovery.queries) if (x.platform === q.platform && x.state === 'pending') { Object.assign(x, { state: 'skipped', label: QUERY_STATES.skipped, note: `${q.platform} blocked`, at: stamp() }); skipped.push(x.id); }
   run.status = runStatus(run);
   writeJson(runFile, run);
-  out({ query: q.id, platform: q.platform, state, label: q.label, note, kept: q.kept || 0, skipped, run_status: run.status, next: state === 'blocked' ? `${q.platform} bị chặn: không mở lại trong lượt này; research.mjs next (nền tảng khác vẫn tiếp tục).` : 'node scripts/research.mjs next' });
+  out({ query: q.id, platform: q.platform, state, label: q.label, note, kept: q.kept || 0, skipped, run_status: run.status, next: state === 'blocked' ? `${q.platform} is blocked: do not reopen it in this run; research.mjs next (other platforms continue).` : 'node scripts/research.mjs next' });
 }
 
 function result(args) {
@@ -534,11 +534,11 @@ function result(args) {
   if (args.query && args.query !== true) return queryResult(args, brand, runFile, run);
   const sid = need(args, 'source');
   const src = run.sources.find((x) => x.id === sid);
-  if (!src) throw new Error(`Source "${sid}" không có trong lượt này.`);
+  if (!src) throw new Error(`Source "${sid}" is not in this run.`);
   const state = need(args, 'state');
-  if (!STATES[state]) throw new Error(`--state phải là: ${Object.keys(STATES).join(', ')}.`);
+  if (!STATES[state]) throw new Error(`--state must be one of: ${Object.keys(STATES).join(', ')}.`);
   const note = args.note && args.note !== true ? cleanText(args.note).text : '';
-  if (state === 'blocked' && !note) throw new Error(`--state ${state} cần --note "<lý do>".`);
+  if (state === 'blocked' && !note) throw new Error(`--state ${state} needs --note "<reason>".`);
   if (run.mode?.max_posts && !['blocked', 'skipped', 'partial'].includes(state) && pendingFitOf(src.dir, src.raw_file) > 0) throw new Error(FIT_FIRST);
   if (state === 'known' && run.mode?.backfill) throw new Error('A --backfill run does not stop at known posts: use end (end of the page), since, limit, partial or blocked.');
   src.result = { state, label: STATES[state], note, ...(/time limit/i.test(note) ? { time_limited: true } : {}), reached_end: state === 'end', new: src.new || 0, new_on_top: src.new_on_top || 0, backfilled: src.backfilled || 0, at: stamp() };
@@ -581,8 +581,8 @@ function browser(args) {
   const state = need(args, 'state');
   if (!['ok', 'fail'].includes(state)) throw new Error('--state ok|fail');
   const note = args.note && args.note !== true ? cleanText(args.note).text : '';
-  if (state === 'fail' && !note) throw new Error('--state fail cần --note "<lý do>".');
-  out({ brand: args.brand && args.brand !== true ? String(args.brand) : '', browser: state, note, next: state === 'ok' ? 'node scripts/research.mjs start --brand <id> (+ OPTIONS)' : 'STOP: không mở lượt; vẫn ghi nhật ký (runlog --reason) và báo cáo.' });
+  if (state === 'fail' && !note) throw new Error('--state fail needs --note "<reason>".');
+  out({ brand: args.brand && args.brand !== true ? String(args.brand) : '', browser: state, note, next: state === 'ok' ? 'node scripts/research.mjs start --brand <id> (+ OPTIONS)' : 'STOP: do not open a run; still write the run log (runlog --reason) and report.' });
 }
 
 // kept / filtered / unfiltered of some store items; low_keep when at least LOW_KEEP.min were judged and fewer than
@@ -636,8 +636,8 @@ function researchReportBase(brandId, date) {
   const sources = run.sources.map((x) => ({
     ...filterCounts(mine(x.id)),
     id: x.id, name: x.name, url: x.url, crawl_mode: itemCrawlMode(run, run.sources.find((s) => s.id === x.id)), crawl: run.sources.find((s) => s.id === x.id)?.crawl || '', registry: (() => { const r = registryOf(brandId, x.id); return { status: r.status, posts_total: r.posts_total, new_last_run: r.new_last_run, last_run: r.last_run, resume: r.resume, reached_end_text: r.reached_end_text }; })(), new: x.new || 0, new_on_top: x.new_on_top || 0, backfilled: x.backfilled || 0,
-    state: x.result?.state || 'pending', label: x.result?.label || 'chưa xong', note: x.result?.note || '',
-    duplicates: x.duplicates || 0, duplicates_text: `${x.duplicates || 0} bài trùng bỏ qua`, reached_end: registryOf(brandId, x.id).status === 'complete', reached_end_text: registryOf(brandId, x.id).status === 'complete' ? 'có' : 'chưa',
+    state: x.result?.state || 'pending', label: x.result?.label || 'not finished', note: x.result?.note || '',
+    duplicates: x.duplicates || 0, duplicates_text: `${x.duplicates || 0} duplicate posts skipped`, reached_end: registryOf(brandId, x.id).status === 'complete', reached_end_text: registryOf(brandId, x.id).status === 'complete' ? 'yes' : 'no',
     older_posts: left(progress[x.id]), oldest_seen: progress[x.id]?.oldest_seen || null, store_items: store.items.filter((i) => i.source_id === x.id).length,
   }));
   for (const x of sources) { x.rejected_off_brand = run.sources.find((s) => s.id === x.id)?.rejected_off_brand || 0; x.unjudged = run.sources.find((s) => s.id === x.id)?.unjudged || 0; }
@@ -667,7 +667,7 @@ function clean(args) {
   const file = path.resolve(need(args, 'in'));
   const text = fs.readFileSync(file, 'utf8');
   const target = args.out ? path.resolve(String(args.out)) : path.join(workspace, 'temp', path.basename(file).replace(/(\.\w+)?$/, '.clean$1'));
-  if (target === file && !args['in-place']) throw new Error('--out trùng --in; thêm --in-place nếu muốn ghi đè.');
+  if (target === file && !args['in-place']) throw new Error('--out equals --in; add --in-place to overwrite.');
   let removed = 0, nbsp = 0, cells = 0, rows = 0, written;
   if (/\.csv$/i.test(file)) {
     const table = parseCsv(text).map((r) => r.map((c) => { const x = cleanText(c); removed += x.removed; nbsp += x.nbsp; if (x.removed || x.nbsp || x.text !== c) cells++; return x.text; }));
@@ -693,5 +693,5 @@ if (isMain(import.meta.url)) main(() => {
   if (cmd === 'chrome-record') return chromeRecord(args);
   if (cmd === 'report') { const b = loadBrand(need(args, 'brand')); return out(researchReport(b.id, args.date ? String(args.date) : '')); }
   if (cmd === 'clean') return clean(args);
-  throw new Error('Lệnh: browser | chrome-record | start | next | ingest | result | report | clean');
+  throw new Error('Commands: browser | chrome-record | start | next | ingest | result | report | clean');
 });

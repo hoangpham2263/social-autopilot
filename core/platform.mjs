@@ -46,7 +46,7 @@ export function killTree(proc) {
 // to the front.
 export function openChrome(url = "", { background = false } = {}) {
   return new Promise((resolve) => {
-    const done = (err) => resolve(err ? "Không mở được Google Chrome. Cài Google Chrome rồi thử lại." : "");
+    const done = (err) => resolve(err ? "Could not open Google Chrome. Install Google Chrome and try again." : "");
     if (onWindows) return execFile("cmd", ["/c", "start", "", "chrome", ...(url ? [url] : [])], { windowsHide: true }, done);
     execFile("open", [...(background ? ["-g"] : []), "-a", "Google Chrome", ...(url ? [url] : [])], { windowsHide: true }, done);
   });
