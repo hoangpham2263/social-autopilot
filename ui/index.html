@@ -44,7 +44,7 @@
       <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg data-icon="panelLeftClose" aria-hidden="true"></svg></button>
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
-        <span class="status-text" data-state="waiting" id="runLockPill" hidden></span>
+        <button type="button" class="run-ind" id="runLockPill" data-page-go="run" hidden><span class="run-dot" aria-hidden="true"></span><span class="run-ind-t"></span></button>
         <button class="hc has-text" id="ovSync" type="button" data-runlock-head title="Read the brand list from Metricool"><svg data-icon="refresh" aria-hidden="true"></svg><span class="lbl">Sync Metricool</span></button>
         <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg data-icon="sun" aria-hidden="true"></svg></button>
         <div class="dropdown-menu" id="usermenu">
@@ -231,7 +231,7 @@
   // Run lock: while a run started from the app is active (arState.active), writes except Stop/progress/log are refused here too (setRunLock below).
   const RUN_LOCK_MSG = "A run is active: wait for it to finish or press Stop";
   let runLocked = false;
-  const runBlocked = (url, data) => data !== undefined && runLocked && !/^\/api\/(agent-run\/stop|client-error|progress|setup-login|settings|setup)/.test(url);
+  const runBlocked = (url, data) => data !== undefined && runLocked && !/^\/api\/(agent-run\/stop|client-error|progress|setup-login|settings|setup|host-check)/.test(url);
   const call = (url, data) => runBlocked(url, data) ? Promise.resolve({ error: RUN_LOCK_MSG }) : fetch(url, data === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json", "x-sa-token": document.querySelector('meta[name="sa-token"]')?.content || "" }, body: JSON.stringify(data) }).then((r) => r.json());
   const getJson = (url) => call(url);
   const postJson = (url, data) => call(url, data);
@@ -359,7 +359,7 @@
       const posts = waiting || onMc || review || posted ? `<span class="pc">${[go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join("</span><span class=\"pc\">")}</span>` + (failed ? `<span class="pc bad-text">${failed} failed</span>` : "") + (working ? `<span class="pc muted">${working} in progress</span>` : "") : working ? `<span class="pc muted">${working} in progress</span>` : none;
       return `<div class="card ${miss.length || tips.length ? "todo" : "ok"}" data-card="${esc(m.name)}">
         <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}</h3><span class="status-text" data-state="${miss.length ? "error" : tips.length ? "waiting" : "ok"}"><span class="dot ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" aria-hidden="true"></span>${miss.length ? "Needs setup" : tips.length ? "Ready, notes" : "Ready"}</span></div>
-        <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)}</span>`).join(" ") || "<span class=\"muted\">No channels</span>"}</div>
+        <div class="card-sub">${[...new Set([...arr(m.networks), ...arr(s?.channels)].map((x) => String(x).toLowerCase()))].map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)}</span>`).join(" ") || "<span class=\"muted\">No channels</span>"}</div>
         <dl class="kv">
           ${x ? `<dt>Posts</dt><dd class="pcs">${posts}</dd>` : ""}
           ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return `<dt>Next post</dt><dd>${next ? esc(String(next).replace("T", " ").slice(0, 16)) : "<span class=\"muted\">None</span>"}</dd>`; })()}
@@ -1172,15 +1172,15 @@
   function arDraw() {
     const r = arState, claude = runAllowed();
     syncRunUi(); try { blDraw(); } catch {}
-    const busy = !!r?.active, noCli = r && (agyPicked() ? r.agy && !r.agy.found : r.cli && !r.cli.found);
+    const busy = !!r?.active, scan = !!SK.status?.busy, scanWhy = "A skill scan is running: wait for it to finish", noCli = r && (agyPicked() ? r.agy && !r.agy.found : r.cli && !r.cli.found);
     // No brand to run for: the chosen brand is not usable, or (All) no brand is usable.
     const noBrand = runData?.brands && !arr(runData.brands).some((x) => x.usable && (!brandPick.length || brandPick.includes(x.id)));
-    setDisabled($("#prRunNow"), busy || noCli || !claude || !!prBlock || noBrand, prBlock ? prBlock : busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : noBrand ? "No usable brand: link a skill on Overview first" : `Choose the Claude Code or Antigravity Agent`);
+    setDisabled($("#prRunNow"), busy || scan || noCli || !claude || !!prBlock || noBrand, prBlock ? prBlock : busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : scan ? scanWhy : noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : noBrand ? "No usable brand: link a skill on Overview first" : `Choose the Claude Code or Antigravity Agent`);
     // Continue the previous run (GET /api/agent-run resume): enabled only when the last run stopped / failed midway; same inputs, only the missing work.
-    { const rs = r?.resume, ok = !!rs?.available && !busy && !noCli && claude, btn = $("#prResume");
+    { const rs = r?.resume, ok = !!rs?.available && !busy && !scan && !noCli && claude, btn = $("#prResume");
       const what = rs?.available ? rs.redo ? `${redoRunName(rs.redo)} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : `${{ research: "Research", create: "Create & publish", publish: "Publish approved" }[rs.mode] || rs.mode}${rs.brands?.length ? " · " + rs.brands.join(", ") : ""} · ${(AR_CHIP[rs.status]?.[0] || rs.status).toLowerCase()} ${when(rs.ended)}` : "";
       btn.hidden = !rs?.available;
-      setDisabled(btn, !ok, busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : rs?.available ? (noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : "Choose the Claude Code or Antigravity Agent") : "No stopped run to continue: the last run finished or none was started from the app");
+      setDisabled(btn, !ok, busy ? `A ${r.mode} run is active (started ${clock(r.started)})` : scan ? scanWhy : rs?.available ? (noCli ? (agyPicked() ? "Antigravity CLI (agy) not found: install it or add it to PATH" : "Claude CLI not found: set claudeCli.command in workspace/settings.json") : "Choose the Claude Code or Antigravity Agent") : "No stopped run to continue: the last run finished or none was started from the app");
       if (ok) btn.title = `Continues the previous run with the same options, without redoing finished work: ${what}`; }
     { const st = stockInfo(); if (st.zero) setDisabled($("#prRunNow"), true, st.msg); }
     // Flow run whose Flow account is not signed in to the chosen profile: blocked (a warning alone never blocks).
@@ -1340,7 +1340,7 @@
   const RUN_LOCK_BANNER = "A run is active \u2014 controls are locked until it finishes. Stop is available in the Run tab.";
   const RUN_LOCK_RUN_SEL = "#page-run button, #page-run input, #page-run select, #page-run textarea";
   const RUN_LOCK_KEEP = "#prStop, #prAgentRun, #prAgentRun *, #runLockBar";
-  const RUN_LOCK_DATA_SEL = "[data-runlock], #brandSave, #addSrc, [data-install], [data-rmsrc], [data-recrawl], [data-accept], [data-dismiss], [data-confirm], [data-act=approve], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-act=unreview], [data-restore], [data-reject]";
+  const RUN_LOCK_DATA_SEL = "[data-runlock], #brandSave, #addSrc, [data-install], [data-rmsrc], [data-recrawl], [data-accept], [data-dismiss], [data-confirm], [data-act=approve], [data-act=drop], [data-act=cancel], [data-act=cancel-go], [data-act=unreview], [data-restore], [data-reject], [data-act=rehost], #drRehostAll, #drFixBad, [data-sk-scan], [data-sk-accept], [data-sk-discard], [data-sk-save-site], [data-df-accept], [data-df-discard], [data-ab-go], #ovScanAll, #blVisit, [data-login], #prBrowserLogin, #prChromeInstall, #prTokenSave"; // = what the server or call() refuses during a run: skill scan/accept, resend images, login browser
   const RUN_LOCK_HEAD_SEL = "header .reload, header .config, header [data-runlock-head]";
   let arFails = 0;
   const runGuard = () => { if (!runLocked) return false; toast(RUN_LOCK_MSG); return true; };
@@ -1365,12 +1365,30 @@
     }
     for (const d of $$("details.run-locked")) d.classList.remove("run-locked");
   }
+  // Top bar indicator (always visible while something runs): what runs + on what + progress + time, from data the page already polls (agent-run status, run-progress, skill scan status). Click = the Run page.
+  const IND_MODE = { research: "Research", create: "Create & publish", publish: "Publish approved" };
+  const SCAN_PHASE = { writing: "writing draft", products: "products", crawling: "crawling site" };
+  function runIndicator() {
+    const r = arState, cur = SK.status?.current;
+    if (runLocked && r?.active) {
+      const what = r.redo ? redoRunName(r.redo) : IND_MODE[r.mode] || r.mode || "Run";
+      const bs = arr(r.brands), who = bs.length > 2 ? bs.length + " brands" : bs.join(", ");
+      const rc = rpState && rpState.started === r.started ? rpText(rpState) : "";
+      const secs = r.started ? Math.max(0, Math.round((Date.now() - Date.parse(r.started)) / 1000)) : 0;
+      return { text: [what, who, rc, arMmss(secs)].filter(Boolean).join(" · "), page: "run" };
+    }
+    if (SK.status?.busy) {
+      const secs = cur?.at ? Math.max(0, Math.round((Date.now() - Date.parse(cur.at)) / 1000)) : 0;
+      return { text: ["Scan latest", cur?.id, SCAN_PHASE[cur?.phase] || "crawling site", cur?.at ? arMmss(secs) : ""].filter(Boolean).join(" · "), page: "" };
+    }
+    return null;
+  }
   function runLockBanner() {
     const bar = $("#runLockBar"), pill = $("#runLockPill"); if (!bar || !pill) return;
-    const secs = arState?.started ? Math.max(0, Math.round((Date.now() - Date.parse(arState.started)) / 1000)) : 0;
-    const onRun = !$("#page-run").hidden;
-    bar.hidden = !(runLocked && onRun); pill.hidden = !(runLocked && !onRun);
-    if (runLocked) { bar.textContent = RUN_LOCK_BANNER; const rc = rpState && rpState.started === arState?.started ? rpText(rpState) : ""; pill.textContent = "Run active \u00b7 " + arMmss(secs) + (rc ? " \u00b7 " + rc : "") + " \u00b7 controls locked"; pill.title = RUN_LOCK_BANNER; }
+    const onRun = !$("#page-run").hidden, ind = runIndicator();
+    bar.hidden = !(runLocked && onRun); pill.hidden = !ind;
+    if (ind) { const t = pill.querySelector(".run-ind-t"); if (t.textContent !== ind.text) t.textContent = ind.text; pill.title = ind.text + (ind.page ? " (open the Run page)" : ""); pill.dataset.go = ind.page; }
+    if (runLocked) bar.textContent = RUN_LOCK_BANNER;
   }
   function setRunLock(on) {
     on = !!on; if (on === runLocked) { runLockBanner(); return; }
@@ -1382,7 +1400,9 @@
   function runLockSync() { setRunLock(!!arState?.active && arFails < 3); }
   { let queued = false;
     new MutationObserver(() => { if (!runLocked || queued) return; queued = true; queueMicrotask(() => { queued = false; applyRunLock(); }); }).observe(document.body, { childList: true, subtree: true }); }
-  setInterval(() => { if (runLocked) runLockBanner(); }, 1000);
+  setInterval(() => { if (runLocked || SK.status?.busy) runLockBanner(); }, 1000);
+  SK.onChange(() => { runLockBanner(); try { arDraw(); } catch {} });
+  $("#runLockPill").addEventListener("click", () => { const g = $("#runLockPill").dataset.go; if (g) $(`[data-page="${g}"]`)?.click(); });
   document.addEventListener("click", (e) => {
     if (runLocked && e.target.closest?.("#page-run .field details > summary")) { e.preventDefault(); e.stopPropagation(); return; } // pickers cannot be opened
     if (e.target.closest?.("[data-page], #home")) setTimeout(runLockBanner, 0);
