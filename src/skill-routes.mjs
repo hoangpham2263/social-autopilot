@@ -18,7 +18,7 @@ export function createSkillRoutes({ agentRun, discovered, clearCache, getSetting
 
   async function background(id, parts) {
     try {
-      const r = await crawlPhase({ id, parts, delayMs: Number(process.env.SA_SKILL_SCAN_DELAY_MS) || undefined, maxPages: Number(process.env.SA_SKILL_SCAN_MAX_PAGES) || undefined, step: (phase) => { if (crawling) crawling.phase = phase; } });
+      const r = await crawlPhase({ id, parts, delayMs: Number(process.env.SA_SKILL_SCAN_DELAY_MS) || undefined, maxPages: Number(process.env.SA_SKILL_SCAN_MAX_PAGES) || undefined, step: (phase, detail) => { if (crawling) { crawling.phase = phase; crawling.detail = detail || crawling.detail || ""; } } });
       if (!r.needs_agent) { clearCache(); return; }
       if (dry()) {
         if (crawling) crawling.phase = "writing";

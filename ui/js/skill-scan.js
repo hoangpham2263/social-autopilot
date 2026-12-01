@@ -20,7 +20,7 @@ window.createSkillScan = function (ctx) {
     const h = Math.round(m / 60); if (h < 36) return h + " h ago";
     return Math.round(h / 24) + " days ago";
   };
-  const phaseText = (c) => (c?.phase === "writing" ? "Writing the draft (the agent reads the pages and updates the files)…" : c?.phase === "products" ? "Products refreshed, next step…" : "Crawling the website (a few pages, one at a time)…");
+  const phaseText = (c) => (c?.phase === "writing" ? "Writing the draft (the agent reads the pages and updates the files)…" : c?.phase === "products" ? "Products refreshed, next step…" : (c?.detail || "Crawling the website (page by page, politely)…"));
 
   async function load() {
     const r = await getJson("/api/skill/status").catch(() => null);

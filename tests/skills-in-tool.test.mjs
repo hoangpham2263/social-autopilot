@@ -176,7 +176,7 @@ test('crawl: robots.txt obeyed, one request at a time with a pause, page cap, sn
   assert.equal(r.robots.fetched, true);
   assert.ok(!hits.includes('/pages/private'), 'a disallowed page is never requested');
   assert.equal(r.requests, 2, 'page cap');
-  assert.ok(!hits.includes('/policies/shipping-policy'), 'nothing past the cap');
+  assert.ok(!hits.includes('/policies/refund-policy'), 'nothing past the cap');
   assert.ok(sleeps.length >= 1 && sleeps.every((n) => n > 0), 'a pause between requests');
   assert.equal(r.products.products, 2); assert.equal(r.products.collections, 1);
   assert.equal(r.feed.products[0].price_from, 49); assert.equal(r.feed.products[0].price_to, 79); assert.equal(r.feed.products[1].available, false);

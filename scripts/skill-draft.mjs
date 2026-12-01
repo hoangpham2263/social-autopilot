@@ -150,14 +150,16 @@ export async function crawlPhase({ id, parts = PARTS, fetchImpl, delayMs, maxPag
   const draft = { id, ts, parts, status: 'crawling', created: new Date().toISOString(), site };
   writeJson(path.join(dir, 'draft.json'), draft); patchState(id, { running: { ts, parts, phase: 'crawling', at: draft.created } });
   step('crawling');
-  const r = await scanSite({ site, parts, outDir: dir, postsRoot: postsDir(id), fetchImpl, delayMs, maxPages, sleep, log });
+  // social profile links the person already typed in the brand (channels[].url), read together with the ones found on the website
+  const socialUrls = {}; for (const ch of readJson(path.join(brandDirOf(id), 'brand.json'), {}).channels || []) if (ch?.network && /^https?:\/\//.test(ch.url || '')) socialUrls[ch.network] ||= ch.url;
+  const r = await scanSite({ site, parts, outDir: dir, postsRoot: postsDir(id), socialUrls, fetchImpl, delayMs, maxPages, sleep, log, progress: (t) => step('crawling', t) });
   const applied = {};
   if (parts.includes('products')) {
     try { applied.products = applyProducts(id, r.feed, ts); } catch (e) { applied.products_error = e.message; }
     step('products');
   }
   const needsAgent = parts.some((p) => p !== 'products') && !!r.facts;
-  const crawl = { requests: r.requests, pages: r.pages.length, skipped: r.skipped.length, robots: r.robots, products: r.products || null };
+  const crawl = { requests: r.requests, pages: r.pages.length, skipped: r.skipped.length, robots: r.robots, products: r.products || null, sitemap: r.sitemap || null, social_readable: r.voice?.readable_sources ?? null };
   const base = {}; for (const f of GENERATED_FILES) base[f] = sha(read(path.join(brandDirOf(id), f)) ?? '');
   writeJson(path.join(dir, 'base.json'), base);
   writeJson(path.join(dir, 'draft.json'), { ...draft, status: needsAgent ? 'writing' : 'done', crawl, applied });
@@ -165,35 +167,26 @@ export async function crawlPhase({ id, parts = PARTS, fetchImpl, delayMs, maxPag
   return { ts, dir, parts, needs_agent: needsAgent, applied, crawl };
 }
 
-// ----- the agent prompt (server-built; the UI has no prompt text) -----
+// ----- the agent prompt: prompts/skill-scan.md filled with this scan's paths (server-built; the UI has no prompt text) -----
+export const SCAN_STEPS = {
+  store: 'STORE INFO: from the static pages, facts.json (`mentions` are candidates, verify on the page) and sitemap.json refresh brief.md section 1 (Website, industry, market only when the site says it), section 2 (tagline and promise only when the site states them, word for word), section 6 (shipping, returns, warranty, payment, production time, policies: each fact with its page URL and date in brackets), section 7 (contact email/phone and the social links; mirror a social link into brand.json channels[].url only for a network that is already listed there), sections 12 and 13 (what is now sourced, what is still missing, what the scan did not cover).',
+  voice: 'BRAND VOICE: section 5 of this prompt, written into brief.md section 2 (core values), 3 (personality, Nên/Tránh, words not to use, sample sentences with URLs, confidence line), 4 (customers and occasions) and 8 (fixed hashtag, emoji, CTA direction); in brand.json only these fields: {{GENERATED}}.',
+  products: 'PRODUCTS: the product list was already refreshed by the tool (products.json). Refresh brief.md section 5 (categories, materials, size and price reference) from products.json and product-details.json (section 7 of this prompt).',
+};
+const metricoolBlog = (id) => { try { return String((metricoolBrands().brands || []).find((b) => b.skill_id === id)?.blog_id || ''); } catch { return ''; } };
+const metricoolText = (blog, crawl) => blog
+  ? `This brand is linked to Metricool (blogId ${blog}). If a Metricool connector is available, READ its already published posts of that blogId only: getScheduledPosts for the last 90 days (published ones), and getAnalyticsDataByMetrics only if you need engagement numbers. Keep at most 40: caption text, network, date, hashtags, engagement if given, and mark each post origin "tool" when its text matches a post in social-posts.json posts[] with origin tool, else "human". Save them as ${path.join(crawl, 'metricool-posts.json')} {"source":"metricool","blog_id":"${blog}","posts":[...]} . You may ONLY read: never create, update, schedule or delete anything on Metricool, never use another blogId. No connector, the brand not found, or no posts: write nothing and report "not in metricool" in section 13.`
+  : 'This brand has no Metricool blogId in the tool: skip this step and report "not in metricool" in section 13.';
 export function buildPrompt({ id, ts, parts }) {
   const dir = brandDirOf(id), core = coreDirOf(), d = path.join(draftsDir(id), ts), files = path.join(d, 'files'), crawl = path.join(d, 'crawl');
   const name = readJson(path.join(dir, 'brand.json'), {}).brand || id;
   fs.mkdirSync(files, { recursive: true });
   for (const f of GENERATED_FILES) { const t = read(path.join(dir, f)); if (t !== null) { fs.mkdirSync(path.dirname(path.join(files, f)), { recursive: true }); fs.writeFileSync(path.join(files, f), t); } }
-  const gens = (() => { const a = readJson(path.join(dir, 'brand.json'), {})._generated; return Array.isArray(a) && a.length ? a : DEFAULT_GENERATED_JSON; })();
-  const part = {
-    store: 'STORE INFO: from the page snapshots refresh brief.md section 1 (Website, industry, market only when the site says it), section 2 (tagline and promise only when the site states them, word for word), section 6 (shipping, returns, warranty, payment, policies: facts with the page URL and date in brackets), section 7 (contact email/phone and the social links; mirror a social link into brand.json channels[].url only for a network that is already listed there), section 12 and 13 (what is now sourced, what is still missing).',
-    voice: 'BRAND VOICE: from the site\'s own wording (facts.json, the About/Home snapshots) and the brand\'s recent posts (social-posts.json, read only) refresh brief.md section 2 (core values), 3 (personality, Nên/Tránh, words not to use), 4 (customers and occasions) and 8 (fixed hashtag, CTA direction); and in brand.json only these fields: ' + gens.join(', ') + '.',
-    products: 'PRODUCTS: the product list was already refreshed by the tool (products.json in the snapshots). Only refresh brief.md section 5 (categories, materials, size and price reference) from it and from the product pages in the snapshots.',
-  };
-  const text = [
-    `TASK: Refresh the skill of the brand "${name}" (${id}) from the newest information on its own website. Parts: ${parts.join(', ')}. You only read files and write files: no browser, no Metricool, no posting, no images, no network.`,
-    `TOOL: ${toolRoot}`,
-    `CORE (read only, never edit): ${path.join(core, 'SKILL.md')}, ${path.join(core, 'references')}, the form to keep: ${path.join(core, 'templates', 'brief.md')} and ${path.join(core, 'templates', 'brand.json')}.`,
-    `CURRENT brand files (read only): ${path.join(dir, 'brief.md')}, ${path.join(dir, 'brand.json')}, ${path.join(dir, 'context.md')}, ${path.join(dir, 'rules')}${path.sep} (rules/manual.md is hand-written: read it and follow it, NEVER change it).`,
-    `WEBSITE SNAPSHOTS (read only, fetched ${ts.slice(0, 10)}): ${path.join(crawl, 'facts.json')}, ${path.join(crawl, 'pages')}${path.sep}*.txt, ${path.join(crawl, 'products.json')}, ${path.join(crawl, 'social-posts.json')}.`,
-    `WRITE ONLY in this working copy (it already holds the current files): ${files}${path.sep} : brief.md, context.md, brand.json, and optionally sources/policies/NN-topic-en.txt or sources/brand/NN-topic-en.txt (plain text taken from a snapshot). Never write anywhere else.`,
-    'WHAT TO DO:',
-    ...parts.map((p, i) => `${i + 1}. ${part[p]}`),
-    `${parts.length + 1}. context.md: rewrite it as a short summary (at most 30 lines) of the current state of the brand for later prompts: what it sells, price range, shipping and returns in one line each, tone, the date of this scan (${today()}).`,
-    'RULES (the tool checks them and restores what breaks them):',
-    '- Only facts that appear in the snapshots or in the current files. Unknown stays empty or "chưa có". Two sources that disagree: leave the old line and list the conflict in brief.md section 13 (Còn thiếu); never pick one silently.',
-    '- brief.md keeps ALL headings and their order, exactly as in templates/brief.md; sections 10 and 11 and any <!-- manual:start --> ... <!-- manual:end --> block are not yours: do not touch them. Update the "Cập nhật:" date line.',
-    '- brand.json: valid JSON, same keys; change only the fields listed above, never enabled, channels[].enabled, cadence, metricool, product_images, caption_rules. No tokens or passwords anywhere.',
-    '- Never copy competitor or third-party text; write in the language the file already uses.',
-    `When done, reply with at most five lines saying what you changed and what is still missing. The tool validates (check-skill), shows the difference and waits for the person to Accept.`,
-  ].join('\n');
+  const gens = (() => { const a = readJson(path.join(dir, 'brand.json'), {})._generated; return Array.isArray(a) && a.length ? a : DEFAULT_GENERATED_JSON; })().join(', ');
+  const fill = (t, v) => t.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in v ? v[k] : m));
+  const vars = { BRAND: name, ID: id, PARTS: parts.join(', '), PARTS_DONE: parts.join(', '), DATE: ts.slice(0, 10), TODAY: today(), TOOL: toolRoot, CORE: core, CORE_SKILL: path.join(core, 'SKILL.md'), CORE_REFS: path.join(core, 'references') + path.sep, CORE_BRIEF: path.join(core, 'templates', 'brief.md'), CORE_JSON: path.join(core, 'templates', 'brand.json'), BRAND_FILES: ['brief.md', 'brand.json', 'context.md'].map((f) => path.join(dir, f)).join(', '), BRAND_RULES: path.join(dir, 'rules') + path.sep, STYLE_SAMPLES: path.join(dir, 'sources', 'brand', 'style-samples.txt'), BRAND_DIR: dir, CRAWL: crawl + path.sep, FILES: files + path.sep, GENERATED: gens, METRICOOL: metricoolText(metricoolBlog(id), crawl) };
+  vars.STEPS = parts.map((p, i) => `${i + 1}. ${fill(SCAN_STEPS[p], vars)}`).join('\n');
+  const text = fill(fs.readFileSync(path.join(toolRoot, 'prompts', 'skill-scan.md'), 'utf8'), vars);
   fs.writeFileSync(path.join(d, 'prompt.txt'), text);
   return text;
 }
