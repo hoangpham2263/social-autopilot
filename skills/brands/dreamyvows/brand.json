@@ -120,9 +120,9 @@
   "product_images": {
     "sources": [
       {
-        "kind": "builder-mockup",
-        "path": "sources/inputs/",
-        "note": "mockup chụp từ builder https://dreamyvows.com/ (32 font, 18 màu), lưu theo từng việc <id-việc>/"
+        "kind": "store",
+        "path": "https://dreamyvows.com/",
+        "note": "ảnh/mockup sản phẩm trên website (builder: 32 font, 18 màu)"
       },
       {
         "kind": "real-photos",
