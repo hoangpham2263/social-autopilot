@@ -128,21 +128,6 @@
         "note": "ảnh sản phẩm trên store"
       },
       {
-        "kind": "import",
-        "path": "local/import/",
-        "note": "đường dẫn tính từ gốc skill (brand-content-skills); ảnh nhập sản phẩm, chỉ ở máy"
-      },
-      {
-        "kind": "product-review",
-        "path": "C:/hoangpq/tools/product-review",
-        "note": "app Product Review (cổng 8775)"
-      },
-      {
-        "kind": "product-video",
-        "path": "C:/hoangpq/tools/product-video",
-        "note": "app Product Video (ho-so.json, quy trình G)"
-      },
-      {
         "kind": "real-photos",
         "path": "assets/photos/",
         "note": "chưa có ảnh thật"

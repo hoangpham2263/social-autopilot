@@ -76,7 +76,7 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 ## 9. Hình ảnh
 - Logo: assets/logo/ (grenheim-logo.svg gốc; grenheim-logo-stacked-green.png biểu tượng + chữ xanh đậm; grenheim-logo-primary-white-2048.png bản trắng)
 - Ảnh đại diện, ảnh bìa các kênh: assets/social/facebook/ (avatar.png; cover.png nền xanh đậm, đang dùng, người dùng xác nhận 2026-11-06). Kênh khác chưa có.
-- Ảnh thật có sẵn: assets/photos/ (chưa có; ảnh trong inputs/brand-story-real-photos-20261104/ là ảnh Pexels)
+- Ảnh thật có sẵn: assets/photos/ (chưa có)
 
 ## 10. Quy tắc riêng sản phẩm
 - Cảnh dùng mẫu: về nhà, sắp đồ, ngồi đọc, đón bạn bè ghé nhà, sắp góc đọc; cảnh buổi sáng theo trình tự thức dậy, ghé gương/chậu rửa, chuẩn bị ra ngoài
