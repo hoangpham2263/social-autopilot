@@ -63,6 +63,7 @@
     <section class="page-header"><div><h1>Overview</h1></div><div class="page-actions"><button class="btn" type="button" id="ovScanAll" title="Scan every brand that is Outdated, one after the other"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan all outdated</button><button class="btn primary" type="button" id="ovAddBrand" title="Create a brand from the CORE templates and run its first scan"><svg data-icon="plus" class="ico" aria-hidden="true"></svg>Add brand</button></div></section>
     <div id="ovStats"></div>
     <section class="card plats"><header><h2>Research</h2></header><section><div class="plat-row" id="ovPlat"></div></section></section>
+    <section class="card plats"><header><h2>Publish</h2></header><section><div class="plat-row" id="ovPub"></div></section></section>
     
     <div class="card skill-add" id="ovAddPanel" hidden></div>
     <div class="meta" id="ovSynced"></div>
@@ -302,9 +303,10 @@
     if (q.error) { $("#ovList").innerHTML = errLine(q.error); return; }
     if (b.error) { $("#ovList").innerHTML = errLine(b.error); return; }
     if (b.brands) brandData = b;
+    renderPublish(b);
     const num = (o, k) => o?.[k] || 0;
     const NET = { facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok", linkedin: "LinkedIn", twitter: "X", threads: "Threads", pinterest: "Pinterest", gmb: "Google Business" };
-    const net = (n) => NET[n] || n;
+    const net = (n) => NET[n] || brandData.network_table?.[n]?.label || n;
     const mcBrands = arr(b.metricool?.brands).filter((m) => !m.removed).sort((x, y) => byName(x.name, y.name));
     // Metricool is the source of brands: every brand without a skill folder gets one (disabled until its first scan is accepted), then the page reloads once.
     if (!mapTried && mcBrands.some((m) => !m.skill_id)) { mapTried = true; const mr = await postJson("/api/skill/map-brands", {}).catch(() => ({})); if (arr(mr.created).length || arr(mr.linked).length) return loadOverview(); }
@@ -328,6 +330,7 @@
     const tipsOf = (m) => {
       const s = skills[m.skill_id || ""], out = [];
       if (!s) return out;
+      for (const [n, m2] of Object.entries(s.channel_missing || {})) out.push(`${net(n)}: set ${m2.join(", ")} (Edit, Post to); posts skip ${net(n)} until then`);
       if (!arr(s.sources).length && s.discovery_enabled) out.push("No fixed sources: Research finds posts by keywords and hashtags (discovery). Run Research first, Create uses the posts it keeps in the Library");
       // The Metricool brand's timezone (synced) should be the audience timezone the skill plans in (cadence.timezone). The tool plans in the skill's timezone, so it is only how Metricool shows the time.
       if (m.timezone && s.timezone && m.timezone !== s.timezone) out.push(`Metricool shows times in ${m.timezone} (the tool plans in ${s.timezone}): change the brand timezone in Metricool, posts are not blocked`);
@@ -401,10 +404,14 @@
     const skillPerDay = Number.isInteger(cad.posts_per_day) && cad.posts_per_day > 0 ? cad.posts_per_day : Number.isInteger(cad.posts_per_week) && cad.posts_per_week > 0 ? Math.ceil(cad.posts_per_week / 7) : 1;
     const off = new Set(arr(ov.sources_disabled)), sugs = arr(ov.suggested);
     const skillOff = skill.enabled !== true;
-    const CHAN_NAME = { facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok", linkedin: "LinkedIn", twitter: "X", threads: "Threads", pinterest: "Pinterest", gmb: "Google Business" };
+    const NT = brandData.network_table || {}; // the capability table (scripts/networks.mjs): label, supported, config fields, hint
+    const CHAN_NAME = Object.fromEntries(Object.entries(NT).map(([k, v]) => [k, v.label]));
     const mcBrand = arr(brandData.metricool?.brands).find((m) => m.skill_id === id);
     const chanList = arr(mcBrand?.networks).length ? arr(mcBrand.networks) : ["facebook", "instagram"];
-    const chanOn = arr(ov.channels).length ? arr(ov.channels) : chanList.filter((n) => n === "facebook" || n === "instagram"); // default: every connected network
+    const SENDABLE = Object.keys(NT).filter((k) => NT[k].supported);
+    const chanOn = arr(ov.channels).length ? arr(ov.channels) : chanList.filter((n) => n === "facebook" || n === "instagram"); // default: Facebook + Instagram; every other network only when ticked
+    const chSet = (n, k) => ov.channel_settings?.[n]?.[k] ?? arr(skill.channels).find((c) => c?.network === n)?.[k] ?? "";
+    const chanCfg = (n) => arr(NT[n]?.config).map((f) => `<label class="cfg" title="${esc(f.label)}"><span class="meta">${esc(f.label)}</span> ${f.type === "select" ? `<select class="fCfg" data-net="${n}" data-key="${f.key}"><option value="">${f.required ? "Choose…" : "Default"}</option>${f.options.map(([v, t]) => `<option value="${esc(v)}"${String(chSet(n, f.key)) === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<input class="fCfg" data-net="${n}" data-key="${f.key}" type="text" value="${esc(chSet(n, f.key))}" placeholder="${f.required ? "required" : "optional"}" style="width:11rem">`}</label>`).join("");
     $("#brandTitle").textContent = skill.brand || id;
     const regs = r.registry || {};
     const blPlat = (x) => { const p = String(x?.platform || "").toLowerCase(); return BL_NAMES[p] ? p : PLATS.find((q) => String(x?.url || "").includes(q)) || ""; };
@@ -420,7 +427,7 @@
       <div class="fields">
         <div class="field"><label for="fPpd" title="Posts every day; times are chosen automatically (Metricool best times). Empty = the skill's value (${esc(skillPerDay)})">Posts per day</label><input type="number" id="fPpd" min="1" max="20" step="1" placeholder="${esc(skillPerDay)}" value="${ov.posts_per_day ? esc(ov.posts_per_day) : ""}"></div>
         <div class="field"><span class="label">Status</span><div class="checks"><label title="${skillOff ? "Off in the skill (enabled: false): turn it on in the skill folder" : "A paused brand gets no new posts and nothing sent"}"><input type="checkbox" id="fPaused"${ov.paused || skillOff ? " checked" : ""}${skillOff ? " disabled" : ""}> Paused</label></div></div>
-        <div class="field"><span class="label" title="Where each post is sent. Instagram needs the account connected to this brand in Metricool.">Post to</span><div class="checks">${chanList.filter((n) => n === "facebook" || n === "instagram").map((n) => `<label title="Connected in Metricool"><input type="checkbox" class="fChan" value="${n}"${chanOn.includes(n) ? " checked" : ""}> ${brandIcon(n)}<span>${esc(CHAN_NAME[n] || n)}</span></label>`).join("")}${chanList.some((n) => n !== "facebook" && n !== "instagram") ? `<span class="meta" title="Connected in Metricool, but the tool cannot send to them yet">Not supported yet: ${esc(chanList.filter((n) => n !== "facebook" && n !== "instagram").map((n) => CHAN_NAME[n] || n).join(", "))}</span>` : ""}</div></div>
+        <div class="field"><span class="label" title="Where each post is sent. The account must be connected to this brand in Metricool. A post that does not fit a network (e.g. an image for YouTube) skips that network and goes to the others.">Post to</span><div class="checks">${chanList.filter((n) => SENDABLE.includes(n)).map((n) => `<label title="${esc(NT[n]?.hint || "Connected in Metricool")}"><input type="checkbox" class="fChan" value="${n}"${chanOn.includes(n) ? " checked" : ""}> ${brandIcon(n)}<span>${esc(CHAN_NAME[n] || n)}</span></label>${NT[n]?.hint ? `<span class="meta">${esc(NT[n].hint)}</span>` : ""}${chanCfg(n)}`).join("")}${chanList.some((n) => !SENDABLE.includes(n)) ? `<span class="meta" title="Connected in Metricool, but the tool cannot send to them yet">Not supported yet: ${esc(chanList.filter((n) => !SENDABLE.includes(n)).map((n) => CHAN_NAME[n] || n).join(", "))}</span>` : ""}</div></div>
         
       </div>
       <div class="fields">
@@ -483,6 +490,7 @@
       paused: editing.skill.enabled === true && $("#fPaused").checked,
       // every connected network ticked = automatic (new connections join by themselves); otherwise the explicit list
       channels: $$(".fChan:not(:disabled)").every((c) => c.checked) ? null : $$(".fChan").filter((c) => c.checked).map((c) => c.value),
+      channel_settings: Object.fromEntries([...new Set($$(".fCfg").map((e) => e.dataset.net))].map((n) => [n, Object.fromEntries($$(".fCfg").filter((e) => e.dataset.net === n).map((e) => [e.dataset.key, e.value.trim()]))])),
       sources_add: editing.added,
       sources_disabled: $$("#fSources .slot[data-id]").filter((row) => { const c = $("input", row); return !c.disabled && !c.checked; }).map((row) => row.dataset.id),
     };
@@ -901,6 +909,19 @@
     google: ["#4285F4", "M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"],
   };
   const platLogo = (id, name) => { const l = PLAT_LOGO[id]; return '<svg class="plat-logo" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">' + (l ? '<path fill="' + l[0] + '" d="' + l[1] + '"/>' : '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" fill="currentColor">' + esc(String(name || id || "?").charAt(0).toUpperCase()) + '</text>') + '</svg>'; };
+  // Publish card: one tile per network the tool can post to (capability table). Green = a brand has it connected in Metricool AND enabled; grey = connected, not enabled; faded = no brand connected.
+  const iconLogo = (n) => { const b = BRAND_ICONS[n]; return '<svg class="plat-logo" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">' + (b ? '<path fill="' + b[1] + '" d="' + b[0] + '"/>' : '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>') + "</svg>"; };
+  function renderPublish(b) {
+    const box = $("#ovPub"); if (!box) return;
+    const NTb = b.network_table || {}, mc = arr(b.metricool?.brands).filter((m) => !m.removed), skills = Object.fromEntries(arr(b.brands).map((x) => [x.id, x]));
+    box.innerHTML = Object.keys(NTb).filter((n) => NTb[n].supported).map((n) => {
+      const conn = mc.filter((m) => arr(m.networks).includes(n)), nm = (m) => m.name || m.skill_id || m.blog_id;
+      const on = conn.filter((m) => arr(skills[m.skill_id || ""]?.channels).includes(n)), off = conn.filter((m) => !on.includes(m));
+      const cls = on.length ? "dot-green" : "dot-grey", state = on.length ? "On" : conn.length ? "Connected, not enabled" : "Not connected";
+      const tip = [NTb[n].label + " - " + state, NTb[n].hint, ...on.map((m) => { const miss = arr(skills[m.skill_id]?.channel_missing?.[n]); return nm(m) + ": on" + (miss.length ? " (set " + miss.join(", ") + ")" : ""); }), ...off.map((m) => nm(m) + ": off")].filter(Boolean).join("\n");
+      return '<div class="plat' + (conn.length ? "" : " plat-off") + '" title="' + esc(tip) + '">' + iconLogo(n) + '<span class="plat-name"><span class="dot ' + cls + '" title="' + esc(state) + '"></span>' + esc(NTb[n].label) + '</span><span class="meta">' + (on.length ? on.length + (on.length === 1 ? " brand" : " brands") : conn.length ? "off" : "-") + "</span></div>";
+    }).join("");
+  }
   const PLAT_ORDER = { ok: 0, untested: 1, broken: 2 };
   async function loadPlatforms() {
     const box = $("#ovPlat");
@@ -2126,7 +2147,7 @@ function draftTags(d) {
       if (!m.length) return `<div class="placeholder-media"></div>`;
       return `<div class="media n${m.length}">${m.map((x, i) => (x.type === "video" ? `<div class="video" data-pv="${i}"></div>` : `<img src="${img(x.path)}" alt="" data-pv="${i}">`)).join("")}</div>`;
     };
-    const NET = { facebook: "Facebook", instagram: "Instagram" };
+    const NET = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", pinterest: "Pinterest", youtube: "YouTube" };
     const tag = (post, o) => `<div class="pv-tag">${esc(NET[post.network] || post.network)}${o.lang ? ` · ${esc(LANG_NAME(o.lang))}` : ""}${o.review ? ` · <span class="pv-ro">Review only, not posted</span>` : ""}</div>`;
     const empty = "(no caption yet)";
     const fb = (post, o) => `<div class="pv fb${o.review ? " review" : ""}">${tag(post, o)}

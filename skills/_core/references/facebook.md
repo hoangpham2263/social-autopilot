@@ -22,6 +22,7 @@
 - Tagline: lấy nguyên văn từ brief.md, dấu gạch nối thường ` - `. Dòng Tagline trong brief.md ghi "chưa có" hoặc trống (thương hiệu chưa có slogan) thì bỏ khối, không hỏi lại, không tự sáng tác.
 - Link (dòng `🌐 Website:`): một dòng, một link. Bài về một sản phẩm có trang trên website thì dùng trang đó (`https://<website>/products/<handle>`); bài thương hiệu, bài không gắn sản phẩm cụ thể, hoặc sản phẩm chưa có trang thì dùng website chính trong brief.md. Không thêm link thứ hai, số điện thoại, địa chỉ.
 - Chọn link: tìm sản phẩm trong `brands/<id>/sources/website-products.json` (Scan latest làm mới, hoặc `node scripts/skill/sync-product-links.mjs --brand <id>`; chỉ đọc /products.json công khai của chính website). Có trang thì ghi catalog `product_url` (đúng `https://<website>/products/<handle>`) và `link_source: "product"`; không có thì không ghi `product_url`, `link_source: "default"`. `link` (tuỳ chọn) = link đã đặt trong caption. `check-post.mjs` kiểm link là https, đúng website hoặc `product_url`, cảnh báo khi bài có `product_url` mà caption vẫn dùng website.
+- LinkedIn: xem `references/linkedin.md`.
 - Nền tảng khác: Instagram caption không bấm được, giữ quy tắc hiện có (không "link in bio", không dán link); Pinterest/kênh có ô link đích riêng thì điền cùng link đã chọn ở trên.
 - CTA: đoạn riêng, không ký hiệu ↗. Lời theo loại bài; bài giới thiệu thương hiệu không gọi "this piece".
 - Hashtag: dòng cuối. Bản EN chọn tag tự nhiên, không dịch từng tag VN.
