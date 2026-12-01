@@ -419,3 +419,6 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 
 /* Card headers: the title sits centred in the header row (with or without buttons). */
 .card > header { align-items: center; align-content: center; }
+
+/* Overview: the 'brands synced' line spans the grid instead of taking the first card cell. */
+.cards > .meta { grid-column: 1 / -1; }

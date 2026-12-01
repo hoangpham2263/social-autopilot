@@ -357,15 +357,11 @@
       const posts = waiting || onMc || review || posted ? [go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join(" · ") + (failed ? ` · <span class="bad-text">${failed} failed</span>` : "") + (working ? ` · <span class="muted">${working} in progress</span>` : "") : working ? `<span class="muted">${working} in progress</span>` : none;
       return `<div class="card ${miss.length || tips.length ? "todo" : "ok"}" data-card="${esc(m.name)}">
         <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}</h3><span class="status-text" data-state="${miss.length ? "error" : tips.length ? "waiting" : "ok"}"><span class="dot ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" aria-hidden="true"></span>${miss.length ? "Needs setup" : tips.length ? "Ready, notes" : "Ready"}</span>${actions(m)}</div>
-        <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)} ${esc(net(n))}</span>`).join(" ") || "No channels"}<span class="meta">${esc(m.timezone || "-")}</span></div>
+        <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)}</span>`).join(" ") || "<span class=\"muted\">No channels</span>"}</div>
         <dl class="kv">
           ${s ? SK.block(s.id) : ""}
-          ${x ? `<dt>Library</dt><dd>${kho}</dd>
-          <dt>Posts</dt><dd>${posts}</dd>
-          ${x.plan ? `<dt>Plan</dt><dd title="Plan ahead: days × posts per day; only the tool's own posts count">${s?.posts_per_day ? esc(s.posts_per_day) + "/day × " : ""}${esc(x.plan.days)} days · ${esc(scheduled)} scheduled${x.plan.covered - scheduled > 0 ? ` · ${esc(x.plan.covered - scheduled)} in work` : ""} · ${esc(x.plan.need)} to make · <span class="meta">today ${todaySched} scheduled, ${todayMade} created</span></dd>` : ""}
-          ${srcLine || researchLine ? `<dt>Sources</dt><dd>${esc(srcLine)}${researchLine ? ` <span class="meta">last crawl</span> ${researchLine}` : ""}</dd>` : ""}` : ""}
-          ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))} <span class="meta">${esc(m.timezone || "")}</span></dd>` : ""; })()}
-          ${s && lastRun(s.id) ? (() => { const l = lastRun(s.id), x = arr(l.brands).find((y) => y.brand === s.id); return `<dt>Last run</dt><dd><a href="#" data-log="${esc(l.id)}">${esc(when(l.ended))} · ${esc(MODE_TEXT[l.mode] || l.mode)} · ${esc(x?.headline || l.headline)}</a></dd>`; })() : ""}
+          ${x ? `<dt>Posts</dt><dd>${posts}</dd>` : ""}
+          ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))}</dd>` : ""; })()}
           </dl>
         ${miss.length || tips.length ? `<details class="issues"><summary>${miss.length ? miss.length + " missing" : ""}${miss.length && tips.length ? " · " : ""}${tips.length ? tips.length + (tips.length === 1 ? " note" : " notes") : ""}</summary><ul class="missing flush">${[...miss, ...tips].map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>` : ""}
       </div>`;
