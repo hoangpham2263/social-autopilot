@@ -91,11 +91,17 @@ const KEYWORDS = /about|our-story|story|shipping|deliver|return|refund|exchange|
 export const interestingLinks = (links, origin) => links.filter((l) => { try { const u = new URL(l); return u.origin === origin && KEYWORDS.test(u.pathname) && !/\.(png|jpe?g|webp|pdf|zip)$/i.test(u.pathname) && !/\/(products|collections|cart|account|search|blogs)\//i.test(u.pathname); } catch { return false; } });
 
 // ----- products: Shopify /products.json (public, paged), else the sitemap's product URLs -----
-export async function crawlProducts(c, { maxApiPages = 8 } = {}) {
+// A store that rate-limits (HTTP 429/503) is asked again after a pause, not read as "no products".
+async function getPatient(c, url, waits, sleep) {
+  let r = await c.get(url, { count: false });
+  for (const w of waits) { if (!r || (r.status !== 429 && r.status !== 503)) break; await sleep(w); r = await c.get(url, { count: false }); }
+  return r;
+}
+export async function crawlProducts(c, { maxApiPages = 8, retryWaits = [5000, 15000, 30000], sleep = sleepReal } = {}) {
   const products = [];
   let source = '';
   for (let page = 1; page <= maxApiPages; page++) {
-    const r = await c.get(`/products.json?limit=250&page=${page}`, { count: false });
+    const r = await getPatient(c, `/products.json?limit=250&page=${page}`, retryWaits, sleep);
     if (!r || !r.ok) { if (page === 1) source = ''; break; }
     let j; try { j = JSON.parse(r.text); } catch { break; }
     const batch = j.products || [];
@@ -116,8 +122,11 @@ export async function crawlProducts(c, { maxApiPages = 8 } = {}) {
     }
   } else {
     // Not Shopify: product URLs from the sitemap (title/price from JSON-LD of each page would be many requests: capped by maxPages).
+    const locs = (t) => [...String(t).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1]));
     const sm = await c.get('/sitemap.xml', { count: false });
-    const urls = sm?.ok ? [...sm.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1])) : [];
+    let urls = sm?.ok ? locs(sm.text) : [];
+    // a sitemap index lists child sitemaps: read the ones about products
+    for (const child of urls.filter((x) => /sitemap.*\.xml/i.test(x) && /product/i.test(x)).slice(0, 5)) { const u = new URL(child); const cr = await getPatient(c, u.pathname + u.search, retryWaits, sleep); if (cr?.ok) urls = urls.concat(locs(cr.text)); }
     for (const u of urls.filter((x) => /\/products?\//i.test(x)).slice(0, 200)) products.push({ handle: new URL(u).pathname.split('/').filter(Boolean).pop(), title: '', type: '', url: u, price_from: null, price_to: null, available: null, image: '', tags: [] });
     if (products.length) source = 'sitemap';
   }
