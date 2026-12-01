@@ -9,12 +9,27 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .nav-link[aria-pressed="true"]::before { opacity: 1; }
 #menu, #collapse { margin-right: 0.75rem; }
 #collapse { color: var(--muted-foreground); }
-.run-ind { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; max-width: clamp(7rem, 42vw, 36rem); margin-right: 0.25rem; padding: 0.25rem 0.625rem; border: 1px solid color-mix(in srgb, var(--emerald-500) 45%, transparent); border-radius: 999px; background: none; color: var(--foreground); font: inherit; font-size: var(--fs); line-height: var(--lh); cursor: pointer; }
-.run-ind[hidden] { display: none; }
-.run-ind-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ===== Run standard (identical in Product Review, Social Autopilot and Regen) =====
+   .run-chip  top bar chip (fixed header): <button class="hc run-chip"><span class="run-dot"></span><span class="run-chip-t">What · object · progress · mm:ss</span></button>, [hidden] when idle
+   .is-running on a card = thin sliding bar under its header; on a .btn = spinner before the label (label says "Đang …" / "Running …")
+   .run-bar  the same bar as a stand-alone element (for boxes without a header)
+   All motion stops under prefers-reduced-motion (static dot, static bar). */
+.run-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; max-width: clamp(8rem, 40vw, 38rem); margin-right: 0.25rem; padding: 0.25rem 0.625rem; border: 1px solid color-mix(in srgb, var(--emerald-500) 45%, transparent); border-radius: 999px; background: none; color: var(--foreground); font: inherit; font-size: var(--fs); line-height: var(--lh); cursor: pointer; }
+.run-chip[hidden], .run-bar[hidden] { display: none; }
+.run-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--emerald-500); animation: run-pulse 1.4s ease-in-out infinite; }
 @keyframes run-pulse { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
+@keyframes run-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes run-spin { to { transform: rotate(360deg); } }
+.is-running > header::after, .run-bar { content: ""; display: block; height: 2px; background: linear-gradient(90deg, transparent, var(--emerald-500), transparent) no-repeat; background-size: 40% 100%; animation: run-slide 1.4s linear infinite; }
+.is-running > header { position: relative; }
+.is-running > header::after { position: absolute; left: 0; right: 0; bottom: -1px; }
+.run-bar { margin-top: 0.5rem; border-radius: 1px; }
+.btn.is-running::before { content: ""; flex: none; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.1em; animation: run-spin 0.9s linear infinite; }
+.btn.is-running:disabled, .btn.is-running.disabled { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .run-dot, .btn.is-running::before { animation: none; } .is-running > header::after, .run-bar { animation: none; background-size: 100% 100%; opacity: 0.45; } }
+@media (max-width: 26rem) { .topbar:has(.run-chip:not([hidden])) { flex-wrap: wrap; row-gap: 0.25rem; padding-block: 0.25rem; } .topbar:has(.run-chip:not([hidden])) .controls { display: contents; } .topbar .controls > .run-chip { order: 9; flex: 1 0 100%; max-width: 100%; justify-content: flex-start; margin-right: 0; } }
+
 .main-col > .setup-status { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60; max-width: min(720px, calc(100vw - 2rem)); margin: 0; }
 .setup-status { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--popover); color: var(--popover-foreground); }
 .setup-status.todo { border-color: color-mix(in srgb, var(--amber-500) 40%, transparent); }
@@ -138,7 +153,6 @@ nav.tabs button:hover { border-color: var(--border); background: var(--backgroun
 nav.tabs button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
 .run-locked, .run-locked * { cursor: not-allowed !important; }
 button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textarea.run-locked, details.run-locked { opacity: 0.55; }
-.run-lock-bar { padding: 0.5rem 0.75rem; border: 1px solid color-mix(in srgb, var(--amber-500) 25%, transparent); border-radius: 0.5rem; background: color-mix(in srgb, var(--amber-500) 10%, transparent); color: var(--amber-700); }
 
 /* ---- cards (card.tsx): header row + body; the overview's brand cards are plain boxes in a grid ---- */
 .card > header h2 .meta { margin-left: 0.5rem; }
@@ -497,7 +511,7 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 .dropdown-menu .menu-head b { font-size: var(--fs); font-weight: 500; color: var(--foreground); }
 .dropdown-menu .menu-head span { font-size: var(--fs-s); font-weight: 400; color: var(--muted-foreground); }
 /* very narrow phones: the top bar gives the breadcrumb room */
-@media (max-width: 26rem) { .topbar { padding-inline: 0.75rem; } .topbar .controls { gap: 0.25rem; } #menu { margin-right: 0.375rem; } .topbar .crumbs { padding-right: 0.25rem; } .topbar:has(.run-ind:not([hidden])) { flex-wrap: wrap; row-gap: 0.25rem; padding-block: 0.25rem; } .topbar:has(.run-ind:not([hidden])) .controls { display: contents; } .topbar .controls > .run-ind { order: 9; flex: 1 0 100%; max-width: 100%; justify-content: flex-start; } }
+@media (max-width: 26rem) { .topbar { padding-inline: 0.75rem; } .topbar .controls { gap: 0.25rem; } #menu { margin-right: 0.375rem; } .topbar .crumbs { padding-right: 0.25rem; } }
 #saNetwork .srow .ctl .status-text { color: var(--foreground); }
 
 /* Overview cards, one order for every brand: name, channels, Posts, Next post, Skill, notes, website field, then (bottom, after a line) the buttons only. */
