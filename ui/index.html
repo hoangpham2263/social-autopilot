@@ -1353,7 +1353,9 @@
   function applyRunLock() {
     if (!runLocked) return;
     for (const el of $$(RUN_LOCK_RUN_SEL)) if (!el.matches(RUN_LOCK_KEEP)) runLockOne(el, RUN_LOCK_MSG);
-    for (const el of $$(RUN_LOCK_DATA_SEL)) if (!el.closest("#prAgentRun")) runLockOne(el, RUN_LOCK_MSG);
+    // A Research run does not touch drafts; a Publish run does not read library items: those buttons stay usable then (only what the active run reads or writes is locked).
+    const free = { research: "[data-act], #drRehostAll, #drFixBad", publish: "[data-restore], [data-reject]" }[arState?.mode] || "";
+    for (const el of $$(RUN_LOCK_DATA_SEL)) if (!el.closest("#prAgentRun") && !(free && el.matches(free))) runLockOne(el, RUN_LOCK_MSG);
     for (const el of $$(RUN_LOCK_HEAD_SEL)) runLockOne(el, RUN_LOCK_HEAD);
     for (const d of $$("#page-run .field details")) { d.open = false; d.classList.add("run-locked"); } // pickers: closed and not openable
   }
@@ -2391,7 +2393,7 @@ function draftTags(d) {
   };
 
   try { localStorage.removeItem("prHow"); } catch {} // an old choice of an earlier version, no longer used
-  loadAgentRun(); // a run in progress locks the controls on EVERY page after a reload, not only when the Run tab is opened
+  loadAgentRun(); SK.load(); SK.poll(); // a run in progress locks the controls on EVERY page after a reload, not only when the Run tab is opened
   { const q = new URLSearchParams(location.search), qp = q.get("page"), qb = q.get("brand");
     if (qp === "brand" && qb) openBrand(qb); else show(pages.includes(qp) && qp !== "brand" ? qp : (store.get("page") || "overview")); } // a page that no longer exists (an old saved or linked one) opens Overview
   // No reload button per tab: a tab reloads when opened and when a filter changes, and every 45 s while it is visible,
