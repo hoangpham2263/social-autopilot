@@ -127,7 +127,7 @@ test('serves the page, the shell assets and the data APIs', async () => {
   assert.doesNotMatch(JSON.stringify(acc), /token|eyJ/i);
   const cancel = await fetch(base + '/api/cancel', { method: 'POST', headers: hdr(), body: JSON.stringify({ id: 'grenheim-20261109-01' }) });
   assert.equal(cancel.status, 400);
-  assert.match((await cancel.json()).error, /Không có bản nháp/);
+  assert.match((await cancel.json()).error, /No draft/);
 });
 
 test('brand settings: skills are read-only, saving social.json is refused and the file stays as it is', { skip: !fs.existsSync(path.join(tool, 'skills', 'brands', 'grenheim')) && 'no brand skill to copy' }, async () => {
@@ -136,7 +136,7 @@ test('brand settings: skills are read-only, saving social.json is refused and th
   const { social } = await (await fetch(`${base}/api/brand?id=grenheim`)).json();
   const post = (s) => fetch(`${base}/api/brand?id=grenheim`, { method: 'POST', headers: hdr(), body: JSON.stringify({ social: s }) }).then((r) => r.json());
   const good = JSON.parse(JSON.stringify(social)); good.cadence = { ...good.cadence, posts_per_day: 2 };
-  assert.match((await post(good)).error, /chỉ đọc/);
+  assert.match((await post(good)).error, /read-only/);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
 

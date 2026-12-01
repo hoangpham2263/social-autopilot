@@ -124,7 +124,7 @@ test('publish: approved only, clean only, commit + push + 200, media_url in the 
 
   const draft = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-91');
   assert.equal(draft.ok, false);
-  assert.match(draft.error, /đã duyệt/);
+  assert.match(draft.error, /approved/);
   const dirty = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-92');
   assert.equal(dirty.ok, false);
   assert.match(dirty.error, /metadata/);
@@ -158,7 +158,7 @@ test('publish: approved only, clean only, commit + push + 200, media_url in the 
   const rm = await run('host-image.mjs', 'remove', '--brand', 'dreamyvows', '--post', 'POST-90', '--force');
   assert.equal(rm.ok, true, JSON.stringify(rm));
   assert.equal(rm.removed, true);
-  assert.match(rm.warning, /CẢNH BÁO/);
+  assert.match(rm.warning, /WARNING/);
   assert.equal(spawnSync('git', ['--git-dir', bare, 'cat-file', '-e', 'main:dreamyvows/2026/11/post-90.png']).status !== 0, true, 'file gone from the host');
   assert.equal(git(tmp, '--git-dir', bare, 'log', '-1', '--format=%s', 'main'), 'dreamyvows POST-90 remove');
   assert.equal(entryOf('POST-90').media_url, undefined);
@@ -173,7 +173,7 @@ test('a link that never answers 200 is an error, and media_url is not written', 
   try {
     const r = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-90');
     assert.equal(r.ok, false);
-    assert.match(r.error, /chưa mở được/);
+    assert.match(r.error, /does not open correctly yet/);
     assert.equal(entryOf('POST-90').media_url, undefined);
   } finally { env = e; }
 });
@@ -185,7 +185,7 @@ test('shopify-files is only a placeholder', { skip: !haveReal && 'no brand skill
   try {
     const r = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-90');
     assert.equal(r.ok, false);
-    assert.match(r.error, /shopify-files" chưa làm/);
+    assert.match(r.error, /shopify-files" is not built yet/);
   } finally { fs.writeFileSync(file, keep); }
   assert.ok(hits > 0);
 });
@@ -194,7 +194,7 @@ test('video: Pages link with video/mp4, thumbnail, video_url in the catalog; oct
   await withHost({ pagesBase: PAGES }, { SA_IMAGE_HOST_CHECK_BASE: base('main') }, async () => {
     const noVideo = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-92', '--video');
     assert.equal(noVideo.ok, false);
-    assert.match(noVideo.error, /không có video/);
+    assert.match(noVideo.error, /has no video/);
     const r = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'VID-93');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.kind, 'video');
@@ -277,7 +277,7 @@ test('image: Pages link when ready, raw as fallback when Pages is not', { skip: 
     const r = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-90');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.served_by, 'raw');
-    assert.match(r.fallback, /Pages chưa sẵn sàng/);
+    assert.match(r.fallback, /Pages is not ready/);
     assert.equal(entryOf('POST-90').media_url, `${RAW}/dreamyvows/2026/11/post-90.png`);
   });
   await withHost({ pagesBase: PAGES }, { SA_IMAGE_HOST_CHECK_BASE: base('raw') }, async () => {
@@ -319,7 +319,7 @@ test('back to review: archive entry + folder, hosted image removed, draft ready;
   assert.equal(st.status, 'ready');
   assert.equal(st.brand_post, undefined);
   assert.equal(st.reverted[0].post, 'POST-95');
-  assert.match((await run('finalize.mjs', 'unapprove', '--id', a.id)).error, /chưa được duyệt/);
+  assert.match((await run('finalize.mjs', 'unapprove', '--id', a.id)).error, /is not approved/);
 
   // Scheduled in Metricool: refused until the person says it is deleted there; the old id is then ignored by reconcile.
   const b = mkDraft('96', 'POST-96');
@@ -360,9 +360,9 @@ test('image repo missing on this machine: cloned from imageHost.remote_url into 
     write(path.join(junk, 'x.txt'), 'x');
     fs.writeFileSync(file, JSON.stringify({ imageHost: { ...base, path: junk, remote_url: bare } }));
     const r2 = await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-404');
-    assert.match(r2.error, /không phải repo git/);
+    assert.match(r2.error, /is not a git repo/);
     assert.ok(!fs.existsSync(path.join(junk, '.git')));
     fs.writeFileSync(file, JSON.stringify({ imageHost: { ...base, path: path.join(tmp, 'empty-host'), remote_url: '' } }));
-    assert.match((await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-404')).error, /remote_url trống/);
+    assert.match((await run('host-image.mjs', 'publish', '--brand', 'dreamyvows', '--post', 'POST-404')).error, /remote_url/);
   } finally { fs.writeFileSync(file, keep); }
 });

@@ -139,11 +139,11 @@ test('resolveTask: from an open run (query / source) or standalone; max defaults
   const done = { ...run, sources: [{ ...run.sources[0], result: { state: 'end' } }] };
   const q = resolveTask({ 'for-query': 'etsy-k-neon' }, done);
   assert.deepEqual([q.kind, q.platform, q.found_by, q.dir, q.max, q.mode], ['query', 'etsy', 'keyword:neon', '/w/q', 4, { full: true }]);
-  assert.throws(() => resolveTask({ 'for-query': 'nope' }, run), /không có trong lượt/);
-  assert.throws(() => resolveTask({ 'for-query': 'x' }, null), /Chưa có lượt/);
+  assert.throws(() => resolveTask({ 'for-query': 'nope' }, run), /is not in this run/);
+  assert.throws(() => resolveTask({ 'for-query': 'x' }, null), /No research run yet/);
   const t = resolveTask({ platform: 'Etsy', query: '#neon sign', out: path.join(os.tmpdir(), 'sa-collect-x') });
   assert.deepEqual([t.kind, t.platform, t.found_by, t.max, t.url], ['standalone', 'etsy', 'hashtag:neon sign', 30, 'https://www.etsy.com/search?q=neon%20sign']);
-  assert.throws(() => resolveTask({ platform: 'myspace', query: 'x' }), /Chưa có adapter/);
+  assert.throws(() => resolveTask({ platform: 'myspace', query: 'x' }), /No adapter/);
   assert.throws(() => resolveTask({ platform: 'etsy' }), /--url/);
   assert.throws(() => resolveTask({}), /--platform/);
 });

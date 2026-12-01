@@ -217,7 +217,7 @@ test('check-skill: research.discovery block is validated and product_fit is need
   bad.research.discovery.product_fit = { types: 'neon' };
   fs.writeFileSync(sj, JSON.stringify(bad));
   const out = check().stdout;
-  for (const re of [/platforms\[\d+\]\.id phải thuộc/, /discovery\.hashtags phải là mảng chuỗi/, /max_per_platform.*phải là số nguyên/, /product_fit\.types phải là mảng chuỗi/]) assert.match(out, re);
+  for (const re of [/platforms\[\d+\]\.id must be one of/, /discovery\.hashtags must be an array of strings/, /max_per_platform.*must be an integer/, /product_fit\.types must be an array of strings/]) assert.match(out, re);
   const noFit = structuredClone(social);
   delete noFit.research.discovery;
   noFit.enabled = false;

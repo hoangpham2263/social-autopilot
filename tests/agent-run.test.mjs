@@ -364,10 +364,10 @@ test('friendly live lines: Vietnamese mapping, repeat counter, no tool names or 
     await done(runner);
     const st = runner.status(), texts = st.friendly.map((f) => f.text);
     assert.ok(st.friendly.every((f) => typeof f.t === 'string' && typeof f.n === 'number'));
-    assert.equal(texts[0], 'Bắt đầu chạy: Publish');
-    assert.deepEqual(st.friendly.find((f) => f.text === 'Đang tạo bài (pipeline create)').n, 3);
-    for (const want of ['Đang đăng ký ảnh vào bài nháp', 'Đang viết nội dung (caption/ý tưởng)', 'Đang xem ảnh', 'Đang gửi/hẹn giờ bài trên Metricool', 'Đang xử lý…', 'Đang mở x.test']) assert.ok(texts.includes(want) || want === 'Đang mở x.test', want);
-    assert.equal(texts.at(-1), 'Hoàn tất');
+    assert.equal(texts[0], 'Run started: Publish');
+    assert.deepEqual(st.friendly.find((f) => f.text === 'Creating posts (pipeline create)').n, 3);
+    for (const want of ['Saving Flow image', 'Writing content (caption/idea)', 'Viewing an image', 'Sending/scheduling a post on Metricool', 'Working…', 'Opening x.test']) assert.ok(texts.includes(want) || want === 'Opening x.test', want);
+    assert.equal(texts.at(-1), 'Done');
     assert.ok(!JSON.stringify(st.friendly).match(/mcp__|Bash|C:|SECRETVALUE/));
     assert.ok(st.tail.some((l) => l.startsWith('tool: ')), 'raw tail kept');
   } finally { delete process.env.FAKE_CLAUDE_BEHAVIOR; }

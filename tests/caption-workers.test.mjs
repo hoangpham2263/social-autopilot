@@ -84,11 +84,11 @@ test('captions start as soon as a cover image exists, run while the images go on
   // At most 2 CLI calls at the same time (Run tab Threads 2), never 1 because of Flow.
   const peak = Math.max(...c.map((x) => c.filter((y) => y.start <= x.start && y.end > x.start).length)); // calls running at each call start
   assert.ok(peak <= 2, 'peak ' + peak); assert.equal(peak, 2, 'two workers ran together');
-  assert.ok(notes.some((n) => /song song với tạo ảnh, 2 luồng/.test(n)) && notes.some((n) => /caption xong/.test(n)));
+  assert.ok(notes.some((n) => /writing in parallel with images, 2 threads/.test(n)) && notes.some((n) => /caption done/.test(n)));
   for (const d of dirs) assert.ok(!fs.existsSync(path.join(d, 'caption-claim.json')) && !fs.existsSync(path.join(d, 'captions.lock')), 'claims and locks released');
   // The run's progress is complete -> the app counts the run as done (not "unfinished").
   const p = progressOf(state, ['demo']);
-  assert.match(p.label, /Caption 4\/4 · Ảnh 8\/8/); assert.equal(p.done, p.total);
+  assert.match(p.label, /Captions 4\/4 · Images 8\/8/); assert.equal(p.done, p.total);
   // Stage C (the agent, app run): no wait, captions prefilled, nothing failed.
   const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'pipeline.mjs'), 'create', '--resume', '--caption-wait-minutes', '0.05'], { encoding: 'utf8', cwd: root, env: { ...process.env, SA_WORKSPACE: ws, SA_PIPE_ID: pipe, SA_CAPTION_WORKERS: '1' } });
   const out = JSON.parse(r.stdout);

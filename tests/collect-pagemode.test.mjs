@@ -55,7 +55,7 @@ test('page result -> posts: dedupe by id, known posts dropped before download, l
   assert.equal(pageResultPosts({ loginWall: true, tiles }, pinterest).loginWall, true);
   assert.equal(pageResultPosts({ tiles }, pinterest, { max: 1 }).posts.length, 1);
   assert.deepEqual(parsePageResult('### Result\n{"a":1}\n### Ran'), { a: 1 });
-  assert.throws(() => parsePageResult('nothing'), /không có {/);
+  assert.throws(() => parsePageResult('nothing'), /no {/);
 });
 
 test('extract script: self-contained, read only, no navigation / scroll / pause; carries the seen ids', () => {
@@ -158,7 +158,7 @@ test('b64 single-line result: round trip, exact mismatch position, 4-char tag', 
 test('a result without total/checksum is unverified; a cut result fails', async () => {
   const { verifyPageResult } = await import('../scripts/collect-pagemode.mjs');
   assert.equal(verifyPageResult({ platform: 'etsy', tiles: [] }).verified, false);
-  assert.throws(() => verifyPageResult({ platform: 'etsy', total: 2, checksum: 'x', tiles: [{ id: '1' }] }), /BỊ CẮT/);
+  assert.throws(() => verifyPageResult({ platform: 'etsy', total: 2, checksum: 'x', tiles: [{ id: '1' }] }), /TRUNCATED/);
 });
 
 test('scroll waits: per platform from config, defaults 2-4 s (grids) and 5-10 s (Instagram/Facebook)', async () => {

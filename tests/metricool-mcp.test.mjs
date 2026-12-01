@@ -132,12 +132,12 @@ test('payload: refuses an AI label, a past time, a blog of another brand and unk
   setup({ posts: [{ id: 'POST-01', media_url: IMG(1), schedule: { date: FUTURE, time: '10:00' } }], en: 'Hello\n\n#AIgenerated #TestBrand' });
   let r = run('payload', '--brand', 'testbrand');
   assert.equal(r.ok, false);
-  assert.match(r.error, /nhãn AI/);
+  assert.match(r.error, /AI label/);
 
   setup({ posts: [{ id: 'POST-01', media_url: IMG(1), schedule: { date: '2020-01-01', time: '10:00' } }] });
   r = run('payload', '--brand', 'testbrand');
   assert.equal(r.ok, false);
-  assert.match(r.error, /đã qua/);
+  assert.match(r.error, /in the past/);
 
   setup({ posts: [{ id: 'POST-01', media_url: IMG(1) }], metricool: { brand_name: 'Other Brand', blog_id: '2222' } });
   r = run('payload', '--brand', 'testbrand');
@@ -147,7 +147,7 @@ test('payload: refuses an AI label, a past time, a blog of another brand and unk
   setup({ posts: [{ id: 'POST-01', media_url: IMG(1) }], channels: [{ network: 'tiktok', lang: ['en'], enabled: true }] });
   r = run('payload', '--brand', 'testbrand');
   assert.equal(r.ok, false);
-  assert.match(r.error, /chưa hỗ trợ mạng tiktok/);
+  assert.match(r.error, /does not support the network tiktok/);
 });
 
 test('record: always scheduled (schedule.<network> + status); a legacy Metricool draft is sent again and replaced; status lists the query', () => {
@@ -244,7 +244,7 @@ test('payload: a failing post is blocked, the others still go; an old settings d
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.items.map((i) => i.post), ['POST-01']);
   assert.equal(r.blocked.length, 1);
-  assert.match(r.blocked[0], /POST-02.*đã qua/);
+  assert.match(r.blocked[0], /POST-02.*in the past/);
   assert.equal(r.draft, false);
   // The register's delivery check (posts.mjs checkPost) is part of the gate: errors block the post (here the caption does not quote the sign text).
   setup({ posts: [{ id: 'POST-01', media_url: IMG(1), sign_text: 'The Copper Lounge', schedule: { date: FUTURE, time: '10:00' } }, { id: 'POST-03', media_url: IMG(3), schedule: { date: FUTURE, time: '11:00' } }] });
@@ -317,7 +317,7 @@ test('skill-owned posts (the skill catalog) are never sent, recorded or exported
   assert.equal(r.ok, false, 'asked by id: still refused');
   r = run('record', '--brand', 'testbrand', '--post', 'POST-02', '--id', '7', '--publication', `${FUTURE}T10:00`, '--tz', 'America/Los_Angeles');
   assert.equal(r.ok, false);
-  assert.match(r.error, /không có POST-02/);
+  assert.match(r.error, /POST-02/);
   r = run('status', '--brand', 'testbrand');
   assert.ok(!JSON.stringify(r.posts || []).includes('POST-02'));
   assert.equal(fs.readFileSync(path.join(brandDir, 'workspace', 'catalog.json'), 'utf8'), skillCatalog, 'skill catalog untouched');

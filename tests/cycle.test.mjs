@@ -635,7 +635,7 @@ test('image-batch: concurrent Codex runs, prompt not filled is skipped, rate lim
   assert.match(fs.readFileSync(path.join(once.dir, 'codex.log'), 'utf8'), /attempt 2/);
   const failed = JSON.parse(fs.readFileSync(path.join(always.dir, 'status.json'), 'utf8'));
   assert.equal(failed.status, 'image_failed');
-  assert.match(failed.error, /thử lại 1 lần/);
+  assert.match(failed.error, /retried once/);
   // Parallel: at some moment more than one fake Codex was running, never more than 3.
   let busy = 0, peak = 0;
   for (const [kind] of fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.split(' ')).sort((a, b) => Number(a[1]) - Number(b[1]) || (a[0] === 'end' ? -1 : 1))) { busy += kind === 'start' ? 1 : -1; peak = Math.max(peak, busy); }
@@ -690,6 +690,6 @@ test('image-batch: parallel batches share the codex.concurrency slots; Run progr
   write(path.join(claimed.dir, 'status.json'), JSON.stringify({ status: 'generating', updated: new Date().toISOString() }));
   const r = run('draft.mjs', 'image', '--id', claimed.id);
   assert.equal(r.ok, false);
-  assert.match(r.error, /tiến trình khác/);
+  assert.match(r.error, /another process/);
   assert.equal(run('draft.mjs', 'image-batch', '--brand', 'dreamyvows').done.length, 0, 'a fresh claim is skipped by a batch');
 });

@@ -53,12 +53,12 @@ const until = async (f, ms = 4000) => { const t = Date.now(); while (Date.now() 
 
 test('a dropped connection (error event) is relaunched: running while it waits, log kept, run completes', async () => {
   const f = setup([DROP, 'ok']);
-  assert.ok(await until(() => /tự chạy lại/.test(f.runner.status().tail.join('\n'))));
+  assert.ok(await until(() => /retrying automatically/.test(f.runner.status().tail.join('\n'))));
   assert.equal(f.runner.status().status, 'running'); assert.equal(f.runner.status().active, true);
   assert.ok(await until(() => !f.runner.isActive()));
   const st = f.runner.status();
   assert.equal(st.status, 'done'); assert.equal(f.spawns(), 2);
-  assert.ok(st.tail.some((l) => /Mất kết nối với Antigravity, tự chạy lại \(lần 1\/5/.test(l)));
+  assert.ok(st.tail.some((l) => /Lost connection to Antigravity, retrying automatically \(attempt 1\/5/.test(l)));
   assert.ok(st.tail.some((l) => l.startsWith('start:')) || st.tail.length > 0);
   f.done();
 });
@@ -97,7 +97,7 @@ test('progress resets the count: more than 5 drops with progress in between stil
 test('a Stop never relaunches (during the run and while waiting) and the MCP server is added and removed per launch', async () => {
   const w = setup([DROP], { steps: 0, mode: 'research' });
   assert.ok(await until(() => f0(w)));
-  function f0(x) { return /tự chạy lại/.test(x.runner.status().tail.join('\n')); }
+  function f0(x) { return /retrying automatically/.test(x.runner.status().tail.join('\n')); }
   w.runner.stop(); // while waiting for the relaunch
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(w.runner.status().status, 'stopped'); assert.equal(w.spawns(), 1);

@@ -84,7 +84,7 @@ test('export: approved posts with media, header order, quoting, bilingual text, 
   assert.equal(r.timezone, 'Asia/Ho_Chi_Minh');
   assert.ok(r.warnings.some((w) => /POST-04/.test(w)));
   assert.equal(r.audience_timezone, 'America/Los_Angeles');
-  assert.ok(r.notes.some((w) => /quy đổi tự động sang múi giờ Metricool/.test(w)), 'informational note, not a warning');
+  assert.ok(r.notes.some((w) => /converted automatically to the Metricool time zone/.test(w)), 'informational note, not a warning');
   assert.ok(!r.warnings.some((w) => /cadence\.timezone/.test(w)));
   assert.ok(r.warnings.some((w) => /saveExternalMediaFiles/.test(w)));
   const raw = fs.readFileSync(file, 'utf8');
@@ -105,7 +105,7 @@ test('export: approved posts with media, header order, quoting, bilingual text, 
   assert.equal(m1.time_source, 'research default', 'no Metricool best times here: the research table (config/best-times.json)');
   assert.equal(m1.planned.timezone, 'America/Los_Angeles');
   assert.deepEqual({ date: p1.Date, time: p1.Time }, lib.convertZoned(m1.planned.date, m1.planned.time, 'America/Los_Angeles', 'Asia/Ho_Chi_Minh'));
-  assert.match(m1.time_note, /America\/Los_Angeles = .* Asia\/Ho_Chi_Minh trong Metricool/);
+  assert.match(m1.time_note, /America\/Los_Angeles = .* Asia\/Ho_Chi_Minh in Metricool/);
   assert.ok(p1.Date > new Date().toISOString().slice(0, 10) || p1.Date >= addDays(0));
   assert.deepEqual({ date: p2.Date, time: p2.Time }, lib.convertZoned(FUTURE, '08:15', 'America/Los_Angeles', 'Asia/Ho_Chi_Minh'), 'catalog schedule is in the audience timezone');
   assert.equal(p2['Picture Url 2'], IMG(3));
@@ -142,9 +142,9 @@ test('export: --lang en, --posts selection, refuses unapproved / missing media /
   assert.equal(bad.ok, false); assert.equal(bad.code, 1);
   assert.match(bad.error, /POST-02.*approved/); assert.match(bad.error, /POST-03.*media_url/);
   const ten = run('export', '--brand', 'testbrand', '--posts', 'POST-04', '--out', path.join(outDir, 'x.csv'));
-  assert.equal(ten.ok, false); assert.match(ten.error, /tối đa 10/);
+  assert.equal(ten.ok, false); assert.match(ten.error, /at most 10/);
   const inBrand = run('export', '--brand', 'testbrand', '--posts', 'POST-01', '--out', path.join(brandDir, 'x.csv'));
-  assert.equal(inBrand.ok, false); assert.match(inBrand.error, /thư mục thương hiệu/);
+  assert.equal(inBrand.ok, false); assert.match(inBrand.error, /brand folder/);
   assert.ok(!fs.existsSync(path.join(brandDir, 'x.csv')));
 });
 
@@ -153,7 +153,7 @@ test('export: past schedule is refused and nothing is written', () => {
   const f = path.join(outDir, 'past.csv');
   fs.rmSync(f, { force: true });
   const r = run('export', '--brand', 'testbrand', '--out', f);
-  assert.equal(r.ok, false); assert.ok(r.errors.some((e) => e.field === 'Date' && /đã qua/.test(e.error)));
+  assert.equal(r.ok, false); assert.ok(r.errors.some((e) => e.field === 'Date' && /in the past|has passed/.test(e.error)));
   assert.ok(!fs.existsSync(f));
 });
 
@@ -196,7 +196,7 @@ test('validate: catches every row error with a per-row list', () => {
   assert.equal(at(2).length, 0, JSON.stringify(at(2)));
   assert.equal(at(17).length, 0, JSON.stringify(at(17)));
   assert.ok(at(3).some((e) => e.field === 'Date'));
-  assert.ok(at(4).some((e) => /đã qua/.test(e.error)));
+  assert.ok(at(4).some((e) => /in the past|has passed/.test(e.error)));
   assert.ok(at(5).some((e) => e.field === 'networks'));
   assert.ok(at(6).some((e) => /https/.test(e.error)));
   assert.ok(at(7).some((e) => /\.webp/.test(e.error)));
@@ -207,7 +207,7 @@ test('validate: catches every row error with a per-row list', () => {
   assert.ok(at(12).some((e) => e.field === 'Text'));
   assert.ok(at(13).some((e) => /Facebook/.test(e.error)));
   assert.ok(at(14).some((e) => e.field === 'Instagram'));
-  assert.ok(at(15).some((e) => /liền nhau/.test(e.error)));
+  assert.ok(at(15).some((e) => /consecutive/.test(e.error)));
   assert.ok(at(16).some((e) => e.field === 'Facebook'));
 });
 
@@ -219,7 +219,7 @@ test('validate: today refused unless --allow-today (and then the time must still
   const at = (time) => { const x = lib.convertZoned(now.date, time, aud, mc); return row({ Date: x.date, Time: x.time }); };
   const f = csvFile('today.csv', [at('23:59:59')]);
   const r = run('validate', f);
-  assert.equal(r.ok, false); assert.ok(r.errors.some((e) => /hôm nay/.test(e.error)));
+  assert.equal(r.ok, false); assert.ok(r.errors.some((e) => /today/.test(e.error)));
   const late = now.time < '23:59:59';
   const r2 = run('validate', f, '--allow-today');
   assert.equal(r2.ok, late, JSON.stringify(r2));
@@ -282,7 +282,7 @@ test('convertZoned: LA -> Indian/Christmas (UTC+7) with date rollover', () => {
   // Back again.
   assert.deepEqual(lib.convertZoned('2026-11-11', '01:00:00', 'Indian/Christmas', 'America/Los_Angeles'), { date: '2026-11-10', time: '10:00:00' });
   assert.equal(lib.describeTimes({ date: '2026-11-10', time: '10:00:00', timezone: 'America/Los_Angeles' }, { date: '2026-11-11', time: '01:00:00', timezone: 'Indian/Christmas' }),
-    '2026-11-10 10:00 America/Los_Angeles = 01:00 ngày hôm sau (2026-11-11) Indian/Christmas trong Metricool');
+    '2026-11-10 10:00 America/Los_Angeles = 01:00 next day (2026-11-11) Indian/Christmas in Metricool');
 });
 
 test('convertZoned: US DST end 2026-11-01 (PDT UTC-7 -> PST UTC-8)', () => {
@@ -298,7 +298,7 @@ test('convertZoned: US DST end 2026-11-01 (PDT UTC-7 -> PST UTC-8)', () => {
 
 test('convertZoned: same timezone is not converted', () => {
   assert.deepEqual(lib.convertZoned('2026-11-01', '01:30', 'America/Los_Angeles', 'America/Los_Angeles'), { date: '2026-11-01', time: '01:30:00' });
-  assert.match(lib.describeTimes({ date: '2026-11-10', time: '10:00:00', timezone: 'Indian/Christmas' }, { date: '2026-11-10', time: '10:00:00', timezone: 'Indian/Christmas' }), /không quy đổi/);
+  assert.match(lib.describeTimes({ date: '2026-11-10', time: '10:00:00', timezone: 'Indian/Christmas' }, { date: '2026-11-10', time: '10:00:00', timezone: 'Indian/Christmas' }), /no conversion/);
 });
 
 test('export: Metricool timezone from config/metricool-brands.json converts LA slots to UTC+7; equal zones are not converted', () => {
@@ -315,12 +315,12 @@ test('export: Metricool timezone from config/metricool-brands.json converts LA s
     assert.deepEqual({ date: r.posts[0].date, time: r.posts[0].time }, want);
     const rec = parse(fs.readFileSync(f, 'utf8'))[1];
     assert.equal(rec[header.indexOf('Date')], want.date); assert.equal(rec[header.indexOf('Time')], want.time);
-    assert.ok(r.notes.some((n) => /quy đổi tự động/.test(n)));
+    assert.ok(r.notes.some((n) => /converted automatically/.test(n)));
     // validate shows both times and accepts the converted row.
     const v = run('validate', f, '--brand', 'testbrand');
     assert.equal(v.ok, true, JSON.stringify(v));
     assert.equal(v.times[0].planned.date, FUTURE); assert.equal(v.times[0].planned.time, '10:00:00');
-    assert.match(v.times[0].note, /10:00 America\/Los_Angeles = .* Indian\/Christmas trong Metricool/);
+    assert.match(v.times[0].note, /10:00 America\/Los_Angeles = .* Indian\/Christmas in Metricool/);
     // social.json metricool.timezone is ignored while the brand is in the synced list.
     setup({ metricool: { brand_name: 'Test Brand', timezone: 'America/Los_Angeles' }, posts: [{ id: 'POST-01', media_url: IMG(1) }] });
     const same = run('export', '--brand', 'testbrand', '--date', FUTURE, '--time', '10:00', '--out', path.join(outDir, 'same.csv'));

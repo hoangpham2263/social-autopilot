@@ -63,10 +63,10 @@ test('the pace gate is unchanged: 5-12 s inside a group, 20-45 s after a group, 
 
 test('tool names in the details are readable, never [hidden]; snippet and download steps have friendly words', () => {
   const l = sanitize('tool: ' + toolLabel('mcp__playwright__browser_run_code_unsafe', { filename: 'C:/w/tmp/run-x/flow/dreamyvows-20261125-03-2-flow-prep.js' }));
-  assert.doesNotMatch(l, /\[hidden\]/); assert.match(l, /browser_run_code_unsafe · Bài dreamyvows-20261125-03 · ảnh 2 · Flow: tải ảnh tham chiếu/);
+  assert.doesNotMatch(l, /\[hidden\]/); assert.match(l, /browser_run_code_unsafe · Post dreamyvows-20261125-03 · image 2 · Flow: load reference image/);
   assert.doesNotMatch(sanitize('tool: ' + toolLabel('mcp__claude_ai_Metricool_Social_Media_Management__getBrandSettings', {})), /\[hidden\]/);
-  assert.equal(friendlyTool('Bash', { command: 'node scripts/flow-pace.mjs download-collect --tag dv-01#3' }), 'Bài dv-01 · ảnh 3 · Lấy ảnh vừa tải về');
-  assert.equal(toolLabel('Read', {}), 'Read · Đang đọc tài liệu');
+  assert.equal(friendlyTool('Bash', { command: 'node scripts/flow-pace.mjs download-collect --tag dv-01#3' }), 'Post dv-01 · image 3 · Collecting the downloaded image');
+  assert.equal(toolLabel('Read', {}), 'Read · Reading a document');
 });
 
 test('run progress: per-post rows, current item, time left from the images of THIS run, resumed run (own pipeline folder)', async () => {
@@ -89,15 +89,15 @@ test('run progress: per-post rows, current item, time left from the images of TH
   mk('b-01', 2, [['image.png', 60 * 24], ['image-02.png', 15]], true); // cover from an earlier run, extra from this one
   mk('b-02', 3, [['image.png', 10], ['image-02.png', 5]], false);
   mk('b-03', 1, [], false, 'image_failed');
-  const st = { mode: 'create', active: true, started, pipe_id: pipe, friendly: [{ text: 'Bài b-02 · ảnh 3 · Chờ nhịp rồi gửi prompt Flow' }] };
+  const st = { mode: 'create', active: true, started, pipe_id: pipe, friendly: [{ text: 'Post b-02 · image 3 · Waiting for pacing, then sending the Flow prompt' }] };
   const p = progressOf(st);
   assert.ok(p, 'a resumed run counts from its own pipeline folder');
-  assert.match(p.label, /Ảnh 4\/6/);
+  assert.match(p.label, /Images 4\/6/);
   assert.deepEqual(p.posts.map((x) => [x.id, x.images, x.total, x.caption, x.state]), [['b-01', 2, 2, true, 'done'], ['b-02', 2, 3, false, 'partial'], ['b-03', 0, 1, false, 'failed']]);
   assert.equal(p.images_run, 3, 'the cover of an earlier run is not part of this run\'s pace');
   assert.equal(p.eta_min, 13, '20 min / 3 images x 2 missing');
-  assert.equal(p.current, 'Bài b-02 · ảnh 3 · Chờ nhịp rồi gửi prompt Flow');
-  assert.equal(progressOf({ ...st, friendly: [] }).current, 'Bài b-02 · ảnh 3');
+  assert.equal(p.current, 'Post b-02 · image 3 · Waiting for pacing, then sending the Flow prompt');
+  assert.equal(progressOf({ ...st, friendly: [] }).current, 'Post b-02 · image 3');
   assert.equal(progressOf({ ...st, active: false }).eta_min, 0);
   delete process.env.SA_WORKSPACE;
   fs.rmSync(ws, { recursive: true, force: true });

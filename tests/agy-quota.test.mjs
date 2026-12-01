@@ -48,7 +48,7 @@ test('the image-generator answer, an error event and stderr with the real 429 te
     else f.err(FULL.replace('capacity', 'capacity.\n').replace('Your quota', 'Your quota'));
     await f.wait();
     const st = f.runner.status();
-    assert.equal(st.status, 'failed', how); assert.ok(st.quota && st.quota.at, how + ': reset time'); assert.match(st.error, /hồi lúc \d\d:\d\d/, how);
+    assert.equal(st.status, 'failed', how); assert.ok(st.quota && st.quota.at, how + ': reset time'); assert.match(st.error, /resets at \d\d:\d\d/, how);
     f.done();
   }
 });
