@@ -2,6 +2,7 @@
 // crawl (new, duplicates skipped, blocked sources), ideas, drafts by status, posts written into the brand with their
 // hosted image and Metricool state (draft / scheduled / published / error as last recorded). Read-only.
 // node scripts/queue.mjs [--brand <id>]
+import { canonNetwork } from './networks.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { main, out, isMain, parseArgs, discoverBrands, readJson, listDrafts, workspace, today } from './lib.mjs';
@@ -50,7 +51,7 @@ export function catalogPosts(b, drafts = listDrafts(b.id)) {
   const linked = new Set(drafts.filter((d) => d.status.brand_post).map((d) => d.status.brand_post.id));
   let posts = [];
   try { posts = readPosts(b.id).posts || []; } catch {}
-  const channels = (b.channels || []).map((n) => String(n).toLowerCase());
+  const channels = (b.channels || []).map((n) => canonNetwork(n));
   return posts.filter((p) => p && p.id).map((p) => {
     const mc = metricoolState(p);
     const media = [].concat(p.media_url || [], p.video_url || []).filter(Boolean);

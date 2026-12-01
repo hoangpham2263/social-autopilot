@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { trackCli } from './progress.mjs';
 import { validClaudeModel, validCodexValue, CLAUDE_EFFORTS, AGY_EFFORTS, AGENT_BACKENDS, AGENT_PICK, agentFor, validAgyValue } from './agent-models.mjs';
+import { POST_NETWORKS, DEFAULT_NETWORKS, canonNetwork, normalizeChannelSettings, missingConfig } from './networks.mjs';
 import { validateBrowserSettings } from '../core/setup/own-browser.mjs';
 
 export const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -581,10 +582,11 @@ export function normalizeOverride(input = {}) {
   const ipp = o.posts?.images_per_post;
   const album = Array.isArray(ipp) && ipp.length === 2 && ipp.every((x) => Number.isInteger(x) && x >= 1 && x <= 4) && ipp[0] <= ipp[1] ? { posts: { images_per_post: ipp } } : {};
   // Networks this brand posts to (subset of POST_NETWORKS); null = the skill's own channels.
-  const chans = Array.isArray(o.channels) ? [...new Set(o.channels.map((c) => String(c).toLowerCase()).filter((c) => POST_NETWORKS.includes(c)))] : null;
-  return { posts_per_day: ppd, paused: o.paused === true, channels: chans && chans.length ? chans : null, sources_add: add, sources_disabled: disabled, ...album, suggested: normalizeSuggested(o.suggested), dismissed_suggestions: normalizeDismissed(o.dismissed_suggestions) };
+  const chans = Array.isArray(o.channels) ? [...new Set(o.channels.map((c) => canonNetwork(c)).filter((c) => POST_NETWORKS.includes(c)))] : null;
+  const cs = normalizeChannelSettings(o.channel_settings);
+  return { posts_per_day: ppd, paused: o.paused === true, channels: chans && chans.length ? chans : null, ...(Object.keys(cs).length ? { channel_settings: cs } : {}), sources_add: add, sources_disabled: disabled, ...album, suggested: normalizeSuggested(o.suggested), dismissed_suggestions: normalizeDismissed(o.dismissed_suggestions) };
 }
-export const POST_NETWORKS = ['facebook', 'instagram']; // the networks the Metricool MCP route can send
+export { POST_NETWORKS }; // the networks the Metricool MCP route can send: the capability table scripts/networks.mjs
 export function readBrandOverride(id) {
   try { return normalizeOverride(readJson(brandOverrideFile(id), {})); } catch { return normalizeOverride({}); }
 }
@@ -704,9 +706,14 @@ export function applyBrandOverride(social, ov) {
   if (ov.channels) {
     const cur = Array.isArray(s.channels) ? s.channels : [];
     const base = cur.find((x) => x && x.enabled) || cur[0] || {};
-    const kept = cur.map((x) => ({ ...x, enabled: ov.channels.includes(String(x.network).toLowerCase()) }));
-    for (const n of ov.channels) if (!kept.some((x) => String(x.network).toLowerCase() === n)) kept.push({ network: n, account: '', url: '', lang: base.lang || ['en'], enabled: true });
+    const kept = cur.map((x) => ({ ...x, enabled: ov.channels.includes(canonNetwork(x.network)) }));
+    for (const n of ov.channels) if (!kept.some((x) => canonNetwork(x.network) === n)) kept.push({ network: n, account: '', url: '', lang: base.lang || ['en'], enabled: true });
     s.channels = kept;
+  }
+  // Per-network settings (Pinterest board, YouTube made-for-kids...) ride on the channel as .settings.
+  for (const [n, v] of Object.entries(ov.channel_settings || {})) {
+    const ch = (s.channels || []).find((x) => canonNetwork(x.network) === n);
+    if (ch) ch.settings = { ...(ch.settings || {}), ...v };
   }
   const off = new Set(ov.sources_disabled || []);
   if (off.size || (ov.sources_add || []).length) {
@@ -723,7 +730,7 @@ export function brandSocial(dir, id = skillIdOf(dir)) {
   const ov = readBrandOverride(id), s = applyBrandOverride(skillSocial(dir), ov);
   if (ov.channels) return s;
   let nets = [];
-  try { nets = ((metricoolBrands().brands || []).find((b) => b.skill_id === id)?.networks || []).map((n) => String(n).toLowerCase()).filter((n) => POST_NETWORKS.includes(n)); } catch {}
+  try { nets = ((metricoolBrands().brands || []).find((b) => b.skill_id === id)?.networks || []).map((n) => String(n).toLowerCase()).filter((n) => DEFAULT_NETWORKS.includes(n)); } catch {} // only Facebook + Instagram are on by default; other networks are ticked by the person
   return nets.length ? applyBrandOverride(s, { channels: nets }) : s;
 }
 
@@ -740,7 +747,9 @@ export function inspectBrand(dir) {
   result.brand = social.brand || '';
   result.enabled = social.enabled === true;
   result.paused = social.paused_in_tool === true;
-  result.channels = (social.channels || []).filter((c) => c.enabled).map((c) => c.network);
+  result.channels = (social.channels || []).filter((c) => c.enabled).map((c) => canonNetwork(c.network));
+  // Required per-network settings still missing (Pinterest board, YouTube audience): the post skips that network until set.
+  result.channel_missing = Object.fromEntries((social.channels || []).filter((c) => c.enabled).map((c) => [canonNetwork(c.network), missingConfig(c.network, c)]).filter(([, m]) => m.length));
   result.languages = brandLanguages(social);
   result.language_mode = social.language_policy?.mode || '';
   result.timezone = social.cadence?.timezone || '';

@@ -30,10 +30,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { main, out, fail, isMain, parseArgs, need, settings, readJson, writeJson, withLock, today, stamp, aiLabelHits, hasHidden, metricoolBrands, removedBlog, syncMetricoolBrands, listDrafts } from './lib.mjs';
 import { postsCatalogFile, readPosts, checkPost as checkRegisterPost } from './posts.mjs';
+import { POST_NETWORKS, evalNetwork, channelConfig, canonNetwork, specOf } from './networks.mjs';
 import { timesFile, planPosts, findBrand, sentNetworks, toolMade, wallIn, zonedToInstant, nowIn, validDate, validTime, TEXT_LIMITS, NETWORKS, WEBP_URL } from './metricool-csv.mjs';
 
-// Networks whose createScheduledPost shape is known (facebookData / instagramData). Others: use the CSV route.
-export const MCP_NETWORKS = ['facebook', 'instagram'];
+// Networks whose createScheduledPost shape is known (facebookData / instagramData / linkedinData). Others: use the CSV route.
+export const MCP_NETWORKS = POST_NETWORKS; // the capability table: scripts/networks.mjs
 const normTime = (t) => (/^\d{2}:\d{2}$/.test(t) ? `${t}:00` : t);
 
 // "+07:00" style offset of tz at wall clock date + time.
@@ -66,10 +67,12 @@ function payloadItems(args, { now = new Date(), root = settings().skillsRoot } =
   const draft = false;
   const plan = planPosts(args, { now, root, brand });
   const tz = brand.audience_timezone;
-  const unsupported = plan.networkKeys.filter((n) => !MCP_NETWORKS.includes(n));
-  if (unsupported.length) throw new Error(`The MCP route does not support the network ${unsupported.join(', ')} (only ${MCP_NETWORKS.join(', ')}); use metricool-csv.mjs.`);
+  // Enabled channels of a network the tool cannot send yet are left out (with a warning); the others still go.
+  const netKeys = [...new Set(plan.networkKeys.map(canonNetwork))].filter((n) => MCP_NETWORKS.includes(n));
+  const notYet = [...new Set(plan.networkKeys.map(canonNetwork))].filter((n) => !MCP_NETWORKS.includes(n));
+  if (!netKeys.length) throw new Error(`The MCP route does not support the network ${notYet.join(', ')} (only ${MCP_NETWORKS.join(', ')}); use metricool-csv.mjs.`);
   if (plan.mode === 'separate-posts') throw new Error('language_policy.mode separate-posts is not supported through MCP (one id per post); use metricool-csv.mjs.');
-  const problems = [], items = [];
+  const problems = [], items = [], warnings = notYet.map((n) => `skipped ${n}: not supported yet by the tool`);
   const cur = nowIn(tz, now);
   for (const it of plan.items) {
     const p = it.post, { date, time } = it.when;
@@ -83,11 +86,18 @@ function payloadItems(args, { now = new Date(), root = settings().skillsRoot } =
     const ai = aiLabelHits(text);
     if (ai.length) { problems.push(`${p.id}: caption has an AI label (${ai.join(', ')}); never label posts as AI when posting.`); continue; }
     if (hasHidden(text)) { problems.push(`${p.id}: caption has hidden characters.`); continue; }
-    const len = Array.from(text).length;
-    const over = plan.networkKeys.filter((n) => len > TEXT_LIMITS[NETWORKS[n]]);
-    if (over.length) { problems.push(`${p.id}: caption has ${len} characters, over the limit for ${over.join(', ')}.`); continue; }
     const badMedia = it.media.filter((m) => { try { return new URL(m).protocol !== 'https:' || WEBP_URL.test(m); } catch { return true; } });
     if (badMedia.length) { problems.push(`${p.id}: media must be non-WebP https links: ${badMedia.join(', ')}.`); continue; }
+    // One post, one time, but each network only gets the post when the post fits it (media type, text limit, required settings);
+    // a network that does not fit is skipped with a warning and the others are still sent.
+    const nets = [], datas = {}, skips = [];
+    for (const n of netKeys) {
+      const ch = plan.channels.find((c) => canonNetwork(c.network) === n);
+      const r = evalNetwork(n, { text, media: it.media, video: it.video, lang: it.texts[0].lang, config: channelConfig(ch), facebookType: it.facebook_post_type });
+      if (r.ok) { nets.push(n); datas[n] = r.data; } else skips.push(`${p.id}: ${r.reason}`);
+    }
+    if (!nets.length) { problems.push(`${p.id}: no network can take this post (${skips.map((x) => x.slice(p.id.length + 2)).join('; ')}).`); continue; }
+    warnings.push(...skips);
     const info = {
       autoPublish: true,
       descendants: [],
@@ -96,18 +106,17 @@ function payloadItems(args, { now = new Date(), root = settings().skillsRoot } =
       hasNotReadNotes: false,
       media: it.media,
       mediaAltText: it.media.map((_, k) => it.alt[k] || ''),
-      providers: plan.networkKeys.map((network) => ({ network })),
+      providers: nets.map((n) => ({ network: specOf(n).metricool })),
       publicationDate: { dateTime: `${date}T${time}`, timezone: tz },
       shortener: false,
       smartLinkData: { ids: [] },
       text,
     };
-    if (plan.networkKeys.includes('facebook')) info.facebookData = { type: it.facebook_post_type };
-    if (plan.networkKeys.includes('instagram')) info.instagramData = { type: it.video ? 'REEL' : 'POST', isAiGenerated: false };
+    for (const n of nets) info[specOf(n).data] = datas[n];
     const pre = `node scripts/metricool-mcp.mjs precheck --brand ${brand.id} --post ${p.id}`;
-    const rec = ['node scripts/metricool-mcp.mjs record', `--brand ${brand.id}`, `--post ${p.id}`, '--id "<id>"', '--uuid "<uuid>"', '--planner-url "<plannerUrl>"', '--publication "<publicationDate.dateTime>"', '--tz "<publicationDate.timezone>"', `--time-source "${it.when.source || ''}"`].join(' ');
+    const rec = ['node scripts/metricool-mcp.mjs record', `--brand ${brand.id}`, `--post ${p.id}`, '--id "<id>"', '--uuid "<uuid>"', '--planner-url "<plannerUrl>"', '--publication "<publicationDate.dateTime>"', '--tz "<publicationDate.timezone>"', `--time-source "${it.when.source || ''}"`, ...(nets.length === netKeys.length ? [] : [`--networks ${nets.join(',')}`])].join(' '); // only the networks actually sent are recorded
     items.push({
-      post: p.id, lang: it.texts[0].lang, networks: plan.networkKeys, draft, time_source: it.when.source, planned: it.planned,
+      post: p.id, lang: it.texts[0].lang, networks: nets, skipped_networks: skips, draft, time_source: it.when.source, planned: it.planned,
       tool: 'createScheduledPost',
       args: { blogId, date: isoWithOffset(date, time, tz), info: JSON.stringify(info) },
       // Send before this moment (the slot itself); later, run payload again for the next slot.
@@ -122,14 +131,14 @@ function payloadItems(args, { now = new Date(), root = settings().skillsRoot } =
   if (twice.length) throw new Error(`Refused: ${twice.map((i) => i.post).join(', ')} already on Metricool or not approved; a post is never sent twice.`);
   // A post that fails a check is blocked (listed with the reason); the others still go. Only when nothing is left is it an error.
   if (problems.length && !items.length) throw Object.assign(new Error(`Cannot build the payload: ${problems.join(' ')}`), { problems });
-  return { brand, blogId, draft, plan, items, blocked: problems };
+  return { brand, blogId, draft, plan, items, blocked: problems, warnings };
 }
 
 function runPayload(args) {
   const x = payloadItems(args);
   out({
     brand: x.brand.id, blog_id: x.blogId, metricool_brand: x.brand.brand_name, audience_timezone: x.brand.audience_timezone, draft: x.draft,
-    languages: x.plan.langs, networks: x.plan.networkKeys, items: x.items, blocked: x.blocked, skipped: x.plan.skipped, warnings: x.plan.warnings,
+    languages: x.plan.langs, networks: x.plan.networkKeys, items: x.items, blocked: x.blocked, skipped: x.plan.skipped, warnings: [...x.plan.warnings, ...x.warnings],
     next: x.items.length
       ? 'Gửi ngay (giờ tính lúc chạy payload). Với từng item: nếu bây giờ đã quá send_before thì KHÔNG gửi item đó, chạy lại payload (giờ chuyển sang slot kế); còn lại gọi tool MCP Metricool createScheduledPost với đúng args (blogId, date, info; không sửa info), rồi chạy lệnh record với id, uuid, plannerUrl, publicationDate.dateTime, publicationDate.timezone Metricool trả về. Không bao giờ dùng blogId khác args.blogId.'
       : 'No post to send.',
@@ -208,8 +217,8 @@ export function record(args, { root = settings().skillsRoot, now = new Date() } 
   const draft = false;
   // Which source chose the time ("Metricool best time" / "research default" / "catalog schedule"), shown in the app and the log.
   const timeSource = args['time-source'] && args['time-source'] !== true ? String(args['time-source']).trim().slice(0, 60) : '';
-  const channels = (brand.social.channels || []).filter((c) => c.enabled).map((c) => String(c.network).toLowerCase());
-  const networks = args.networks && args.networks !== true ? String(args.networks).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : [...new Set(channels)];
+  const channels = (brand.social.channels || []).filter((c) => c.enabled).map((c) => canonNetwork(c.network)).filter((n) => MCP_NETWORKS.includes(n));
+  const networks = args.networks && args.networks !== true ? String(args.networks).split(',').map((s) => canonNetwork(s)).filter(Boolean) : [...new Set(channels)];
   const bad = networks.filter((n) => !MCP_NETWORKS.includes(n));
   if (!networks.length || bad.length) throw new Error(`--networks: only ${MCP_NETWORKS.join(', ')} (${bad.join(', ') || 'empty'}).`);
   const catalogFile = postsCatalogFile(brand.id);

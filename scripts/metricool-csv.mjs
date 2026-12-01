@@ -19,6 +19,7 @@
 // Catalog post fields: status "approved"; media_url (string or array, max 10) or video_url (+ video_thumbnail_url);
 //   media_alt / image_alt (string or array) for alt text; schedule { date: YYYY-MM-DD, time: HH:MM[:SS] };
 //   facebook_post_type (default POST, REEL for a video).
+import { canonNetwork } from './networks.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { main, out, fail, isMain, parseArgs, need, settings, toolRoot, readJson, projectField, cleanText, hasHidden, parseCsv, inside, aiLabelHits, reviewLanguages, metricoolBrands, brandDirsIn, workspace, brandSocial } from './lib.mjs';
@@ -495,7 +496,7 @@ export function planPosts(args, { now = new Date(), root = settings().skillsRoot
   const channels = (social.channels || []).filter((c) => c.enabled);
   const unknown = channels.filter((c) => !NETWORKS[String(c.network).toLowerCase()]).map((c) => c.network);
   if (unknown.length) throw new Error(`Networks with no column in the Metricool template: ${unknown.join(', ')}.`);
-  const networkKeys = [...new Set(channels.map((c) => String(c.network).toLowerCase()))];
+  const networkKeys = [...new Set(channels.map((c) => canonNetwork(c.network)))];
   const networks = [...new Set(networkKeys.map((k) => NETWORKS[k]))];
   if (!networks.length) throw new Error(`${brand.id}: brand.json has no enabled channel.`);
   // Reviewer-only languages (language_policy.review_langs) are never posted: they are for the approver to read.

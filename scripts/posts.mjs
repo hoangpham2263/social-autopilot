@@ -16,6 +16,7 @@
 //        is "approved, not sent" again (Approved, waiting to send), its Metricool id(s) go to metricool_history (never matched or
 //        recorded again: status lists them in ignore_ids), and the next Publish approved sends it fresh as a scheduled
 //        post. --metricool-id/--uuid: the id it has in Metricool now when that changed (e.g. turned into a draft).
+import { specOf } from './networks.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -74,6 +75,8 @@ export function checkPost(brand, postOrId) {
       const text = fs.readFileSync(file, 'utf8');
       if (!text.trim()) errors.push(`${name} is empty.`);
       if (hasHidden(text)) errors.push(`${name} has hidden characters.`);
+      // A network whose text limit the caption passes is skipped for this post at send time (the others still go): warn here.
+      for (const c of (social.channels || []).filter((x) => x?.enabled)) { const sp = specOf(c.network), n = Array.from(text).length; if (sp && sp.limit && n > sp.limit) warnings.push(`${name} has ${n} characters: over the ${sp.label} limit (${sp.limit}), so ${sp.label} will be skipped for this post.`); }
       if (/\*\*|`|^#{1,6}\s|^>\s|\\#/m.test(text)) errors.push(`${name} has Markdown.`);
       if (aiLabelHits(text).length) errors.push(`${name} has an AI label.`);
       if (website && !text.includes(`🌐 Website: ${website}`)) errors.push(`${name} is missing the line "🌐 Website: ${website}".`);

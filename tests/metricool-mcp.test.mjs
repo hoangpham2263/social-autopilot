@@ -38,9 +38,12 @@ write(path.join(ws, 'metricool-brands.json'), JSON.stringify({ version: 1, brand
   { name: 'Other Brand', blog_id: '2222', timezone: 'America/New_York', networks: ['facebook'], skill_id: null },
 ] }));
 
+let ticked = null;
 function setup({ posts, skillPosts = [], metricool = { brand_name: 'Test Brand', blog_id: '1111' }, channels = [{ network: 'facebook', lang: ['en'], enabled: true }], en } = {}) {
   fs.rmSync(skills, { recursive: true, force: true });
   fs.rmSync(postsRoot, { recursive: true, force: true });
+  fs.rmSync(path.join(ws, 'brands', 'testbrand.json'), { force: true });
+  if (ticked) { write(path.join(ws, 'brands', 'testbrand.json'), JSON.stringify({ channels: ticked })); ticked = null; }
   // The skill's own catalog (its private posts): never read for posting.
   if (skillPosts.length) write(path.join(brandDir, 'workspace', 'catalog.json'), JSON.stringify({ posts: skillPosts.map((p) => ({ folder: `workspace/posts/${p.id}`, captions: { en: 'content-en.txt' }, status: 'approved', ...p })) }));
   write(path.join(skills, '_core', 'SKILL.md'), '# test\n');
@@ -114,6 +117,7 @@ test('payload: exact createScheduledPost shape, posted language only, no AI labe
 });
 
 test('payload: draft false; instagram gets instagramData isAiGenerated false; video is a REEL', () => {
+  tick('facebook', 'instagram');
   setup({
     channels: [{ network: 'facebook', lang: ['en'], enabled: true }, { network: 'instagram', lang: ['en'], enabled: true }],
     posts: [{ id: 'POST-01', video_url: 'https://raw.githubusercontent.com/hoangpham2263/social-autopilot-sources/main/testbrand/2026/11/post-01.mp4', schedule: { facebook: { date_time: `${FUTURE}T18:30`, timezone: 'America/Los_Angeles' } } }],
@@ -330,4 +334,61 @@ test('payload: an album sends every image link in order (cover first) with one a
   const info = JSON.parse(r.items[0].args.info);
   assert.deepEqual(info.media, [IMG(1), IMG(2), IMG(3)]);
   assert.deepEqual(info.mediaAltText, ['Cover', 'Close-up', 'Wide']);
+});
+
+// ----- networks: the capability table (scripts/networks.mjs) drives the payload -----
+const VIDEO = 'https://raw.githubusercontent.com/example/sources/main/testbrand/2026/11/post-01.mp4';
+const sched = { facebook: { date_time: `${FUTURE}T10:00`, timezone: 'America/Los_Angeles' } };
+const FB = { network: 'facebook', lang: ['en'], enabled: true };
+const tick = (...nets) => { ticked = nets; }; // what ticking Post to does in Edit brand; applied by the next setup()
+
+test('payload: LinkedIn gets linkedinData post + previewIncluded and no PDF flag; text over 3000 skips LinkedIn only', () => {
+  const li = { network: 'linkedin', lang: ['en'], enabled: true };
+  tick('facebook', 'linkedin');
+  setup({ channels: [FB, li], posts: [{ id: 'POST-01', media_url: IMG(1), schedule: sched }] });
+  const info = JSON.parse(run('payload', '--brand', 'testbrand').items[0].args.info);
+  assert.deepEqual(info.providers, [{ network: 'facebook' }, { network: 'linkedin' }]);
+  assert.deepEqual(info.linkedinData, { type: 'post', previewIncluded: true });
+  assert.equal(info.linkedinData.publishImagesAsPDF, undefined);
+  tick('facebook', 'linkedin');
+  setup({ channels: [FB, li], posts: [{ id: 'POST-01', media_url: IMG(1), schedule: sched }], en: 'x'.repeat(3100) + '\n\n#TestBrand' });
+  const r2 = run('payload', '--brand', 'testbrand');
+  const i2 = JSON.parse(r2.items[0].args.info);
+  assert.deepEqual(i2.providers, [{ network: 'facebook' }]);
+  assert.equal(i2.linkedinData, undefined);
+  assert.ok(r2.warnings.some((w) => /POST-01: skipped linkedin: caption has \d+ characters, over the limit 3000/.test(w)));
+  assert.match(r2.items[0].record, /--networks facebook$/);
+  tick('linkedin');
+  setup({ channels: [li], posts: [{ id: 'POST-01', media_url: IMG(1), schedule: sched }], en: 'x'.repeat(3100) });
+  assert.match(run('payload', '--brand', 'testbrand').error, /over the limit 3000/);
+});
+
+test('payload: Pinterest needs a board, YouTube needs a video + audience; unfit networks are skipped, the rest go', () => {
+  const ch = (extra = {}) => [FB, { network: 'pinterest', lang: ['en'], enabled: true, ...extra.pinterest }, { network: 'youtube', lang: ['en'], enabled: true, ...extra.youtube }];
+  tick('facebook', 'pinterest', 'youtube');
+  setup({ channels: ch(), posts: [{ id: 'POST-01', media_url: IMG(1), schedule: sched }] });
+  const r = run('payload', '--brand', 'testbrand');
+  assert.deepEqual(JSON.parse(r.items[0].args.info).providers, [{ network: 'facebook' }]);
+  assert.ok(r.warnings.some((w) => /skipped pinterest: no Pinterest board/.test(w)));
+  assert.ok(r.warnings.some((w) => /skipped youtube: needs a video/.test(w)));
+  tick('facebook', 'pinterest', 'youtube');
+  setup({ channels: ch({ pinterest: { board_id: '12345', link: 'https://shop.example/p' }, youtube: { made_for_kids: 'no' } }), posts: [{ id: 'POST-01', media_url: IMG(1), schedule: sched }] });
+  const a = JSON.parse(run('payload', '--brand', 'testbrand').items[0].args.info);
+  assert.deepEqual(a.providers, [{ network: 'facebook' }, { network: 'pinterest' }]);
+  assert.deepEqual(a.pinterestData, { boardId: '12345', pinTitle: 'Hello from POST-01', pinLink: 'https://shop.example/p' });
+  tick('facebook', 'pinterest', 'youtube');
+  setup({ channels: ch({ pinterest: { board_id: '12345' }, youtube: { made_for_kids: 'no' } }), posts: [{ id: 'POST-01', video_url: VIDEO, schedule: sched }] });
+  const v = JSON.parse(run('payload', '--brand', 'testbrand').items[0].args.info);
+  assert.deepEqual(v.providers, [{ network: 'facebook' }, { network: 'youtube' }]);
+  assert.deepEqual(v.youtubeData, { title: 'Hello from POST-01', type: 'video', privacy: 'public', madeForKids: false, isAiGeneratedContent: false });
+  assert.equal(v.pinterestData, undefined);
+});
+
+test('payload: an already-sent LinkedIn post is skipped (never sent twice)', () => {
+  tick('linkedin');
+  setup({ channels: [{ network: 'linkedin', lang: ['en'], enabled: true }], posts: [{ id: 'POST-01', media_url: IMG(1), schedule: sched, metricool: { linkedin: { blog_id: '1111', id: '777', publication: `${FUTURE}T10:00:00`, timezone: 'America/Los_Angeles', draft: false } } }] });
+  const r = run('payload', '--brand', 'testbrand');
+  assert.equal(r.items.length, 0);
+  assert.deepEqual(r.skipped.map((s) => s.post), ['POST-01']);
+  assert.match(run('precheck', '--brand', 'testbrand', '--post', 'POST-01').error, /already on Metricool \(linkedin id 777\)/);
 });

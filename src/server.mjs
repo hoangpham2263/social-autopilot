@@ -3,6 +3,7 @@
 // logic of its own. core/launch.ps1 starts this file and finds it by /api/root. ONE fixed port (46283, no fallback;
 // SA_PORT overrides, for tests). Default bind 0.0.0.0 (LAN, opened by the machine's IP); --local or SA_LOCAL=1 restricts it to 127.0.0.1 (--lan is still accepted). A login is ALWAYS
 // required (src/auth.mjs): every page and API except the login page, /api/root and the one-time-token collect routes.
+import { networkTable } from "../scripts/networks.mjs";
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
 import { existsSync, readdirSync, mkdirSync, openSync, readFileSync, statSync, renameSync, appendFileSync, createReadStream, rmSync, writeFileSync } from "node:fs";
@@ -339,7 +340,7 @@ async function handle(req, res) {
     logError("Social Autopilot UI", [message, stack].filter(Boolean).join("\n").slice(0, 4000));
     return send(res, 200, { ok: true });
   }
-  if (path === "/api/brands") return api(res, () => cached("brands", () => { const found = discovered(); return { ...found, metricool: brandOverview(found) }; }));
+  if (path === "/api/brands") return api(res, () => cached("brands", () => { const found = discovered(); return { ...found, metricool: brandOverview(found), network_table: networkTable() }; }));
   if (path === "/api/metricool-brands" && req.method === "GET") return api(res, () => metricoolBrands());
   if (path === "/api/metricool-brands" && req.method === "POST") return api(res, async () => saveMetricoolBrands(await body(req)));
   if (path === "/api/brand" && req.method === "GET") return api(res, () => {
