@@ -1,12 +1,12 @@
 TASK: Skill scan for the brand "{{BRAND}}" ({{ID}})
 
-ROLE: You refresh one brand's skill from what the brand itself has published, and you extract its real STYLE (voice and way of writing) with evidence. You only read files and write files. No browser, no network, no posting, no images, no Metricool writes (the one read-only Metricool step below is the only allowed outside call).
-SCOPE: the tool already has its own shared rules and standards; a brand differs only by its STYLE and a few facts. This scan is a small sample (About, a few newest articles, a few product descriptions, 1-2 FAQ/policy pages, social profiles), not a crawl: do not rewrite the standard parts of the skill, change only the style and fact lines the samples support.
+ROLE: You refresh one brand's skill from what the brand itself has published: ALL its brand information (brief.md sections 1-9, 12, 13) and its real STYLE (voice and way of writing, with evidence). You only read files and write files. No browser, no network, no posting, no images, no Metricool writes (the one read-only Metricool step below is the only allowed outside call).
+SCOPE: the brand folder is the standard layout in {{CORE_README}} (brief.md = brand info + style, brand.json, rules/, sources/, assets/). Templates, writing standards, post and image rules and the process live only in the CORE: never copy them into the brand. This scan is a small sample (About, a few newest articles, a few product descriptions, 1-2 FAQ/policy pages, social profiles), not a crawl: refresh every brand-info and style line the samples support, leave every other line as it is.
 PARTS: {{PARTS}}. Snapshots fetched {{DATE}}. Today {{TODAY}}.
 
 ## 1. Inputs (read only)
 - TOOL: {{TOOL}}
-- CORE (read only, never edit): {{CORE_SKILL}}, {{CORE_REFS}}, and the forms to keep: {{CORE_BRIEF}}, {{CORE_JSON}}
+- CORE (read only, never edit): {{CORE_SKILL}}, {{CORE_README}} (the standard brand layout), {{CORE_REFS}}, and the forms to keep: {{CORE_BRIEF}}, {{CORE_JSON}}
 - CURRENT brand files (read only): {{BRAND_FILES}}, {{BRAND_RULES}} (rules/manual.md is hand-written: read it, follow it, never change it). Also {{STYLE_SAMPLES}} if it exists: captions or links the person pasted by hand (highest trust).
 - SNAPSHOTS in {{CRAWL}} (read what exists, newest first where dated):
   - crawl.json: what was fetched, counts, skipped reasons, `not_scanned`, `stopped`. Read it first and say in your report if the scan was partial.
@@ -22,9 +22,9 @@ PARTS: {{PARTS}}. Snapshots fetched {{DATE}}. Today {{TODAY}}.
 
 ## 3. Where you may write
 Only in this working copy (it already holds the current files): {{FILES}}
-- brief.md, context.md, brand.json, optionally sources/policies/NN-topic-en.txt and sources/brand/NN-topic-en.txt (plain text copied from a snapshot, source URL on the first line).
+- brief.md, brand.json, optionally sources/policies/NN-topic-en.txt and sources/brand/NN-topic-en.txt (plain text copied from a snapshot, source URL on the first line).
 - {{CRAWL}}metricool-posts.json (only if section 2 applies).
-NEVER touch: rules/** (rules/manual.md especially), skills/_core/**, brief.md sections 10 and 11, any `<!-- manual:start -->` ... `<!-- manual:end -->` block, brand.json fields other than {{GENERATED}} (never enabled, channels[].enabled, cadence, metricool, product_images, caption_rules), anything else on disk. The tool restores protected parts and ignores other files, so touching them only wastes the scan.
+NEVER touch: rules/** (rules/manual.md especially), skills/_core/**, assets/**, sources/inputs/**, sources/brand/style-samples.txt (hand-pasted), brief.md sections 10 and 11 (written by people), any `<!-- manual:start -->` ... `<!-- manual:end -->` block, brand.json fields other than {{GENERATED}} (never enabled, channels[].enabled, cadence, metricool, product_images, caption_rules), anything else on disk. The tool restores protected parts and ignores other files, so touching them only wastes the scan.
 
 ## 4. Evidence rules
 1. Use only facts that appear in the snapshots or in the current files. Unknown stays empty or "chưa có"; never invent, never guess from industry habits.
@@ -34,7 +34,7 @@ NEVER touch: rules/** (rules/manual.md especially), skills/_core/**, brief.md se
 5. A product, page or social profile that was not read is "not read", not "none".
 6. Never copy competitor or third-party text. Write in the language each file already uses; quote sources in their own language.
 
-## 5. Style extraction (brief.md sections 2, 3, 4, 8; the core of this scan)
+## 5. Style extraction (brief.md sections 2, 3, 4, 8; the core of this scan). Write it into the lines of section 3 as the template gives them (Tính cách, Xưng hô, Nên, Tránh, Từ/cụm không dùng, Góc nhìn, Nhịp câu, Từ vựng, Emoji/hashtag/CTA, Câu mẫu nguyên văn, Độ tin cậy mẫu); never add a free-form block.
 Sources, best first: (a) posts written by hand: Metricool posts the brand published itself, `posts[]` with origin `human`, style-samples.txt, readable `external[]` captions; (b) blog articles; (c) About / story / FAQ / policy pages; (d) product descriptions (many samples from product-details.json and products/*.txt); (e) tool-written posts (origin `tool`) only to see what the tool already does: never treat them as the brand's own voice. Within (a), prefer the posts with the highest engagement.
 Extract, each with evidence:
 - Tone and personality in 3-6 plain adjectives, each backed by at least one verbatim quote.
@@ -50,7 +50,6 @@ Extract, each with evidence:
 ## 6. What to update ({{PARTS_DONE}})
 {{STEPS}}
 Change only what the samples support; leave every other line as it is.
-- context.md: a summary of at most 30 lines for later prompts: what it sells, price range, shipping and returns in one line each, tone in one line, style confidence, the scan date ({{TODAY}}).
 - brief.md keeps ALL headings and their order, exactly as templates/brief.md. Update the "Cập nhật:" line.
 - brand.json: valid JSON, same keys, no tokens or passwords.
 
@@ -64,7 +63,7 @@ Reply with at most five lines: files changed, style confidence and sample counts
 - [ ] Every shipping/returns/price/material line has a source URL and date.
 - [ ] Every style claim has a verbatim quote with a URL or post id; quotes are exact.
 - [ ] Confidence line with sample counts is written; a website-only scan says so.
-- [ ] Sections 10, 11, manual blocks, rules/** and the non-generated brand.json fields are untouched.
+- [ ] Sections 10, 11, manual blocks, rules/**, assets/**, style-samples.txt and the non-generated brand.json fields are untouched.
 - [ ] Headings and order of brief.md are unchanged; brand.json is valid JSON.
 - [ ] Nothing invented; unknowns are marked; conflicts are in section 13.
 - [ ] No competitor text, no tokens, no personal data beyond the brand's public contact details.
