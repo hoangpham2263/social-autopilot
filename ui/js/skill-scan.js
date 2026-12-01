@@ -52,12 +52,12 @@ window.createSkillScan = function (ctx) {
     const last = b.last_scan ? `scanned ${ago(b.last_scan)}` : "never scanned";
     const dis = cur || other ? " disabled" : "";
     // One row: chip, last scan, Scan latest, View (icon); Changes / Accept / Discard only while a draft waits.
-    return `<div class="skill-line">${page ? "" : `<span class="skill-lab">Skill</span>`}<span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span>
+    return `<div class="skill-line">${page ? "" : `<span class="skill-lab">Skill</span>`}<span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span>${page ? "" : "</div>"}
       <span class="skill-acts">
         <button class="btn" type="button" data-variant="soft" data-sk-scan title="Scans everything (products, store info, brand voice) from the brand's own website. Products update at once; text changes wait for Accept"${dis}>${icon("refresh", "ico")}<span>Scan latest</span></button>
         ${draft ? `<button class="btn" type="button" data-variant="outline" data-sk-diff>Changes</button><button class="btn primary" type="button" data-sk-accept${cur ? " disabled" : ""}>Accept</button><button class="btn" type="button" data-variant="outline" data-sk-discard${cur ? " disabled" : ""}>Discard</button>` : ""}
         ${page ? "" : `<button class="btn" type="button" data-edit="${esc(id)}">Edit</button>`}
-      </span></div>
+      </span>${page ? "</div>" : ""}
       ${b.website ? (page ? `<div class="skill-site meta">${esc(b.website)}</div>` : "") : `<div class="skill-site"><input class="skill-site-in" type="url" data-sk-site placeholder="Website, https://example.com" aria-label="Website" title="Metricool has no website for this brand: type it once"><button class="btn" type="button" data-sk-save-site>Save</button></div>`}
       ${page && b.problems?.length ? `<ul class="missing flush skill-problems">${b.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
       ${b.last_error ? `<div class="skill-err bad-text">Last scan failed: ${esc(b.last_error)}</div>` : ""}

@@ -476,11 +476,10 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 #drExtra, #drExtra .meta { font-size: var(--fs); }
 /* Overview brand cards: the Skill rows sit at the card bottom (status line, then the buttons, then the website field) */
 .cards > .card { display: flex; flex-direction: column; }
-.cards .skill-foot { margin-top: auto; padding-top: 0.5rem; }
+.cards .skill-foot { display: contents; }
 .cards .skill-foot .skill-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .skill-lab { flex: 0 0 5.5rem; color: var(--muted-foreground); }
-.cards .skill-foot .skill-acts { flex: 1 1 100%; margin-left: 0; display: flex; flex-wrap: nowrap; gap: 0.5rem; }
-.cards .skill-foot .skill-acts .btn:not([data-size=icon]) { flex: 1 1 0; min-width: 0; justify-content: center; }
+.cards .skill-foot .skill-acts { margin: auto 0 0; padding-top: 0.5rem; border-top: 1px solid var(--border); display: flex; flex-wrap: nowrap; gap: 0.5rem; }
 .cards .skill-foot .skill-site { flex-wrap: nowrap; }
 /* Brand page: Sources in columns (tick | name | status | buttons); long text ends in an ellipsis (full text in the tooltip) */
 #fSources .slot[data-kind] { display: grid; grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr) auto; gap: 0.5rem 0.75rem; align-items: center; margin-bottom: 0.5rem; }
