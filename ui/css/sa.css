@@ -421,4 +421,12 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 .card > header { align-items: center; align-content: center; }
 
 /* Overview: the 'brands synced' line spans the grid instead of taking the first card cell. */
-.cards > .meta { grid-column: 1 / -1; }
+#ovList > .meta { grid-column: 1 / -1; }
+
+/* Overview brand cards: every card the same height (all rows), so the grid reads as one calm block. */
+@media (min-width: 64rem) { #ovList { align-items: stretch; grid-auto-rows: 1fr; } }
+#ovList > .card { height: 100%; }
+
+/* Brand card content wraps between items, never inside one: each count is a chip, the rows are label + value. */
+.cards .kv dd.pcs { display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; }
+.pc { white-space: nowrap; }

@@ -65,6 +65,7 @@
     <section class="card plats"><header><h2>Research</h2></header><section><div class="plat-row" id="ovPlat"></div></section></section>
     
     <div class="card skill-add" id="ovAddPanel" hidden></div>
+    <div class="meta" id="ovSynced"></div>
     <div class="cards" id="ovList"><div class="meta">Loading…</div></div>
     </div>
   </section>
@@ -354,13 +355,13 @@
       const posted = mc.published || 0, review = num(d, "ready"), scheduled = num(mc, "scheduled");
       const onMc = arr(x?.written).filter((w) => w.metricool !== "published" && liveIds(w).length).length, waiting = Math.max(0, written - posted - onMc);
       const go = (k, n, t) => `<a href="#" data-go="posts" data-state="${k}" data-brand="${esc(id)}">${esc(withCount(t, n))}</a>`;
-      const posts = waiting || onMc || review || posted ? [go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join(" · ") + (failed ? ` · <span class="bad-text">${failed} failed</span>` : "") + (working ? ` · <span class="muted">${working} in progress</span>` : "") : working ? `<span class="muted">${working} in progress</span>` : none;
+      const posts = waiting || onMc || review || posted ? `<span class="pc">${[go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join("</span><span class=\"pc\">")}</span>` + (failed ? `<span class="pc bad-text">${failed} failed</span>` : "") + (working ? `<span class="pc muted">${working} in progress</span>` : "") : working ? `<span class="pc muted">${working} in progress</span>` : none;
       return `<div class="card ${miss.length || tips.length ? "todo" : "ok"}" data-card="${esc(m.name)}">
         <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}</h3><span class="status-text" data-state="${miss.length ? "error" : tips.length ? "waiting" : "ok"}"><span class="dot ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" aria-hidden="true"></span>${miss.length ? "Needs setup" : tips.length ? "Ready, notes" : "Ready"}</span>${actions(m)}</div>
         <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)}</span>`).join(" ") || "<span class=\"muted\">No channels</span>"}</div>
         <dl class="kv">
           ${s ? SK.block(s.id) : ""}
-          ${x ? `<dt>Posts</dt><dd>${posts}</dd>` : ""}
+          ${x ? `<dt>Posts</dt><dd class="pcs">${posts}</dd>` : ""}
           ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))}</dd>` : ""; })()}
           </dl>
         ${miss.length || tips.length ? `<details class="issues"><summary>${miss.length ? miss.length + " missing" : ""}${miss.length && tips.length ? " · " : ""}${tips.length ? tips.length + (tips.length === 1 ? " note" : " notes") : ""}</summary><ul class="missing flush">${[...miss, ...tips].map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>` : ""}
@@ -372,7 +373,8 @@
     const linked = mcBrands.map((m) => queue[m.skill_id || ""]).filter(Boolean), sumOf = (f) => linked.reduce((n, x) => n + (Number(f(x)) || 0), 0);
     const stat = (label, value, ic) => `<div class="stat no-foot"><div class="row1"><span class="lbl" title="${esc(label)}">${esc(label)}</span><span class="chipi">${icon(ic)}</span></div><div class="num">${esc(value)}</div></div>`;
     $("#ovStats").innerHTML = `<div class="cardgrid c4">${stat("Brands", mcBrands.length, "folderOpen")}${stat("Posts to review", sumOf((x) => num(x.drafts, "ready")), "eye")}${stat("Library posts", sumOf((x) => x.store?.total), "images")}${stat("Scheduled", sumOf((x) => num(x.metricool, "scheduled")), "calendarCheck")}</div>`;
-    $("#ovList").innerHTML = synced + (mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`);
+    $("#ovSynced").textContent = acc.never_synced ? "Not synced yet: press Sync Metricool." : "Brands synced " + new Date(acc.updated_at).toLocaleString();
+    $("#ovList").innerHTML = mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`;
     SK.bind($("#ovList"));
     for (const b2 of $$("#ovList [data-edit]")) b2.onclick = () => openBrand(b2.dataset.edit);
     for (const a of $$("#ovList [data-log]")) a.onclick = (e) => { e.preventDefault(); window.saOpenLog(a.dataset.log); };
