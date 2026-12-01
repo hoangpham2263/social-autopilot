@@ -300,7 +300,8 @@ export function saveMetricoolBrands(input) {
     if (!validTimeZone(timezone)) throw new Error(`Brand "${name}": timezone "${timezone}" không phải múi giờ IANA hợp lệ (e.g. America/New_York).`);
     const skill_id = b.skill_id ? String(b.skill_id).trim() : null;
     if (skill_id) { if (skills.has(skill_id)) throw new Error(`skill_id "${skill_id}" gắn cho hơn một brand.`); skills.add(skill_id); }
-    return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), skill_id, ...(normalizeWebsite(b.website) ? { website: normalizeWebsite(b.website) } : {}),
+    const accounts = {}; if (b.accounts && typeof b.accounts === 'object') for (const [k, v] of Object.entries(b.accounts)) if (typeof v === 'string' && v.trim()) accounts[String(k).toLowerCase()] = v.trim().slice(0, 120);
+    return { name, blog_id: String(b.blog_id || '').trim(), timezone, networks: [].concat(b.networks || []).map(String).filter(Boolean), ...(Object.keys(accounts).length ? { accounts } : {}), skill_id, ...(normalizeWebsite(b.website) ? { website: normalizeWebsite(b.website) } : {}),
       ...(b.removed === true ? { removed: true } : {}), last_checked: String(b.last_checked || '').trim() };
   });
   const next = { version: 1, account, brands, ...(input.updated_at || current.updated_at ? { updated_at: String(input.updated_at || current.updated_at) } : {}) };
@@ -319,6 +320,25 @@ export function normalizeWebsite(v) {
   if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
   try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.origin + '/' : ''; } catch { return ''; }
 }
+// Metricool's network names -> this tool's (check-skill NETWORKS): twitter = x, gmb = gbp
+const METRICOOL_NET = { twitter: 'x', gmb: 'gbp' };
+export const toolNetwork = (n) => METRICOOL_NET[String(n).toLowerCase()] || String(n).toLowerCase();
+// The public page of a connected account, when the account value says enough (page id, handle, organisation urn, channel id).
+export function channelUrl(network, account) {
+  const a = String(account || '').trim().replace(/^@/, ''); if (!a) return '';
+  const org = /^urn:li:organization:(\d+)$/.exec(a);
+  switch (network) {
+    case 'facebook': return 'https://www.facebook.com/' + a;
+    case 'instagram': return 'https://www.instagram.com/' + a + '/';
+    case 'pinterest': return 'https://www.pinterest.com/' + a + '/';
+    case 'tiktok': return 'https://www.tiktok.com/@' + a;
+    case 'x': return 'https://x.com/' + a;
+    case 'threads': return 'https://www.threads.net/@' + a;
+    case 'youtube': return /^UC[\w-]{20,}$/.test(a) ? 'https://www.youtube.com/channel/' + a : 'https://www.youtube.com/@' + a;
+    case 'linkedin': return org ? 'https://www.linkedin.com/company/' + org[1] : '';
+    default: return '';
+  }
+}
 export function parseBrandSettings(raw) {
   const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const list = Array.isArray(data) ? data : [data?.data, data?.brands, data?.items, data?.result, data?.data?.brands].find(Array.isArray) || (data && (data.id || data.blogId) ? [data] : []);
@@ -327,11 +347,14 @@ export function parseBrandSettings(raw) {
     const fromData = b.networksData && typeof b.networksData === 'object' ? Object.entries(b.networksData).filter(([, v]) => v).map(([k]) => k.replace(/Data$/, '')) : [];
     const nets = fromData.length ? fromData : Array.isArray(b.networks) ? b.networks.map((n) => (typeof n === 'string' ? n : n?.network || n?.name)).filter(Boolean)
       : NET_KEYS.filter((k) => { const v = b[k] ?? b[`${k}Connected`] ?? b[`${k}Account`]; return v && v !== 'false' && !(typeof v === 'object' && !Object.keys(v).length); });
+    const accounts = {};
+    if (b.networksData && typeof b.networksData === 'object') for (const [k, v] of Object.entries(b.networksData)) if (v && typeof v !== 'object') accounts[METRICOOL_NET[k.replace(/Data$/, '').toLowerCase()] || k.replace(/Data$/, '').toLowerCase()] = String(v).trim().slice(0, 120);
     return {
+      accounts,
       blog_id: String(b.blogId ?? b.blog_id ?? b.id ?? '').trim(),
       name: String(b.label ?? b.title ?? b.name ?? b.brandName ?? '').trim(),
       timezone: String(b.timezone ?? b.timeZone ?? '').trim(),
-      networks: [...new Set(nets.map((n) => String(n).toLowerCase()))],
+      networks: [...new Set(nets.map((n) => toolNetwork(n)))],
       user_id: String(b.userId ?? b.ownerUserId ?? b.user_id ?? '').trim(),
       website: normalizeWebsite(b.domain ?? b.website ?? b.url ?? b.siteUrl ?? b.websiteUrl ?? ''),
     };
@@ -345,7 +368,7 @@ export function syncMetricoolBrands(raw, now = new Date()) {
   const brands = found.map((f) => {
     const o = old.get(f.blog_id) || {};
     const timezone = validTimeZone(f.timezone) ? f.timezone : validTimeZone(o.timezone) ? o.timezone : DEFAULT_TZ;
-    return { name: f.name, blog_id: f.blog_id, timezone, networks: f.networks.length ? f.networks : (o.networks || []), skill_id: o.skill_id || null,
+    return { name: f.name, blog_id: f.blog_id, timezone, networks: f.networks.length ? f.networks : (o.networks || []), ...(Object.keys(f.accounts || {}).length ? { accounts: f.accounts } : o.accounts ? { accounts: o.accounts } : {}), skill_id: o.skill_id || null,
       ...(f.website || o.website ? { website: f.website || o.website } : {}), last_checked: today(TOOL_TZ, now) };
   });
   const removed = (cur.brands || []).filter((b) => !found.some((f) => f.blog_id === String(b.blog_id))).map((b) => ({ ...b, removed: true, skill_id: b.skill_id || null }));

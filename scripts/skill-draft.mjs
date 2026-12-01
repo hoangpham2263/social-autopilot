@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { workspace, toolRoot, settings, readJson, writeJson, projectField, skillScript, skillScriptArgs, coreDirOf, brandsDirOf, today, metricoolBrands, saveMetricoolBrands, normalizeWebsite, brandDirsIn } from './lib.mjs';
+import { channelUrl, workspace, toolRoot, settings, readJson, writeJson, projectField, skillScript, skillScriptArgs, coreDirOf, brandsDirOf, today, metricoolBrands, saveMetricoolBrands, normalizeWebsite, brandDirsIn } from './lib.mjs';
 import { postsDir } from './posts.mjs';
 import { scanSite, PARTS } from './skill-scan.mjs';
 
@@ -359,7 +359,15 @@ export function mapMetricoolBrands() {
         const m0 = bj.metricool && typeof bj.metricool === 'object' ? bj.metricool : {}, m1 = { ...m0 };
         for (const [k, v] of Object.entries(meta)) if (!m1[k]) m1[k] = v;
         if (Array.isArray(b.networks) && b.networks.length) m1.networks = b.networks;
-        const next = { ...bj, metricool: m1 };
+        // Channels follow Metricool: a connected network the skill does not list yet is ADDED (enabled: false: posting stays the person's choice); an existing one only gets the account/url it lacks. Nothing is removed or switched on.
+        const chans = Array.isArray(bj.channels) ? bj.channels.map((c) => ({ ...c })) : [];
+        const lang0 = Array.isArray(chans[0]?.lang) && chans[0].lang.length ? chans[0].lang : ['en'];
+        for (const n of Array.isArray(b.networks) ? b.networks : []) {
+          const account = b.accounts?.[n] || '', url = channelUrl(n, account), have = chans.find((c) => String(c.network).toLowerCase() === n);
+          if (have) { if (!have.account && account) have.account = account; if (!have.url && url) have.url = url; }
+          else chans.push({ network: n, account, ...(url ? { url } : {}), lang: lang0, enabled: false });
+        }
+        const next = { ...bj, metricool: m1, ...(chans.length ? { channels: chans } : {}) };
         if (!normalizeWebsite(bj.website) && normalizeWebsite(b.website)) next.website = normalizeWebsite(b.website);
         if (JSON.stringify(next) !== JSON.stringify(bj)) { fs.writeFileSync(file, JSON.stringify(next, null, 2) + '\n'); out.updated.push(id); }
       }
