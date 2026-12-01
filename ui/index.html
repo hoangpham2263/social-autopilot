@@ -369,12 +369,12 @@
       </div>`;
     };
     const acc = b.metricool || {};
-    const synced = acc.never_synced ? `<div class="meta">Not synced yet: press Sync Metricool.</div>` : `<div class="meta">Brands synced ${esc(new Date(acc.updated_at).toLocaleString())}</div>`;
+    const synced = acc.never_synced ? `<div class="meta">Not synced yet: press Sync Metricool.</div>` : `<div class="meta">Brands synced ${esc(new Date(acc.updated_at).toLocaleString("en-US"))}</div>`;
     // Stat row (kit .stat): counts only, from the same queue/brand data the cards use; an empty count is 0.
     const linked = mcBrands.map((m) => queue[m.skill_id || ""]).filter(Boolean), sumOf = (f) => linked.reduce((n, x) => n + (Number(f(x)) || 0), 0);
     const stat = (label, value, ic) => `<div class="stat no-foot"><div class="row1"><span class="lbl" title="${esc(label)}">${esc(label)}</span><span class="chipi">${icon(ic)}</span></div><div class="num">${esc(value)}</div></div>`;
     $("#ovStats").innerHTML = `<div class="cardgrid c4">${stat("Brands", mcBrands.length, "folderOpen")}${stat("Posts to review", sumOf((x) => num(x.drafts, "ready")), "eye")}${stat("Library posts", sumOf((x) => x.store?.total), "images")}${stat("Scheduled", sumOf((x) => num(x.metricool, "scheduled")), "calendarCheck")}</div>`;
-    $("#ovSynced").textContent = acc.never_synced ? "Not synced yet: press Sync Metricool." : "Brands synced " + new Date(acc.updated_at).toLocaleString();
+    $("#ovSynced").textContent = acc.never_synced ? "Not synced yet: press Sync Metricool." : "Brands synced " + new Date(acc.updated_at).toLocaleString("en-US");
     $("#ovList").innerHTML = mcBrands.map(card).join("") || `<div class="meta">No Metricool brands yet.</div>`;
     SK.bind($("#ovList"));
     if (!$("#ovList")._editBound) { $("#ovList")._editBound = true; $("#ovList").addEventListener("click", (e) => { const b = e.target.closest("[data-edit]"); if (b) openBrand(b.dataset.edit); }); } // Edit lives in the Skill row, which redraws: one delegated handler
@@ -1484,7 +1484,7 @@
     const rows = blList.filter((x) => blAll || rel.has(x.platform));
     const list = !blLoaded ? `<div class="meta">Checking…</div>` : !blList.length ? `<div class="meta">Could not read the login state.</div>` : !rows.length ? `<div class="meta">No site in this selection needs a login. Show all lists every site.</div>` : rows.map((x) => {
       const [word, dot] = BL_STATE[x.state] || BL_STATE.unknown;
-      const tip = [x.reason || "", "Source: " + (x.source === "visit" ? "visit" : "cookies"), x.checked_at ? "Checked " + new Date(x.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · ");
+      const tip = [x.reason || "", "Source: " + (x.source === "visit" ? "visit" : "cookies"), x.checked_at ? "Checked " + new Date(x.checked_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · ");
       return `<div class="bl-row" data-p="${esc(x.platform)}"><span class="bl-name"><span class="dot ${dot}"></span>${esc(x.name || BL_NAMES[x.platform] || x.platform)}</span><span class="meta" title="${esc(tip)}">${word}${x.state === "unknown" ? ` <span title="${esc(tip)}">(?)</span>` : ""}</span>${x.required ? `<span class="bl-req" title="Runs need this login">REQUIRED</span>` : ""}<button class="btn" type="button" data-login="${esc(x.platform)}"${busyRun ? ` disabled title="A run is active: wait for it or press Stop"` : ` title="Opens the own browser on ${esc(BL_NAMES[x.platform] || x.platform)}: log in, then close the window"`}>Log in</button></div>`;
     }).join("");
     const html = `<div class="bl-head"><b>Logins</b><button class="btn" type="button" id="blRefresh" title="Check the login state again (reads cookie names and expiry only)"${blBusy || blVisiting ? " disabled" : ""}>Refresh</button><button class="btn" type="button" id="blVisit" title="Opens one account page per site in a background browser and reads only the address it ends on"${blBusy || blVisiting || busyRun ? " disabled" : ""}>${blVisiting ? "Checking…" : "Check by visiting"}</button></div>${blSum || blProg ? `<div class="meta" id="blSum" role="status">${esc(blVisiting ? blProg || "Checking…" : blSum)}</div>` : ""}<div class="bl-list">${list}</div>`;
@@ -1534,11 +1534,11 @@
   // ----- Run progress: the steps of the selected mode with their state; polls every 3 s while a run is active -----
   const RUN_DOT = { pending: "dot-grey", running: "dot-run", done: "dot-green", failed: "dot-red", stopped: "dot-amber" };
   const RUN_TEXT = { pending: "Not started", running: "Running", done: "Done", failed: "Failed", stopped: "Stopped" };
-  const clock = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+  const clock = (t) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "");
   const took = (a, b) => { const s = Math.max(0, Math.round(((b ? Date.parse(b) : Date.now()) - Date.parse(a)) / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`; };
   let runTimer = 0, shownRunMode = "";
   // ----- Browser status line + login window launcher (read only status from GET /api/browser), refreshed every 3 s while the Run or Settings page is open (Settings > Browser card) -----
-  const hms = (t) => new Date(t).toLocaleTimeString([], { hour12: false });
+  const hms = (t) => new Date(t).toLocaleTimeString("en-US", { hour12: false });
   let browserTimer = 0;
   const loadBrowser = safely("#prChromeSum", async () => {
     clearTimeout(browserTimer); browserTimer = 0;
@@ -1712,7 +1712,7 @@
   // Local (the user's clock, VN); the ET time is added when the ET date differs (Metricool times are in ET).
   const when = (t) => {
     if (!t) return "—";
-    const d = new Date(t), loc = d.toLocaleString([], { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    const d = new Date(t), loc = d.toLocaleString("en-US", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
     try {
       const day = (tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
       if (day("America/New_York") === day(Intl.DateTimeFormat().resolvedOptions().timeZone)) return loc;
