@@ -109,7 +109,6 @@
       <button class="btn" type="button" id="prResume" disabled><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Continue</button>
       <button class="btn primary" type="button" id="prRunNow" title="Start the run with the options below"><svg data-icon="play" class="ico" aria-hidden="true"></svg>Run</button>
     </div></section>
-    <div class="run-bar" id="prRunBar" role="presentation" hidden></div>
     <!-- Row 1: Mode. Row 2: Agent, Brand, then the options of the chosen mode (same-width fields). Row 3: Run, Continue, Stop and the hint. Then the live run panel. -->
     <div class="fields">
       <div class="field auto"><span class="label">Mode</span><span class="seg" id="prMode" role="group" aria-label="Mode"></span></div>
@@ -1389,7 +1388,6 @@
     const pill = $("#runLockPill"); if (!pill) return;
     const ind = runIndicator(); pill.hidden = !ind;
     if (ind) { const t = pill.querySelector(".run-chip-t"); if (t.textContent !== ind.text) t.textContent = ind.text; pill.title = ind.text + (ind.page ? " (open the Run page)" : ""); pill.dataset.go = ind.page; }
-    const rb = $("#prRunBar"); if (rb) rb.hidden = !runLocked;
   }
   function setRunLock(on) {
     on = !!on; if (on === runLocked) { runLockBanner(); return; }
