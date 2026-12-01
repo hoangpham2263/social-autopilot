@@ -75,10 +75,10 @@
   <section class="view" id="page-store" hidden>
     <section class="page-header"><div><h1>Library</h1></div></section>
     <div class="fields">
-      <div class="field"><label for="resBrand">Brand</label><select id="resBrand"></select></div>
+      <div class="field"><label for="resBrand">Brand</label><select class="select" id="resBrand"></select></div>
       <div class="field auto"><span class="label">Show</span><span class="segmented" id="resStatus" role="group" aria-label="Show"></span></div>
-      <div class="field"><label for="resSource">Source</label><select id="resSource"></select></div>
-      <div class="field"><label for="resPlatform">Platform</label><select id="resPlatform"></select></div>
+      <div class="field"><label for="resSource">Source</label><select class="select" id="resSource"></select></div>
+      <div class="field"><label for="resPlatform">Platform</label><select class="select" id="resPlatform"></select></div>
     </div>
     <div id="resBody" class="meta">Pick a brand.</div>
   </section>
@@ -86,7 +86,7 @@
   <section class="view" id="page-posts" hidden>
     <section class="page-header"><div><h1>Posts</h1></div></section>
     <div class="fields">
-      <div class="field"><label for="drBrand">Brand</label><select id="drBrand"><option value="">All</option></select></div>
+      <div class="field"><label for="drBrand">Brand</label><select class="select" id="drBrand"><option value="">All</option></select></div>
       <div class="field auto"><span class="label">Show</span><span class="segmented" id="drState" role="group" aria-label="Show"></span></div>
       <div class="field auto"><span class="label">&nbsp;</span><span class="meta inline-control" id="drExtra"></span></div>
     </div>
@@ -98,7 +98,7 @@
   <section class="view" id="page-log" hidden>
     <section class="page-header"><div><h1>Log</h1></div></section>
     <div class="fields">
-      <div class="field"><label for="lgBrand">Brand</label><select id="lgBrand"><option value="">All</option></select></div>
+      <div class="field"><label for="lgBrand">Brand</label><select class="select" id="lgBrand"><option value="">All</option></select></div>
       <div class="field auto"><span class="label">Mode</span><span class="segmented" id="lgMode" role="group" aria-label="Mode"></span></div>
     </div>
     <div id="lgList"><div class="meta">Loading…</div></div>
@@ -117,19 +117,19 @@
       <div class="field auto" id="prMcField" hidden><span class="label">&nbsp;</span><span class="meta inline-control" id="prMcNote" hidden></span></div>
     </div>
     <div class="fields" id="prForm">
-      <div class="field"><label for="prAgent">Agent</label><select id="prAgent"></select></div>
+      <div class="field"><label for="prAgent">Agent</label><select class="select" id="prAgent"></select></div>
       <div class="field" id="prBrandField"><span class="label">Brand</span><details id="prBrandBox"><summary id="prBrandSum">All</summary><div id="prBrandList"></div></details></div>
       <div class="field" data-opt="research" id="prSrcField" hidden><span class="label" title="Which sources this run crawls (default: all enabled; turn sources on or off for good in the brand's Edit page)">Sources</span><details id="prSrcBox"><summary id="prSrcSum">All</summary><div id="prSrc"></div></details></div>
       <div class="field" data-opt="research" id="prPlatField" hidden><span class="label" title="Which platforms this run covers: unticked platforms drop their sources and are left out of discovery (--platforms). Default: all.">Platforms</span><details id="prPlatBox"><summary id="prPlatSum">All</summary><div id="prPlat"></div></details></div>
       <div class="field" data-opt="research" hidden><label for="prMax" title="The target of new posts for each brand in this run (empty = 100)">Max posts per brand</label><input type="number" id="prMax" autocomplete="off" min="1" step="1" placeholder="100"></div>
       <div class="field" data-opt="make" hidden><label for="prCount">Posts</label><input type="number" id="prCount" min="1" step="1"></div>
-      <div class="field" data-opt="create" hidden><label for="prImages" title="Codex; Flow driven by Claude; Antigravity makes the images itself (no Flow); Antigravity (Flow) = Antigravity drives Flow. Saved as the default.">Images</label><select id="prImages"><option value="codex">Codex</option><option value="flow">Flow (Claude)</option><option value="antigravity">Antigravity</option><option value="antigravity-flow">Antigravity (Flow)</option></select></div>
+      <div class="field" data-opt="create" hidden><label for="prImages" title="Codex; Flow driven by Claude; Antigravity makes the images itself (no Flow); Antigravity (Flow) = Antigravity drives Flow. Saved as the default.">Images</label><select class="select" id="prImages"><option value="codex">Codex</option><option value="flow">Flow (Claude)</option><option value="antigravity">Antigravity</option><option value="antigravity-flow">Antigravity (Flow)</option></select></div>
       <div class="field" data-opt="threads" hidden><label for="prThreads" title="Pictures and drafts made at the same time (1-4). Not for Flow, Research, Publish">Threads</label><input type="number" id="prThreads" min="1" max="4" step="1" value="1" autocomplete="off"></div>
       <div class="field" data-opt="create" hidden><span class="label" title="Images per post of this run: random between min and max (1 to 4). Default: Settings, Images per post. min = max gives exactly that many.">Images per post</span><span class="imgrow"><span class="pair"><span class="meta">min</span><input type="number" id="prImgMin" min="1" max="4" step="1" value="1" aria-label="Images per post, min" autocomplete="off"><span class="meta">max</span><input type="number" id="prImgMax" min="1" max="4" step="1" value="4" aria-label="Images per post, max" autocomplete="off"></span></span></div>
       <div class="field" data-opt="create" id="prAlbField" hidden><span class="label" title="Which kinds of album posts with 2 or more images can be (random between the ticked ones, per post). Posts with a single image ignore it. Default: Settings, Album.">Image types</span><details id="prAlbBox"><summary id="prAlbSum">All 2</summary><div id="prAlb"></div></details></div>
       <div class="field auto" id="prItemField" hidden><span class="label">Library item</span><span class="inline-control"><span id="prItemName"></span> <button class="btn" type="button" id="prItemClear" title="Back to the automatic pick">Clear</button> <label id="prSwapLabel" title="Keep the reference's product/sign, only change the scene (the brand's skill allows reference_redraw)"><input type="checkbox" id="prSwap"> Scene-swap</label></span></div>
-      <div class="field" data-opt="publish" hidden><label for="prWindow" id="prWindowLabel">Time</label><select id="prWindow"><option value="">Auto (best time)</option><option value="morning">Morning 8–11</option><option value="midday">Midday 11–14</option><option value="afternoon">Afternoon 14–17</option><option value="evening">Evening 18–21</option></select></div>
-      <div class="field" data-opt="publish" hidden><label for="prStart" title="Posts can start today at the next best time; times are computed right before sending, with a 15-minute safety margin so a slot is not already past. Otherwise from tomorrow.">Start</label><select id="prStart" title="Posts can start today at the next best time; times are computed right before sending, with a 15-minute safety margin so a slot is not already past. Otherwise from tomorrow."><option value="today" selected>From today (next best time)</option><option value="">From tomorrow</option></select></div>
+      <div class="field" data-opt="publish" hidden><label for="prWindow" id="prWindowLabel">Time</label><select class="select" id="prWindow"><option value="">Auto (best time)</option><option value="morning">Morning 8–11</option><option value="midday">Midday 11–14</option><option value="afternoon">Afternoon 14–17</option><option value="evening">Evening 18–21</option></select></div>
+      <div class="field" data-opt="publish" hidden><label for="prStart" title="Posts can start today at the next best time; times are computed right before sending, with a 15-minute safety margin so a slot is not already past. Otherwise from tomorrow.">Start</label><select class="select" id="prStart" title="Posts can start today at the next best time; times are computed right before sending, with a 15-minute safety margin so a slot is not already past. Otherwise from tomorrow."><option value="today" selected>From today (next best time)</option><option value="">From tomorrow</option></select></div>
     </div>
     <div class="actions"><span class="meta" id="prAppHint"></span><span class="ready-line" id="prReady" role="status" hidden><span class="status-text" data-state="error" id="prReadyText"></span><a href="#" id="prReadyLink">Open Settings &gt; Browser</a></span>
     </div>
@@ -156,13 +156,13 @@
   <section class="view" id="page-settings" hidden>
     <section class="page-header"><div><h1>Settings</h1></div></section>
     <section class="card"><header><h2>Model Claude<span class="meta" id="aiMsg" role="status"></span></h2></header><section>
-      <div class="fgrid"><div class="fld"><label for="aiClModel">Model</label><select id="aiClModel"></select></div><div class="fld"><label for="aiClEffort">Reasoning effort</label><select id="aiClEffort"></select></div><div class="fld full" id="aiClOtherBox" hidden><label for="aiClOther">Model ID</label><input type="text" id="aiClOther" maxlength="60" placeholder="claude-opus-5-5" spellcheck="false"></div></div>
+      <div class="fgrid"><div class="fld"><label for="aiClModel">Model</label><select class="select" id="aiClModel"></select></div><div class="fld"><label for="aiClEffort">Reasoning effort</label><select class="select" id="aiClEffort"></select></div><div class="fld full" id="aiClOtherBox" hidden><label for="aiClOther">Model ID</label><input type="text" id="aiClOther" maxlength="60" placeholder="claude-opus-5-5" spellcheck="false"></div></div>
     </section></section>
     <section class="card"><header><h2>Model Codex</h2></header><section>
-      <div class="fgrid"><div class="fld"><label for="aiCxModel">Model</label><select id="aiCxModel"></select></div><div class="fld"><label for="aiCxEffort">Reasoning effort</label><select id="aiCxEffort"></select></div></div>
+      <div class="fgrid"><div class="fld"><label for="aiCxModel">Model</label><select class="select" id="aiCxModel"></select></div><div class="fld"><label for="aiCxEffort">Reasoning effort</label><select class="select" id="aiCxEffort"></select></div></div>
     </section></section>
     <section class="card"><header><h2>Model Antigravity</h2></header><section>
-      <div class="fgrid"><div class="fld"><label for="aiAgModel">Model</label><select id="aiAgModel"></select></div><div class="fld"><label for="aiAgEffort">Reasoning effort</label><select id="aiAgEffort"></select></div></div>
+      <div class="fgrid"><div class="fld"><label for="aiAgModel">Model</label><select class="select" id="aiAgModel"></select></div><div class="fld"><label for="aiAgEffort">Reasoning effort</label><select class="select" id="aiAgEffort"></select></div></div>
     </section></section>
     <section class="card"><header><h2>Accounts</h2></header><section>
       <dl class="kv" id="setAccounts"><dt>Codex (ChatGPT)</dt><dd class="meta">Checking…</dd></dl>
@@ -171,13 +171,13 @@
     <section class="card" id="setBrowser"><header><h2>Browser <span id="prChromeSum" class="meta"></span></h2></header><section>
       <div id="prBrowser">
         <div class="bgrid">
-          <div class="f"><label for="prBrowserMode">Browser for runs</label><select id="prBrowserMode"><option value="own">Tool's own Chrome (separate profile)</option><option value="extension">My everyday Chrome (Playwright extension, click Connect)</option></select></div>
-          <div class="f"><label for="prChromeProfile">Chrome profile (everyday Chrome)</label><select id="prChromeProfile"></select></div>
-          <div class="f"><label for="prFlowAccount">Google account for Flow (empty = Flow chooses)</label><select id="prFlowAccount"><option value="">Automatic (Flow opens the first account)</option></select><button class="btn" type="button" id="prFlowAccountSave" hidden>Save</button></div>
+          <div class="f"><label for="prBrowserMode">Browser for runs</label><select class="select" id="prBrowserMode"><option value="own">Tool's own Chrome (separate profile)</option><option value="extension">My everyday Chrome (Playwright extension, click Connect)</option></select></div>
+          <div class="f"><label for="prChromeProfile">Chrome profile (everyday Chrome)</label><select class="select" id="prChromeProfile"></select></div>
+          <div class="f"><label for="prFlowAccount">Google account for Flow (empty = Flow chooses)</label><select class="select" id="prFlowAccount"><option value="">Automatic (Flow opens the first account)</option></select><button class="btn" type="button" id="prFlowAccountSave" hidden>Save</button></div>
           <div class="f"><button class="btn" type="button" id="prBrowserLogin" title="Own Chrome mode: opens the tool's separate profile. Everyday Chrome mode: opens the Chrome profile chosen above (with the login sites as tabs). Opens a visible Chrome window on the own profile with the sites below: log in by hand, then close the window. The tool never sees your passwords.">Open browser to log in</button></div>
         </div>
         <div class="meta flow-check" id="prFlowCheck" role="status" hidden></div>
-        <div class="f" id="prTokenRow" hidden><label for="prChromeToken">Playwright token (optional)</label><div class="tok-row"><input id="prChromeToken" type="password" autocomplete="off" placeholder="Paste the extension token of this profile"><button class="btn" type="button" id="prTokenSave">Save token</button><button class="btn" type="button" id="prTokenClear">Remove token</button></div><span class="meta" id="prTokenMsg" role="status"></span></div>
+        <div class="f" id="prTokenRow" hidden><label for="prChromeToken">Playwright token (optional)</label><div class="tok-row"><input class="input" id="prChromeToken" type="password" autocomplete="off" placeholder="Paste the extension token of this profile"><button class="btn" type="button" id="prTokenSave">Save token</button><button class="btn" type="button" id="prTokenClear">Remove token</button></div><span class="meta" id="prTokenMsg" role="status"></span></div>
         <div class="row-actions"><button class="btn" type="button" id="prChromeInstall" hidden>Install the extension in this profile</button></div>
         <div class="meta" id="prChromeProfileMsg" role="status"></div>
         <div class="meta" id="prBrowserStatus" role="status"></div>
@@ -420,7 +420,7 @@
     const SENDABLE = Object.keys(NT).filter((k) => NT[k].supported);
     const chanOn = arr(ov.channels).length ? arr(ov.channels) : chanList.filter((n) => n === "facebook" || n === "instagram"); // default: Facebook + Instagram; every other network only when ticked
     const chSet = (n, k) => ov.channel_settings?.[n]?.[k] ?? arr(skill.channels).find((c) => c?.network === n)?.[k] ?? "";
-    const chanCfg = (n) => arr(NT[n]?.config).map((f) => `<label class="cfg" title="${esc(f.label)}"><span class="meta">${esc(f.label)}</span> ${f.type === "select" ? `<select class="fCfg" data-net="${n}" data-key="${f.key}"><option value="">${f.required ? "Choose…" : "Default"}</option>${f.options.map(([v, t]) => `<option value="${esc(v)}"${String(chSet(n, f.key)) === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<input class="fCfg" data-net="${n}" data-key="${f.key}" type="text" value="${esc(chSet(n, f.key))}" placeholder="${f.required ? "required" : "optional"}" style="width:11rem">`}</label>`).join("");
+    const chanCfg = (n) => arr(NT[n]?.config).map((f) => `<label class="cfg" title="${esc(f.label)}"><span class="meta">${esc(f.label)}</span> ${f.type === "select" ? `<select class="select fCfg" data-net="${n}" data-key="${f.key}"><option value="">${f.required ? "Choose…" : "Default"}</option>${f.options.map(([v, t]) => `<option value="${esc(v)}"${String(chSet(n, f.key)) === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<input class="fCfg" data-net="${n}" data-key="${f.key}" type="text" value="${esc(chSet(n, f.key))}" placeholder="${f.required ? "required" : "optional"}" style="width:11rem">`}</label>`).join("");
     $("#brandTitle").textContent = skill.brand || id;
     const regs = r.registry || {};
     const blPlat = (x) => { const p = String(x?.platform || "").toLowerCase(); return BL_NAMES[p] ? p : PLATS.find((q) => String(x?.url || "").includes(q)) || ""; };
@@ -2399,7 +2399,7 @@ function draftTags(d) {
     $("#settingsForm").innerHTML = `<div class="fields">
       <div class="field"><label title="Create &amp; publish makes enough posts to fill this many days ahead">Plan ahead (days)</label><input type="number" min="1" step="1" data-s="planning.ahead_days" value="${esc(s.planning?.ahead_days ?? 7)}"></div>
       <div class="field"><span class="label" title="Every post gets a random number of images (an album of the same scene) between min and max, 1 to 4. Default 1 to 4. A brand can override it in workspace/brands/&lt;id&gt;.json posts.images_per_post; one run can fix it in the Run tab.">Images per post</span><div class="inline-control"><input type="number" min="1" max="4" step="1" id="setIppMin" aria-label="Minimum images per post" value="${esc(s.posts?.images_per_post?.[0] ?? 1)}"> <span class="meta">to</span> <input type="number" min="1" max="4" step="1" id="setIppMax" aria-label="Maximum images per post" value="${esc(s.posts?.images_per_post?.[1] ?? 4)}"></div></div>
-      <div class="field"><label for="setAlbum" title="Posts with 2 or more images: Random picks per post between the same scene with other camera angles and the same product in other scenes (per the brand's table). One run can change it in the Run tab.">Album</label><select id="setAlbum"><option value="random"${["angle", "scene"].includes(s.posts?.album_mode) ? "" : " selected"}>Random</option><option value="angle"${s.posts?.album_mode === "angle" ? " selected" : ""}>Same scene, other angles</option><option value="scene"${s.posts?.album_mode === "scene" ? " selected" : ""}>Other scenes</option></select></div>
+      <div class="field"><label for="setAlbum" title="Posts with 2 or more images: Random picks per post between the same scene with other camera angles and the same product in other scenes (per the brand's table). One run can change it in the Run tab.">Album</label><select class="select" id="setAlbum"><option value="random"${["angle", "scene"].includes(s.posts?.album_mode) ? "" : " selected"}>Random</option><option value="angle"${s.posts?.album_mode === "angle" ? " selected" : ""}>Same scene, other angles</option><option value="scene"${s.posts?.album_mode === "scene" ? " selected" : ""}>Other scenes</option></select></div>
       ${s.imageHost ? `<div class="field"><span class="label" title="Push the image right after the post is written into the brand">Auto-host images</span><div class="checks"><label><input type="checkbox" data-s="imageHost.auto_after_writeback"${s.imageHost.auto_after_writeback !== false ? " checked" : ""}> On</label></div></div>` : ""}
       </div>`;
   });
