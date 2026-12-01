@@ -30,7 +30,7 @@
       </div></div>
       <div><p class="nav-label">Run</p><div class="nav-list">
         <button type="button" class="nav-link" data-page="run" title="Run"><svg data-icon="play" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Run</span></button>
-        <button type="button" class="nav-link" data-page="log" title="Log"><svg data-icon="list" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Log</span></button>
+        <button type="button" class="nav-link" data-page="log" title="Log"><svg data-icon="history" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Log</span></button>
       </div></div>
       <div><p class="nav-label">System</p><div class="nav-list">
         <button type="button" class="nav-link" data-page="settings" title="Settings"><svg data-icon="settings" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Settings</span></button>
@@ -941,7 +941,7 @@
   let modeCounts = {};
   // Stock of the chosen mode for the chosen brand(s), against the Posts box (N). Publish approved: approved posts not on Metricool
   // yet; Create & publish: Library items ready now (never used or cooldown over). Research has no Posts box.
-  // msg: "Hết stock: ..." when fewer than N (or none); zero: nothing at all, so the run is not started (no empty run).
+  // msg: "Out of stock: ..." when fewer than N (or none); zero: nothing at all, so the run is not started (no empty run).
   function stockInfo() {
     const k = modeKey(prMode);
     if (k === "research" || !Object.keys(modeCounts).length) return { msg: "", zero: false, avail: null };
@@ -1260,10 +1260,10 @@
   const bigCopy = (get) => async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(get()); b.textContent = "Copied"; } catch { b.textContent = "Copy failed"; } setTimeout(() => { b.textContent = "Copy"; }, 1500); };
   $("#arBigRes").onclick = () => { openView({ title: "Run report", details: `<div class="ar-result rep">${mdLite(arResultRaw, true)}</div>`, actions: `<button class="btn" type="button" data-copy-big>Copy</button>` }); $("[data-copy-big]", overlay).onclick = bigCopy(() => arResultRaw); };
   $("#arBigLog").onclick = () => { const t = $("#arLog").textContent; openView({ title: "Run log (technical)", details: `<pre class="rep"></pre>`, actions: `<button class="btn" type="button" data-copy-big>Copy</button>` }); $(".pp-details pre", overlay).textContent = t; $("[data-copy-big]", overlay).onclick = bigCopy(() => t); };
-  // Live log for the person: friendly Vietnamese lines (r.friendly = [{t, text, n}]), newest at the bottom; scrolls only when the person is already at the bottom.
+  // Live log for the person: friendly English lines (r.friendly = [{t, text, n}]), newest at the bottom; scrolls only when the person is already at the bottom.
   function arFeedDraw(r) {
-    const feed = $("#arFeed"), all = arr(r.friendly), FILL = /^Đang xử lý…?$/;
-    // Drop filler ("Đang xử lý…") when a more specific line follows within 6 s, then merge consecutive identical lines (×N added up).
+    const feed = $("#arFeed"), all = arr(r.friendly), FILL = /^(?:Working|Đang xử lý)…?$/;
+    // Drop filler ("Working…") when a more specific line follows within 6 s, then merge consecutive identical lines (×N added up).
     const kept = all.filter((f, i) => !(FILL.test(f.text) && all.slice(i + 1).some((g) => !FILL.test(g.text) && (!f.t || !g.t || Date.parse(g.t) - Date.parse(f.t) < 6000))));
     const list = [];
     for (const f of kept) { const p = list.at(-1); if (p && p.text === f.text) list[list.length - 1] = { ...p, t: f.t, n: (p.n || 1) + (f.n || 1) }; else list.push({ ...f }); }
