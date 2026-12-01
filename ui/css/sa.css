@@ -480,7 +480,7 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 .cards .skill-foot .skill-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .skill-lab { flex: 0 0 5.5rem; color: var(--muted-foreground); }
 .cards .skill-foot .skill-acts { margin: auto 0 0; padding-top: 0.5rem; border-top: 1px solid var(--border); display: flex; flex-wrap: nowrap; gap: 0.5rem; }
-.cards .skill-foot .skill-site { flex-wrap: nowrap; }
+.cards .skill-foot .skill-site { flex-wrap: nowrap; order: 1; } .cards .skill-foot .skill-acts { order: 2; } /* the website field sits above the line, the line is followed by buttons only */
 /* Brand page: Sources in columns (tick | name | status | buttons); long text ends in an ellipsis (full text in the tooltip) */
 #fSources .slot[data-kind] { display: grid; grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr) auto; gap: 0.5rem 0.75rem; align-items: center; margin-bottom: 0.5rem; }
 #fSources .src-url, #fSources .src-reg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
