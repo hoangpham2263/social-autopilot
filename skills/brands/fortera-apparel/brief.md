@@ -64,7 +64,6 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 ## 8. Content Facebook
 - Hashtag cố định (*):
 - Hashtag theo chủ đề: (nhóm tag dùng luân phiên)
-- Loại bài đang dùng: BR- (thương hiệu), POST- (bài ảnh), VID- (video)
 - Hướng CTA ưu tiên:
 - Chủ đề / dịp theo mùa:
 
@@ -83,7 +82,6 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Chữ trên sản phẩm + bối cảnh: bảng ở khối "### Sign wording rules" bên dưới. Có bảng thì social-autopilot tự bật (audience, scene_type = một khoá của bảng, cảnh kiểm theo dòng đó, luật [image] vào mọi prompt ảnh, sign-check); chế độ chữ đọc theo tên cột (scene = chữ mới hợp cảnh; placeholder = chữ giữ chỗ đúng như bảng). Sản phẩm không có chữ thì xoá khối.
 - Lỗi ảnh hay gặp cần tránh:
 - Quy tắc viết riêng:
-- Bài tham khảo giọng đã duyệt: (ID trong catalog)
 
 ### Sign wording rules
 <!-- Mẫu: bỏ comment, giữ MỘT dạng bảng, viết luật tiếng Anh, ngắn. Dòng gắn [image] vào mọi prompt ảnh; cả khối vào ideas todo.
@@ -112,7 +110,6 @@ Shape B, placeholder mode (the sign shows the placeholder exactly; row key = pro
 - brand/:
 - policies/:
 - website/:
-- inputs/: ảnh/tài liệu gửi theo từng việc
 
 ## 13. Còn thiếu
 - (liệt kê ô (*) còn trống và tài liệu cần xin; xoá dòng khi đã có)

@@ -65,7 +65,6 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 ## 8. Content Facebook
 - Hashtag cố định (*): #Signlurex (đề xuất mặc định, chờ người dùng chốt)
 - Hashtag theo chủ đề: #CustomNeonSign #NeonSign #LEDNeonSign #NeonNameSign #NeonLogo #WeddingNeonSign (luân phiên; đề xuất, chưa duyệt)
-- Loại bài đang dùng: BR- (thương hiệu), POST- (bài ảnh), VID- (video)
 - Hướng CTA ưu tiên: mời tự thiết kế trên builder hoặc upload logo; bảng lớn/nhiều bảng mời Get a quote
 - Chủ đề / dịp theo mùa: sinh nhật, cưới, mở shop; chưa có chủ đề mùa riêng (7 sản phẩm chính không có sản phẩm Giáng sinh)
 
@@ -84,7 +83,6 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Chữ trên bảng: chữ MỚI hợp cảnh và đối tượng cho từng bài (như DreamyVows), không chữ giữ chỗ "Your Name", không tên người nổi tiếng hay khách thật, không thương hiệu bên thứ ba (người dùng đổi 2026-11-23). social-autopilot tự chạy chế độ chữ hợp cảnh từ bảng "Sign wording rules" bên dưới.
 - Lỗi ảnh hay gặp cần tránh: glow loang mất nét chữ; đèn sáng khi cảnh cần tắt; bảng to/nhỏ sai cỡ so với đồ trong cảnh; chữ thật của người hoặc thương hiệu có thật trên bảng; logo Signlurex dính lên bảng; chữ sai chính tả hoặc lệch dòng, chữ khác sign_text đã chọn; vẽ lại vương miện, cánh, chữ ABC, chữ OPEN khác ảnh sản phẩm; hiển thị sản phẩm ngoài 7 sản phẩm chính
 - Quy tắc viết riêng: chữ trên bảng trong bài phải đúng chữ nhìn thấy trong ảnh/video; có thể nhắc proof trước khi làm và tự thiết kế trên web khi hợp câu chuyện; không viết như đã có review/khách khen; không nhắc giá nếu chưa kiểm lại trên web
-- Bài tham khảo giọng đã duyệt: (ID trong catalog)
 
 
 ### Sign wording rules
@@ -107,21 +105,9 @@ Read by social-autopilot: the whole block is embedded in the idea todo; rules ta
 | neon-artwork-sign | full colour UV print on clear acrylic cut to the artwork, LED neon on the main lines; 20-48 in | none (art is the product; no lettering added) | shelf or desk (20-24 in), bedroom, game room or bar wall (30-36 in), feature wall (48 in); characters, pets, album covers |
 | design-your-own-neon-sign | made in the builder: typed words, 32 fonts, 18 colours | short words that fit the scene: couple names or a short phrase for a wedding, a bar or home phrase | above a sweetheart table or a bar (30-36 in across), plus any scene from the other rows that fits the words |
 
-### Image rules (Signlurex)
-- Image model in Google Flow: Nano Banana 2.1 only, never Pro; if it is missing, stop and report (owner 2026-11-19).
-- Never put the brand logo or name on the product itself. A logo is only a separate small watermark added after generation, and only if brand.json product_images.watermark.enabled is true (now false). No AI label or disclosure on any image, caption or CSV.
-- AI-built scenes are allowed (brand.json ai_scenes_allowed true). Keep the product exactly as in assets/photos/ (shape, neon lines, acrylic, colours).
-- Only the 7 core products may be shown as Signlurex products (see section 5 and website-products.json); the 8 sample-tagged demo products are excluded.
-- Check each result image at full size: lettering reads exactly the chosen sign_text, no stray logo, correct scale (section 10, Kích thước).
-
-### Review rules (Product Review)
-- The tool owns its mechanics; brand rules here only. Review photos and review text must not claim facts missing from this file (no awards, no numbers of customers, no "since" years other than 2026, no delivery promises other than 12-18 business days after proof approval).
-- The home page has a "What our customers say" reviews section (Loox is installed). I did not verify whether real reviews are in it (web 2026-11-20); never present generated reviews as genuine customer feedback; the owner decides how review content is used.
-
-### Social rules (Signlurex)
-- brand.json enabled is false and the Facebook channel is disabled: nothing is posted, scheduled, drafted or imported to Metricool or any social account until the owner says go live. Metricool is not set up for Signlurex (account brand_limit 5 reached; owner decides).
-- Output language: Vietnamese + English (US) for review; the post language after go-live is an owner decision (language_policy in brand.json).
-- Source/reference lists for research are owned by the user in the tool, not here.
+### Product and review rules (Signlurex)
+- Keep each product exactly as in assets/photos/ (shape, neon lines, acrylic, colours). Only the 7 core products may be shown as Signlurex products (section 5 and rules/website-products.json); the 8 sample-tagged demo products are excluded.
+- Review photos and review text must not claim facts missing from this file (no awards, no numbers of customers, no "since" years other than 2026, no delivery promises other than 12-18 business days after proof approval). Never present generated reviews as genuine customer feedback.
 
 ## 11. Lưu ý riêng
 - Dữ kiện crawl 2026-11-20 từ admin (Chrome profile quochoangweb@gmail.com), theme live "Signlurex Upgrade 17NOV" (templates page.faq, page.contact, index) và /products.json. Chính sách đầy đủ (Refund, Shipping, Terms, Privacy) chưa lưu được nguyên văn; các điều khoản ở mục 6 lấy từ FAQ web.
@@ -137,7 +123,6 @@ Read by social-autopilot: the whole block is embedded in the idea todo; rules ta
 - website/: (chưa có bản lưu HTML vì trang đặt mật khẩu)
 - assets/: logo/, banner/, photos/ (7 ảnh sản phẩm)
 - rules/website-products.json: 7 sản phẩm chính + collection (dữ kiện web 2026-11-20)
-- inputs/: ảnh/tài liệu gửi theo từng việc
 
 ## 13. Còn thiếu
 - Xưng hô VN; hashtag cố định. (Tagline: chưa có, người dùng sẽ thêm sau.)

@@ -64,7 +64,6 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 ## 8. Content Facebook
 - Hashtag cố định (*): #DreamyVows (người dùng chốt 2026-11-06)
 - Hashtag theo chủ đề:
-- Loại bài đang dùng: BR- (thương hiệu), POST- (bài ảnh), VID- (video)
 - Hướng CTA ưu tiên: mời tự thiết kế trên web hoặc gửi logo; bảng lớn/số lượng mời Get a Quote (theo công cụ có trên web)
 - Chủ đề / dịp theo mùa:
 
@@ -80,10 +79,9 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Ánh sáng, cách đặt/gắn: neon là nguồn sáng, quầng sáng vừa phải, đổ màu nhẹ lên tường gần, cường độ hợp ánh sáng phòng. Bảng treo phẳng theo phối cảnh tường, hoặc treo dây khi có bộ treo.
 - Lỗi ảnh hay gặp cần tránh: glow loang mất nét chữ; đèn sáng khi cảnh cần tắt; giấu dây nguồn khi ảnh gốc có dây; bảng to/nhỏ sai so với giường, bàn, quầy; chép chữ placeholder của ảnh mẫu ("Your Names", "Your Logo", "Your Bar Name").
 - Kích thước (FAQ trang chủ, brand/02-home-en.txt): bảng trên bàn sweetheart hoặc quầy bar ngang 30-36 inch (76-91 cm); bảng logo đo cạnh dài, 20-48 inch (51-122 cm). Trong nhà ở: 16-30 inch (40-75 cm) ngang, hẹp hơn đầu giường/tủ/sofa bên dưới, chừa tường phía trên và hai bên. Địa điểm kinh doanh: cỡ vừa/lớn; tường sau quầy bar/lounge dài khoảng 90-120 cm ngang; trên một bàn ăn 2-4 chỗ hay một ô booth trong nhà hàng/café chỉ 50-70 cm. Chọn một cỡ cho mỗi ảnh và ghi rõ so với đồ trong cảnh kèm cỡ thật của đồ đó.
-- Tỉ lệ trong ảnh (image-guide mục "Tỉ lệ trong khung hình"): bảng ngang ≤ 60% món đồ bên dưới (bàn, sofa, đầu giường, quầy), ≤ khoảng 40% mảng tường nhìn thấy, chừa tường phía trên ≥ 20% chiều cao bảng và hai bên; ảnh phòng/toàn cảnh, bảng chiếm khoảng 20-35% ngang ảnh trừ bài cận cảnh. Không viết "to bằng cái bàn". Ảnh tham khảo của shop thường cận, bảng đầy khung: không giữ tỉ lệ đó. Bảng tròn minh hoạ treo trên bàn 4 chỗ (120 cm): khoảng 60-70 cm.
+- Vật so sánh hay dùng: bảng tròn minh hoạ treo trên bàn 4 chỗ (120 cm) khoảng 60-70 cm. Ảnh tham khảo của shop thường cận, bảng đầy khung: không giữ tỉ lệ đó (tỉ lệ và giới hạn theo image-guide, lõi).
 - Chữ hợp cảnh và loại bảng ↔ bối cảnh: luật chữ trên bảng và bảng loại bảng ↔ cảnh nằm ở MỘT khối duy nhất "Sign wording rules" ngay dưới (công cụ đọc nguyên khối, không giữ bản sao). Giữ đúng kiểu chữ, màu, số dòng của mẫu; không dùng thương hiệu có thật, không ghi DreamyVows trên bảng.
 - Quy tắc viết riêng: chữ trên bảng trong bài phải đúng chữ nhìn thấy trong ảnh/video; có thể nhắc proof trước khi làm và tự thiết kế trên web khi hợp câu chuyện.
-- Bài tham khảo giọng đã duyệt:
 
 ### Sign wording rules
 Read by social-autopilot: the whole block is embedded in the idea todo; rules tagged [image] are also embedded in every image prompt (keep-scene, new-scene, brand-image). Keep it short and in English. Edit the rules here only.
@@ -120,7 +118,6 @@ Read by social-autopilot: the whole block is embedded in the idea todo; rules ta
 - (brand/ và policies/ là chữ trích nguyên từ bản lưu web 2026-11-05)
 - website/2026-11-05/: bản lưu HTML các trang trên
 - assets/: logo/, social/<kênh>/ (ảnh đại diện, ảnh bìa đang dùng), photos/ (ảnh thật)
-- inputs/: ảnh/tài liệu gửi theo từng việc
 
 ## 13. Còn thiếu
 - Trường (*): đã đủ (2026-11-06)
@@ -129,5 +126,5 @@ Read by social-autopilot: the whole block is embedded in the idea todo; rules ta
 - Font thương hiệu
 - Phương thức thanh toán cụ thể ngoài PayPal (web chỉ hiện icon PayPal)
 - Điện thoại, giờ làm việc, mạng xã hội khác; hashtag theo chủ đề; chủ đề theo mùa
-- Giọng viết: từ/cụm không dùng; bài tham khảo giọng đã duyệt
+- Giọng viết: từ/cụm không dùng
 - Ảnh thật: sản phẩm, xưởng, khách lắp đặt; ảnh đại diện, ảnh bìa Facebook

@@ -64,8 +64,7 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 ## 8. Content Facebook
 - Hashtag cố định (*): #GRENHEIM
 - Hashtag theo chủ đề: EN #WoodFurniture #Craftsmanship #OurStory; VN #NoiThatGo #ThuCong #NgheGo #CauChuyenThuongHieu (brand/02, brand/03)
-- Loại bài đang dùng: BR- (thương hiệu), POST- (bài ảnh), VID- (video)
-- Hướng CTA ưu tiên: mời mềm theo câu chuyện, không lặp một câu nhắn tin (references/facebook.md)
+- Hướng CTA ưu tiên: mời mềm theo câu chuyện của bài, về trang sản phẩm hoặc nhắn tin (không lặp một khuôn)
 - Chủ đề / dịp theo mùa:
 
 ## 9. Hình ảnh
@@ -79,11 +78,10 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Chi tiết nhận diện phải giữ trong ảnh: dáng, cấu tạo, khoảng rỗng, điểm nối, vân, màu gỗ, tỉ lệ. Không kéo bàn thấp thành bàn làm việc hoặc kế thừa chân bàn cũ.
 - Ánh sáng, cách đặt/gắn: mặt kệ nằm ngang theo phối cảnh phòng, gắn tường hợp lý. Không biến kệ nổi thành tủ có chân/ngăn kéo.
 - Kích thước: lấy kích thước thật trên trang sản phẩm (inch và cm) và đặt đúng cỡ so với sofa, ghế, giường, tường trong cảnh (bàn trà thấp hơn mặt ngồi sofa, bàn ăn cao ~75 cm, kệ/console theo chiều rộng thật). Không phóng to cho dễ nhìn.
-- Tỉ lệ trong ảnh (image-guide mục "Tỉ lệ trong khung hình"): prompt gọi tên một vật so sánh kèm cỡ thật (sofa 210 cm ngang, mặt ngồi cao 45 cm, cửa cao 200 cm, ghế ăn cao 45 cm mặt ngồi). Đồ đặt sàn là chủ thể, chiếm tối đa khoảng 60% ngang ảnh trừ bài cận cảnh, vẫn thấy đồ xung quanh để so cỡ. Đồ gắn tường (kệ nổi, gương, tủ treo) ngang ≤ 60% món đồ bên dưới và ≤ khoảng 40% mảng tường. Kích thước không có số đo thật trên trang sản phẩm mà phải ước lượng thì ghi rõ "ước lượng" trong ghi chú bài, không đưa số ước lượng vào caption như số thật.
-- Loại đồ ↔ phòng: đặt đồ vào phòng hợp món (bàn ăn ở phòng ăn, console ở lối vào/hành lang, bàn trà ở phòng khách trước sofa, kệ rượu/tủ bar ở phòng ăn hoặc góc bar tại nhà, tủ đầu giường ở phòng ngủ, tủ đĩa than ở phòng khách, vách ngăn giữa hai khu), với kích thước thật từ dữ liệu sản phẩm (trang sản phẩm theo `product_url` trong `products.csv` của grenheim-import, cm và inch). Kiểm ở bước ý tưởng; sai phòng thì đổi cảnh hoặc bỏ ý.
+- Vật so sánh hay dùng (kèm cỡ thật): sofa 210 cm ngang, mặt ngồi sofa cao 45 cm, cửa cao 200 cm, ghế ăn mặt ngồi cao 45 cm. Tỉ lệ và giới hạn khung hình theo image-guide (lõi).
+- Loại đồ ↔ phòng: đặt đồ vào phòng hợp món (bàn ăn ở phòng ăn, console ở lối vào/hành lang, bàn trà ở phòng khách trước sofa, kệ rượu/tủ bar ở phòng ăn hoặc góc bar tại nhà, tủ đầu giường ở phòng ngủ, tủ đĩa than ở phòng khách, vách ngăn giữa hai khu), với kích thước thật từ dữ liệu sản phẩm (trang sản phẩm trên web, cm và inch; sources/website-products.json). Kiểm ở bước ý tưởng; sai phòng thì đổi cảnh hoặc bỏ ý.
 - Lỗi ảnh hay gặp cần tránh: gỗ bóng nhựa, vân lặp; sai cỡ so với đồ xung quanh. Lavabo, vòi, gương chỉ là bối cảnh; không tự đổi chậu/vòi hay nói chúng đi kèm sản phẩm.
 - Quy tắc viết riêng: không đổi thời điểm, đạo cụ hay công dụng để phục vụ ẩn dụ.
-- Bài tham khảo giọng đã duyệt: POST-16 (poetic-story, kệ rượu); POST-17, POST-18 (question-metaphor); POST-03, POST-19 (everyday-story). Tra vị trí trong catalog.
 
 ## 11. Lưu ý riêng
 - Người cha thuộc ký ức tuổi thơ của người sáng lập, không phải người đang làm cùng.
@@ -98,12 +96,11 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 
 ## 12. Tài liệu gốc (sources/)
 - brand/01-logo-vn.txt: ý nghĩa logo
-- brand/02-introduction-vn.txt, 02-introduction-en.txt: bài giới thiệu (từ BR-01)
-- brand/03-brand-story-vn.txt, 03-brand-story-en.txt: Brand Story đầy đủ (từ BR-02)
+- brand/02-introduction-vn.txt, 02-introduction-en.txt: bài giới thiệu
+- brand/03-brand-story-vn.txt, 03-brand-story-en.txt: Brand Story đầy đủ
 - policies/01-policies-en.md: shipping, returns, cancellations, warranty
 - website/2026-11-04/: bản lưu trang web
 - assets/: logo/, social/<kênh>/ (ảnh đại diện, ảnh bìa đang dùng), photos/ (ảnh thật)
-- inputs/: ảnh/tài liệu gửi theo từng việc
 
 ## 13. Còn thiếu
 - Trường (*): đã đủ (2026-11-06)
