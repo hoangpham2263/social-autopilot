@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bar="compact">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -136,7 +136,7 @@
     <!-- Live view of the headless run (GET /api/agent-run, polled every 3 s while active). -->
     <div class="ar-panel" id="prAgentRun" hidden>
       <div class="ar-ai" id="arAi" role="status" aria-label="AI used"></div>
-      <div class="ar-bar" id="arBar" hidden><div class="ar-track" id="arTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="ar-fill" id="arFill"></div><div class="ar-seg" id="arSeg" hidden></div></div><span class="ar-barmeta" id="arBarMeta"></span><span class="ar-count" id="arCount" hidden></span></div>
+      <div class="ar-bar" id="arBar" hidden><div class="progress" id="arTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="arFill"></span></div><span class="ar-barmeta" id="arBarMeta"></span><span class="ar-count" id="arCount" hidden></span></div>
       <div class="ar-cur" id="arCur" hidden></div>
       <div class="ar-postsbox" id="arPostsBox" hidden><span class="label">Posts in this run</span><ul class="ar-posts" id="arPosts"></ul></div>
       <div class="ar-line"><span class="status-text" id="arChip"></span> <span class="meta" id="arElapsed"></span></div>
@@ -261,10 +261,18 @@
     store.set("page", page === "brand" ? "overview" : page);
     if (page === "brand") document.body.dataset.crumb = $("#brandTitle").textContent || curBrandId; else delete document.body.dataset.crumb;
     try { window.saCrumbs(); } catch {}
+    try { window.saSetPh?.(); } catch {}
     // The address keeps the place: ?page=<page> (and &brand=<id> on a brand page), so a reload or a shared link comes back to the same view.
     { const q = new URLSearchParams(); q.set("page", page); if (page === "brand" && curBrandId) q.set("brand", curBrandId); history.replaceState(null, "", location.pathname + "?" + q); }
     ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
   }
+  // --topbar-h = the measured top bar (sticky offsets read it); --ph-h = the sticky page header of the page shown (0 when static), so a
+  // sticky filter bar sits right under it (kit: top = --topbar-h + --ph-h).
+  { const tb = document.querySelector(".topbar"), st = document.documentElement.style;
+    const setH = () => st.setProperty("--topbar-h", (tb?.offsetHeight || 0) + "px");
+    const setPh = () => { const h = document.querySelector(".view:not([hidden]) .page-header"); st.setProperty("--ph-h", (h && getComputedStyle(h).position === "sticky" ? h.offsetHeight : 0) + "px"); };
+    if (tb && window.ResizeObserver) { new ResizeObserver(setH).observe(tb); const ro = new ResizeObserver(setPh); $$(".view .page-header").forEach((h) => ro.observe(h)); }
+    setH(); addEventListener("resize", setPh); window.saSetPh = setPh; setPh(); }
   for (const b of $$("#tabs .nav-link")) b.onclick = (e) => { e.preventDefault(); show(b.dataset.page); };
   // core/assets/hub.js opens Settings when the setup is incomplete (its banner's button too).
   window.saOpenSettings = () => show("settings");
@@ -1299,10 +1307,10 @@
   const arMmss = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
   // Progress bar: fill = done steps / total steps of the mode (Run progress data); no step data yet = indeterminate shimmer.
   function arBarDraw(r) {
-    const bar = $("#arBar"), track = $("#arTrack"), fill = $("#arFill"), seg = $("#arSeg"), meta = $("#arBarMeta");
+    const bar = $("#arBar"), track = $("#arTrack"), fill = $("#arFill"), meta = $("#arBarMeta");
     const busy = !!r.active, st = r.status, p = r.progress && r.progress.total > 0 ? r.progress : null;
     bar.hidden = false;
-    const cls = busy ? "" : st === "done" ? "ok" : st === "failed" ? "bad" : "warn";
+    const cls = busy ? "" : st === "done" ? "done" : st === "failed" ? "fail" : "warn";
     // ONE line: counts (from the server: facts on disk) + elapsed (+ a rough time left once 3 units are done); Stop keeps the last counts.
     const text = (e) => {
       // Create: the server's estimate from the pace of the images finished in this run (eta_min); other modes: done units so far.
@@ -1313,9 +1321,8 @@
     let pct = p ? Math.round((p.done / p.total) * 100) : st === "done" ? 100 : 0;
     if (busy && p) pct = Math.min(pct, 99);
     if (!busy && st === "done") pct = 100;
-    track.className = "ar-track " + cls + (busy ? " run" : "") + (busy && !p ? " indet" : "");
+    track.className = ("progress " + cls + (busy && !p ? " marquee" : "")).replace(/ +/g, " ").trim();
     fill.style.width = busy && !p ? "" : pct + "%";
-    seg.hidden = true;
     track.setAttribute("aria-valuenow", String(pct));
     $("#arCount").hidden = true; $("#arCount").textContent = ""; // the one line below replaces the separate counter
     meta.textContent = text(elapsed);
