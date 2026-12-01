@@ -2,9 +2,9 @@
 // research = runs/<brand>/<date>/run.json (sources done, posts found / kept vs the brand target), create = pipeline/create.json + drafts
 // (posts, captions, images present vs to make), publish = the queue report (scheduled on Metricool vs approved).
 // GET /api/run-progress (the detailed rows) and the `progress {done,total,label}` of GET /api/agent-run (what the live bar draws). Nothing is written.
-import { existsSync, statSync } from "node:fs";
+import { existsSync, statSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { workspace, readJson, runDir, latestRun, listDrafts } from "../scripts/lib.mjs";
+import { workspace, readJson, writeJson, runDir, latestRun, listDrafts } from "../scripts/lib.mjs";
 import { brandTotal } from "../scripts/research.mjs";
 import { queueReport } from "../scripts/queue.mjs";
 import { draftImages } from "../scripts/draft-lib.mjs";
@@ -77,11 +77,24 @@ export function currentItem(c, friendly = []) {
 // Where the queue report comes from: the server hands in its short-lived cached copy (a full report costs ~0.5 s and this is polled while a run is open).
 let queueSource = () => queueReport({});
 export const useQueueSource = (fn) => { queueSource = fn; };
-export function publishProgress(brands) {
+// The bar counts THIS run's posts: what was already on Metricool when the run started is the baseline (written once per run, runs/publish-base.json),
+// the total is the approved posts that were still unsent at that moment, done = posts that are on Metricool now and were not before.
+export function publishProgress(brands, started = "") {
   const q = queueSource();
   const rows = arr(q.brands).filter((b) => !brands.length || brands.includes(b.brand));
-  const scheduled = rows.reduce((a, b) => a + arr(b.on_metricool).length, 0), waiting = rows.reduce((a, b) => a + arr(b.unsent_approved).length, 0);
-  return { scheduled, approved: scheduled + waiting };
+  const ids = rows.flatMap((b) => arr(b.on_metricool).map((p) => b.brand + ":" + p)), scheduled = ids.length, waiting = rows.reduce((a, b) => a + arr(b.unsent_approved).length, 0);
+  const out = { scheduled, approved: scheduled + waiting };
+  if (started) {
+    const file = join(workspace, "runs", "publish-base.json");
+    let base = readJson(file, null);
+    if (!base || base.started !== started || base.scope !== brands.join(",")) {
+      base = { started, scope: brands.join(","), ids, waiting };
+      try { mkdirSync(join(workspace, "runs"), { recursive: true }); writeJson(file, base); } catch { /* the bar falls back to the totals */ }
+    }
+    const before = new Set(arr(base.ids));
+    out.already = before.size; out.run_total = Number(base.waiting) || 0; out.run_done = Math.min(out.run_total, ids.filter((x) => !before.has(x)).length);
+  }
+  return out;
 }
 
 const scopeOf = (st, allBrands) => { const b = arr(st?.brands).map((x) => (typeof x === "string" ? x : x?.brand || x?.id)).filter(Boolean); return b.length ? b : arr(allBrands); };
@@ -93,7 +106,7 @@ export function runProgress(st, allBrands = []) {
   if (mode === "research") out.research = researchProgress(scope, started);
   else if (mode === "create" && st?.redo) out.redo = redoProgress(st.redo, started); // Posts > Whole-post redo: the whole image set of existing drafts
   else if (mode === "create") out.create = createProgress(started, st?.pipe_id || "");
-  else if (mode === "publish") out.publish = publishProgress(scope);
+  else if (mode === "publish") out.publish = publishProgress(scope, started);
   return out;
 }
 
@@ -123,7 +136,8 @@ export function progressOf(st, allBrands = []) {
         eta_min: eta, current, posts: c.posts, images_run: c.imagesRun };
     }
     if (mode === "publish") {
-      const p = publishProgress(scope);
+      const p = publishProgress(scope, started);
+      if (p.run_total) return { done: p.run_done, total: p.run_total, label: `Sent ${p.run_done}/${p.run_total} · ${p.already} already on Metricool` };
       return p.approved ? { done: p.scheduled, total: p.approved, label: `Scheduled ${p.scheduled}/${p.approved}` } : null;
     }
     return null;

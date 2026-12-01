@@ -1237,6 +1237,7 @@
     let out = "", inList = false;
     const close = () => { if (inList) { out += "</ul>"; inList = false; } };
     let text = String(src || "").replace(/\r/g, "");
+    if (!text.trim()) return ""; // blank text: no lone gap block under the line above
     // Old saved runs only have the flattened one-line last_text (no `report`): restore breaks before headings, bold labels and dash bullets.
     if (!real && !text.includes("\n")) text = text.replace(/ (#{1,6} )/g, "\n$1").replace(/ (\*\*[^*]{1,60}\*\*)/g, "\n$1").replace(/ - (?=\S)/g, "\n- ");
     for (const line of text.split("\n")) {
@@ -1312,7 +1313,7 @@
     }
     if (p.redo) return `redo ${p.redo.drafts} posts · image ${p.redo.imagesDone}/${p.redo.imagesTotal}`;
     if (p.create) return `drafts ${p.create.drafts}${p.create.requested ? "/" + p.create.requested : ""} · images ${p.create.images}/${p.create.drafts}`;
-    if (p.publish) return `scheduled ${p.publish.scheduled}/${p.publish.approved} approved`;
+    if (p.publish) return p.publish.run_total ? `sent ${p.publish.run_done}/${p.publish.run_total} this run` : `scheduled ${p.publish.scheduled}/${p.publish.approved} approved`;
     return "";
   }
   async function loadAgentRun() {
