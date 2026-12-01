@@ -9,26 +9,6 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .nav-link[aria-pressed="true"]::before { opacity: 1; }
 #menu, #collapse { margin-right: 0.75rem; }
 #collapse { color: var(--muted-foreground); }
-/* ===== Run standard (identical in Product Review, Social Autopilot and Regen) =====
-   .run-chip  top bar chip (fixed header): <button class="hc run-chip"><span class="run-dot"></span><span class="run-chip-t">What · object · progress · mm:ss</span></button>, [hidden] when idle
-   .is-running on a card = thin sliding bar under its header; on a .btn = spinner before the label (label says "Đang …" / "Running …")
-   .run-bar  the same bar as a stand-alone element (for boxes without a header)
-   All motion stops under prefers-reduced-motion (static dot, static bar). */
-.run-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; max-width: clamp(8rem, 40vw, 38rem); margin-right: 0.25rem; padding: 0.25rem 0.625rem; border: 1px solid color-mix(in srgb, var(--emerald-500) 45%, transparent); border-radius: 999px; background: none; color: var(--foreground); font: inherit; font-size: var(--fs); line-height: var(--lh); cursor: pointer; }
-.run-chip[hidden], .run-bar[hidden] { display: none; }
-.run-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--emerald-500); animation: run-pulse 1.4s ease-in-out infinite; }
-@keyframes run-pulse { 50% { opacity: 0.25; } }
-@keyframes run-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
-@keyframes run-spin { to { transform: rotate(360deg); } }
-.is-running > header::after, .run-bar { content: ""; display: block; height: 2px; background: linear-gradient(90deg, transparent, var(--emerald-500), transparent) no-repeat; background-size: 40% 100%; animation: run-slide 1.4s linear infinite; }
-.is-running > header { position: relative; }
-.is-running > header::after { position: absolute; left: 0; right: 0; bottom: -1px; }
-.run-bar { margin-top: 0.5rem; border-radius: 1px; }
-.btn.is-running::before { content: ""; flex: none; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.1em; animation: run-spin 0.9s linear infinite; }
-.btn.is-running:disabled, .btn.is-running.disabled { opacity: 1; cursor: progress; }
-@media (prefers-reduced-motion: reduce) { .run-dot, .btn.is-running::before { animation: none; } .is-running > header::after, .run-bar { animation: none; background-size: 100% 100%; opacity: 0.45; } }
-@media (max-width: 26rem) { .topbar:has(.run-chip:not([hidden])) { flex-wrap: wrap; row-gap: 0.25rem; padding-block: 0.25rem; } .topbar:has(.run-chip:not([hidden])) .controls { display: contents; } .topbar .controls > .run-chip { order: 9; flex: 1 0 100%; max-width: 100%; justify-content: flex-start; margin-right: 0; } }
 
 .main-col > .setup-status { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60; max-width: min(720px, calc(100vw - 2rem)); margin: 0; }
 .setup-status { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--popover); color: var(--popover-foreground); }
@@ -151,7 +131,6 @@ nav.tabs { display: inline-flex; flex-wrap: wrap; gap: 0.125rem; padding: 0.125r
 nav.tabs button { height: var(--ctl-h); padding: 0 0.5rem; border: 1px solid transparent; border-radius: calc(var(--radius) * 0.8); background: none; font: inherit; font-size: var(--fs-s); color: var(--muted-foreground); }
 nav.tabs button:hover { border-color: var(--border); background: var(--background); color: var(--foreground); }
 nav.tabs button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
-.run-locked, .run-locked * { cursor: not-allowed !important; }
 button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textarea.run-locked, details.run-locked { opacity: 0.55; }
 
 /* ---- cards (card.tsx): header row + body; the overview's brand cards are plain boxes in a grid ---- */
@@ -435,13 +414,6 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 #prLogins .bl-head .btn { margin-left: 0; } #prLogins .bl-head b { margin-right: auto; }
 @media (max-width: 40rem) { .cards .kv { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: start; } .cards .kv dt { padding-top: 0.125rem; } .cards .head-row { flex-wrap: wrap; } }
 .shade .dialog > div.actions { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; }
-/* A segmented control is one outline: the active segment is a filled chip without a second border inside it. */
-.segmented > button, .segmented > .btn, .segmented > a { border-color: transparent; }
-.segmented > button[aria-pressed="true"], .segmented > button[aria-selected="true"], .segmented > button[data-state="on"], .segmented > button[aria-current] { border-color: transparent; }
-
-/* Card headers: the title sits centred in the header row (with or without buttons). */
-.card > header { align-items: center; align-content: center; }
-
 /* Overview: the 'brands synced' line spans the grid instead of taking the first card cell. */
 #ovList > .meta { grid-column: 1 / -1; }
 
@@ -452,11 +424,6 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 /* Brand card content wraps between items, never inside one: each count is a chip, the rows are label + value. */
 .cards .kv dd.pcs { display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; }
 .pc { white-space: nowrap; }
-/* A password field is ONE box (the wrapper draws the border): the inner input fills the padding box and paints no background, so it can never cover the wrapper's top and bottom line. */
-:where(.main-col, body) .pw-wrap > input.input, .pw-wrap > input, .pw-wrap > input.input { height: calc(var(--ctl-h) - 2px) !important; min-height: 0; background: transparent; }
-
-/* Account menu: a visible edge (border + solid background) so the popover reads as a layer on top of the page. */
-.dropdown-menu [data-popover] { background: var(--popover, var(--card, var(--background))); border: 1px solid var(--border); border-radius: var(--radius); }
 .menu-head b { font-weight: 500; }
 
 /* ---- QA pass: small screens, rows and spacing ---- */
@@ -519,9 +486,6 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 .cards > .card > .issues { order: 2; border-top: 0; padding-top: 0; }
 .cards > .card > .skill-foot .skill-err, .cards > .card > .skill-foot .skill-draft, .cards > .card > .skill-foot .skill-progress { order: 3; }
 
-
-/* No shadows anywhere (cards, tiles, buttons, popovers): borders only. */
-*, *::before, *::after { box-shadow: none !important; text-shadow: none !important; }
 
 /* Brand settings: one column of rows, label on the left (9rem), control on the right; same rhythm for every row. */
 #brandForm { display: flex; flex-direction: column; gap: 1rem; max-width: 52rem; }
