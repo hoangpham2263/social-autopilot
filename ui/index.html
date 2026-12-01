@@ -45,6 +45,7 @@
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
         <span class="status-text" data-state="waiting" id="runLockPill" hidden></span>
+        <button class="hc has-text" id="ovSync" type="button" data-runlock-head title="Read the brand list from Metricool"><svg data-icon="refresh" aria-hidden="true"></svg><span class="lbl">Sync Metricool</span></button>
         <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg data-icon="sun" aria-hidden="true"></svg></button>
         <div class="dropdown-menu" id="usermenu">
           <button class="hc t-primary round" type="button" id="usermenu-trigger" aria-haspopup="menu" aria-controls="usermenu-menu" aria-expanded="false" aria-label="Account"><svg data-icon="user" aria-hidden="true"></svg></button>
@@ -59,10 +60,10 @@
     <main class="page" id="page">
   <section class="view" id="page-overview" hidden>
     <div class="stack">
-    <section class="page-header"><div><h1>Overview</h1></div></section>
+    <section class="page-header"><div><h1>Overview</h1></div><div class="page-actions"><button class="btn" type="button" id="ovScanAll" title="Scan every brand that is Outdated, one after the other"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan all outdated</button><button class="btn primary" type="button" id="ovAddBrand" title="Create a brand from the CORE templates and run its first scan"><svg data-icon="plus" class="ico" aria-hidden="true"></svg>Add brand</button></div></section>
     <div id="ovStats"></div>
     <section class="card plats"><header><h2>Research</h2></header><section><div class="plat-row" id="ovPlat"></div></section></section>
-    <div class="row-actions"><button class="btn" type="button" id="ovSync" title="Reads the brand list from Metricool (names, time zones, connected networks) with a short Claude run; read only. A Create run also does this at its start."><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Sync Metricool</button><span class="meta" id="ovSyncMsg" role="status"></span><button class="btn" type="button" id="ovAddBrand" title="Creates a brand from the CORE templates and runs its first scan">Add brand</button><button class="btn" type="button" id="ovScanAll" title="Scans every brand that is Outdated, one after the other">Scan all outdated</button></div>
+    
     <div class="card skill-add" id="ovAddPanel" hidden></div>
     <div class="cards" id="ovList"><div class="meta">Loading…</div></div>
     </div>
@@ -101,7 +102,12 @@
   </section>
 
   <section class="view" id="page-run" hidden>
-    <section class="page-header"><div><h1>Run</h1></div></section>
+    <section class="page-header"><div><h1>Run</h1></div><div class="page-actions">
+      <span class="meta" id="prMsg" role="status"></span>
+      <button class="btn" type="button" id="prStop" title="Stop the run started from this app" hidden><svg data-icon="square" class="ico" aria-hidden="true"></svg>Stop</button>
+      <button class="btn" type="button" id="prResume" disabled><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Continue</button>
+      <button class="btn primary" type="button" id="prRunNow" title="Start the run with the options below"><svg data-icon="play" class="ico" aria-hidden="true"></svg>Run</button>
+    </div></section>
     <div class="run-lock-bar" id="runLockBar" role="status" hidden></div>
     <!-- Row 1: Mode. Row 2: Agent, Brand, then the options of the chosen mode (same-width fields). Row 3: Run, Continue, Stop and the hint. Then the live run panel. -->
     <div class="fields">
@@ -123,13 +129,7 @@
       <div class="field" data-opt="publish" hidden><label for="prWindow" id="prWindowLabel">Time</label><select id="prWindow"><option value="">Auto (best time)</option><option value="morning">Morning 8–11</option><option value="midday">Midday 11–14</option><option value="afternoon">Afternoon 14–17</option><option value="evening">Evening 18–21</option></select></div>
       <div class="field" data-opt="publish" hidden><label for="prStart" title="Posts can start today at the next best time; times are computed right before sending, with a 15-minute safety margin so a slot is not already past. Otherwise from tomorrow.">Start</label><select id="prStart" title="Posts can start today at the next best time; times are computed right before sending, with a 15-minute safety margin so a slot is not already past. Otherwise from tomorrow."><option value="today" selected>From today (next best time)</option><option value="">From tomorrow</option></select></div>
     </div>
-    <div class="actions">
-      <button class="btn primary" type="button" id="prRunNow" title="Starts the chosen Agent with the options above (in the background); the live panel below shows progress">Run</button>
-      <button class="btn" type="button" id="prResume" disabled>Continue</button>
-      <button class="btn" type="button" id="prStop" title="Stops the run started from this app" hidden><svg data-icon="square" class="ico" aria-hidden="true"></svg>Stop</button>
-      <span class="meta" id="prMsg" role="status"></span>
-      <span class="meta" id="prAppHint"></span>
-      <span class="ready-line" id="prReady" role="status" hidden><span class="status-text" data-state="error" id="prReadyText"></span><a href="#" id="prReadyLink">Open Settings &gt; Browser</a></span>
+    <div class="actions"><span class="meta" id="prAppHint"></span><span class="ready-line" id="prReady" role="status" hidden><span class="status-text" data-state="error" id="prReadyText"></span><a href="#" id="prReadyLink">Open Settings &gt; Browser</a></span>
     </div>
     <!-- Live view of the headless run (GET /api/agent-run, polled every 3 s while active). -->
     <div class="ar-panel" id="prAgentRun" hidden>
@@ -177,11 +177,10 @@
         <div class="meta flow-check" id="prFlowCheck" role="status" hidden></div>
         <div class="f" id="prTokenRow" hidden><label for="prChromeToken">Playwright token (optional)</label><div class="tok-row"><input id="prChromeToken" type="password" autocomplete="off" placeholder="Paste the extension token of this profile"><button class="btn" type="button" id="prTokenSave">Save token</button><button class="btn" type="button" id="prTokenClear">Remove token</button></div><span class="meta" id="prTokenMsg" role="status"></span></div>
         <div class="row-actions"><button class="btn" type="button" id="prChromeInstall" hidden>Install the extension in this profile</button></div>
-        <div class="meta" id="prChromeProfileMsg" role="status">Profiles found on this machine. Only profiles with the Playwright extension can be driven; the Chrome window of that profile must be open and you click Connect once per run.</div>
+        <div class="meta" id="prChromeProfileMsg" role="status"></div>
         <div class="meta" id="prBrowserStatus" role="status"></div>
-        <div class="meta" id="prFlowAccountMsg" role="status">These are the Google accounts signed in to the tool's own Chrome. Flow often opens the first account: choose the account that still has credit so the agent uses exactly that one (no account is signed out or removed).</div>
+        <div class="meta" id="prFlowAccountMsg" role="status"></div>
         <div id="prLogins"></div>
-        <div class="meta">Runs use this profile in the background (headless). Facebook may show a checkpoint for automated browsers; if a site blocks headless runs, switch browser.headless off in Settings. Sites you log in to: Facebook, Instagram, Pinterest, Etsy, Houzz, Google (Flow).</div>
       </div>
     </section></section>
     <section class="card"><header><h2>Requirements</h2><div class="card-actions"><button class="btn" type="button" id="setRecheck"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Re-check</button></div></header><section>
@@ -201,11 +200,10 @@
   </section>
 
   <section class="view" id="page-brand" hidden>
-    <div class="page-head"><button class="btn" type="button" id="brandBack"><svg data-icon="arrowLeft" class="ico" aria-hidden="true"></svg>Overview</button><h2 id="brandTitle"></h2></div>
+    <section class="page-header"><div class="page-title"><button class="btn" type="button" id="brandBack" title="Back to Overview" aria-label="Back to Overview" data-size="icon"><svg data-icon="arrowLeft" class="ico" aria-hidden="true"></svg></button><h1 id="brandTitle"></h1></div><div class="page-actions"><span class="msg" id="brandMsg"></span><button class="btn primary" type="button" id="brandSave" title="Saved in the tool, the skill is not changed">Save</button></div></section>
     <section class="card"><header><h2 id="brandLegend">Brand settings</h2></header><section>
       <div id="brandForm"></div>
-      <div class="row-actions"><button class="btn" type="button" id="brandSave" title="Saved in the tool (workspace/brands/&lt;id&gt;.json) — the skill is not changed">Save</button></div>
-      <div class="msg" id="brandMsg"></div>
+      
     </section></section>
   </section>
   <footer class="app-foot" id="appFoot">© 2026 Social Autopilot</footer>
@@ -276,19 +274,21 @@
   // A Metricool publication time (wall clock in the brand's timezone) still ahead of now in that timezone.
   const w_future = (pub, tz) => { let now = new Date().toISOString().slice(0, 16); try { now = new Date().toLocaleString("sv-SE", { timeZone: tz }).replace(" ", "T").slice(0, 16); } catch {} return String(pub).slice(0, 16) >= now; };
   // Sync Metricool: starts a short read-only run, polls it, then reloads the cards.
-  { const sa = $("#ovScanAll"); if (sa) sa.onclick = async () => { sa.disabled = true; const r = await SK.scanAll((id) => { sa.textContent = "Scanning " + id + "…"; }); sa.textContent = "Scan all outdated"; sa.disabled = false; if (r?.error) alert(r.error); }; }
+  { const sa = $("#ovScanAll"); if (sa) sa.onclick = async () => { sa.disabled = true; const r = await SK.scanAll((id) => { sa.textContent = "Scanning " + id + "…"; }); sa.textContent = "Scan all outdated"; sa.disabled = false; if (r?.error) toast(r.error); }; }
   { const ab = $("#ovAddBrand"), pn = $("#ovAddPanel"); if (ab) ab.onclick = () => { pn.hidden = !pn.hidden; if (!pn.hidden) SK.addBrandPanel(pn, () => loadOverview()); }; }
-  { const sb = $("#ovSync"), sm = $("#ovSyncMsg");
+  // Sync Metricool lives in the main header (app-wide): the label shows the progress, a toast the result.
+  { const sb = $("#ovSync"), lbl = $(".lbl", sb), say = (t) => { lbl.textContent = t; };
     if (sb) sb.addEventListener("click", async () => {
-      sb.disabled = true; sm.textContent = "Syncing…";
+      sb.disabled = true; say("Syncing…");
+      const done = (text, bad) => { sb.disabled = false; say("Sync Metricool"); toast(text, bad ? "error" : "ok"); };
       const r = await postJson("/api/metricool-sync", {}).catch(() => offline);
-      if (r.error) { sb.disabled = false; sm.textContent = r.error; return; }
+      if (r.error) return done(r.error, true);
       const t0 = Date.now();
       const poll = async () => {
         const st = await getJson("/api/agent-run").catch(() => null);
-        if (st && st.mode === "sync" && st.active && Date.now() - t0 < 300000) { sm.textContent = "Syncing… " + Math.round((Date.now() - t0) / 1000) + " s"; setTimeout(poll, 2000); return; }
-        sb.disabled = false;
-        sm.textContent = st && st.mode === "sync" && st.status === "done" && !st.problem ? (String(st.report || "Synced.").replace(/\s+/g, " ").slice(0, 200)) : "Sync failed: " + ((st && (st.error || st.problem?.message)) || "see the Run tab");
+        if (st && st.mode === "sync" && st.active && Date.now() - t0 < 300000) { say("Syncing… " + Math.round((Date.now() - t0) / 1000) + " s"); setTimeout(poll, 2000); return; }
+        const ok = st && st.mode === "sync" && st.status === "done" && !st.problem;
+        done(ok ? String(st.report || "Synced.").replace(/s+/g, " ").slice(0, 200) : "Sync failed: " + ((st && (st.error || st.problem?.message)) || "see the Run tab"), !ok);
         try { loadOverview(); } catch {}
       };
       setTimeout(poll, 2000);
@@ -356,23 +356,22 @@
       const go = (k, n, t) => `<a href="#" data-go="posts" data-state="${k}" data-brand="${esc(id)}">${esc(withCount(t, n))}</a>`;
       const posts = waiting || onMc || review || posted ? [go("review", review, "To review"), go("approved", waiting, "Approved"), go("scheduled", onMc, "Scheduled"), go("posted", posted, "Posted")].join(" · ") + (failed ? ` · <span class="bad-text">${failed} failed</span>` : "") + (working ? ` · <span class="muted">${working} in progress</span>` : "") : working ? `<span class="muted">${working} in progress</span>` : none;
       return `<div class="card ${miss.length || tips.length ? "todo" : "ok"}" data-card="${esc(m.name)}">
-        <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}<span class="dot after ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" title="${miss.length ? "Missing" : tips.length ? "Ready (with notes)" : "Ready"}" aria-label="${miss.length ? "Missing" : tips.length ? "Ready (with notes)" : "Ready"}"></span></h3>${actions(m)}</div>
+        <div class="head-row"><h3>${s?.avatar ? `<img class="brand-av" src="/avatar?brand=${encodeURIComponent(s.id)}" alt="">` : ""}${esc(m.name)}</h3><span class="status-text" data-state="${miss.length ? "error" : tips.length ? "waiting" : "ok"}"><span class="dot ${miss.length ? "dot-red" : tips.length ? "dot-amber" : "dot-green"}" aria-hidden="true"></span>${miss.length ? "Needs setup" : tips.length ? "Ready, notes" : "Ready"}</span>${actions(m)}</div>
+        <div class="card-sub">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)} ${esc(net(n))}</span>`).join(" ") || "No channels"}<span class="meta">${esc(m.timezone || "-")}</span></div>
         <dl class="kv">
-          <dt>Channels</dt><dd title="Enabled in the skill; Metricool has connected: ${esc(arr(m.networks).map(net).join(", ") || "none")}">${(arr(s?.channels).length ? arr(s.channels) : arr(m.networks)).map((n) => `<span class="chan" title="${esc(net(n))}">${brandIcon(n)} ${esc(net(n))}</span>`).join(" ") || "no channels"} · ${esc(m.timezone || "-")}</dd>
           ${s ? SK.block(s.id) : ""}
           ${x ? `<dt>Library</dt><dd>${kho}</dd>
           <dt>Posts</dt><dd>${posts}</dd>
           ${x.plan ? `<dt>Plan</dt><dd title="Plan ahead: days × posts per day; only the tool's own posts count">${s?.posts_per_day ? esc(s.posts_per_day) + "/day × " : ""}${esc(x.plan.days)} days · ${esc(scheduled)} scheduled${x.plan.covered - scheduled > 0 ? ` · ${esc(x.plan.covered - scheduled)} in work` : ""} · ${esc(x.plan.need)} to make · <span class="meta">today ${todaySched} scheduled, ${todayMade} created</span></dd>` : ""}
-          ${srcLine ? `<dt>Sources</dt><dd>${esc(srcLine)}</dd>` : ""}${researchLine ? `<dt>Last crawl</dt><dd>${researchLine}</dd>` : ""}` : ""}
+          ${srcLine || researchLine ? `<dt>Sources</dt><dd>${esc(srcLine)}${researchLine ? ` <span class="meta">last crawl</span> ${researchLine}` : ""}</dd>` : ""}` : ""}
           ${(() => { const next = arr(x?.written).flatMap((w) => arr(w.metricool_sent)).filter((m) => !m.draft && m.publication && w_future(m.publication, m.timezone)).map((m) => m.publication).sort()[0]; return next ? `<dt>Next post</dt><dd>${esc(String(next).replace("T", " ").slice(0, 16))} <span class="meta">${esc(m.timezone || "")}</span></dd>` : ""; })()}
           ${s && lastRun(s.id) ? (() => { const l = lastRun(s.id), x = arr(l.brands).find((y) => y.brand === s.id); return `<dt>Last run</dt><dd><a href="#" data-log="${esc(l.id)}">${esc(when(l.ended))} · ${esc(MODE_TEXT[l.mode] || l.mode)} · ${esc(x?.headline || l.headline)}</a></dd>`; })() : ""}
-          ${miss.length ? `<dt>Missing</dt><dd><ul class="missing flush">${miss.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></dd>` : ""}
-          ${tips.length ? `<dt>Notes</dt><dd><ul class="missing flush">${tips.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></dd>` : ""}
-        </dl>
+          </dl>
+        ${miss.length || tips.length ? `<details class="issues"><summary>${miss.length ? miss.length + " missing" : ""}${miss.length && tips.length ? " · " : ""}${tips.length ? tips.length + (tips.length === 1 ? " note" : " notes") : ""}</summary><ul class="missing flush">${[...miss, ...tips].map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>` : ""}
       </div>`;
     };
     const acc = b.metricool || {};
-    const synced = acc.never_synced ? `<div class="meta">Run Create &amp; publish once to load the Metricool brands (it refreshes them from Metricool first).</div>` : `<div class="meta">Metricool brands updated ${esc(new Date(acc.updated_at).toLocaleString())}</div>`;
+    const synced = acc.never_synced ? `<div class="meta">Not synced yet: press Sync Metricool.</div>` : `<div class="meta">Brands synced ${esc(new Date(acc.updated_at).toLocaleString())}</div>`;
     // Stat row (kit .stat): counts only, from the same queue/brand data the cards use; an empty count is 0.
     const linked = mcBrands.map((m) => queue[m.skill_id || ""]).filter(Boolean), sumOf = (f) => linked.reduce((n, x) => n + (Number(f(x)) || 0), 0);
     const stat = (label, value, ic) => `<div class="stat no-foot"><div class="row1"><span class="lbl" title="${esc(label)}">${esc(label)}</span><span class="chipi">${icon(ic)}</span></div><div class="num">${esc(value)}</div></div>`;
@@ -390,7 +389,7 @@
   });
 
   // ----- Edit a brand: only what people change, saved IN THE TOOL (workspace/brands/<id>.json, merged over the skill's
-  // brand.json); the skill is read-only and never changed. Everything else: Open skill folder. -----
+  // brand.json); the skill is read-only and never changed. Everything else is edited in the skill folder. -----
   let editing = null;
   const slug = (u) => "src-" + u.replace(/^https?:\/\/(www\.)?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
   async function openBrand(id) {
@@ -409,7 +408,6 @@
     const chanList = arr(mcBrand?.networks).length ? arr(mcBrand.networks) : ["facebook", "instagram"];
     const chanOn = arr(ov.channels).length ? arr(ov.channels) : chanList.filter((n) => n === "facebook" || n === "instagram"); // default: every connected network
     $("#brandTitle").textContent = skill.brand || id;
-    $("#brandLegend").textContent = skill.brand || id;
     const regs = r.registry || {};
     const blPlat = (x) => { const p = String(x?.platform || "").toLowerCase(); return BL_NAMES[p] ? p : PLATS.find((q) => String(x?.url || "").includes(q)) || ""; };
     const srcRow = (x, kind, note = "added in the tool") => {
@@ -420,13 +418,12 @@
     const rows = [...arr(skill.research?.sources).filter((x) => x && x.id).map((x) => srcRow(x, "skill")), ...editing.added.map((x) => srcRow(x, "tool"))];
     // Posting times are automatic (Metricool's best times, else the research table); channels are the Metricool brand's.
     await SK.load();
-    $("#brandForm").innerHTML = `<div class="meta brand-note">Saved in the tool — the skill (skills/brands/${esc(id)}) changes only through Scan latest and Accept.</div>
-      <div class="fields"><div class="field wide"><span class="label">Skill</span>${SK.block(id, { wrap: true })}</div></div>
+    $("#brandForm").innerHTML = `<div class="fields"><div class="field wide"><span class="label">Skill</span>${SK.block(id, { wrap: true })}</div></div>
       <div class="fields">
         <div class="field"><label for="fPpd" title="Posts every day; times are chosen automatically (Metricool best times). Empty = the skill's value (${esc(skillPerDay)})">Posts per day</label><input type="number" id="fPpd" min="1" max="20" step="1" placeholder="${esc(skillPerDay)}" value="${ov.posts_per_day ? esc(ov.posts_per_day) : ""}"></div>
         <div class="field"><span class="label">Status</span><div class="checks"><label title="${skillOff ? "Off in the skill (enabled: false): turn it on in the skill folder" : "A paused brand gets no new posts and nothing sent"}"><input type="checkbox" id="fPaused"${ov.paused || skillOff ? " checked" : ""}${skillOff ? " disabled" : ""}> Paused</label></div></div>
         <div class="field"><span class="label" title="Where each post is sent. Instagram needs the account connected to this brand in Metricool.">Post to</span><div class="checks">${chanList.map((n) => { const sendable = n === "facebook" || n === "instagram"; return `<label title="${sendable ? "Connected in Metricool" : "Connected in Metricool, but the tool cannot send to it yet"}"><input type="checkbox" class="fChan" value="${n}"${chanOn.includes(n) ? " checked" : ""}${sendable ? "" : " disabled"}> ${brandIcon(n)}<span>${esc(CHAN_NAME[n] || n)}</span>${sendable ? "" : ` <span class="meta">(not supported yet)</span>`}</label>`; }).join("")}</div></div>
-        <div class="field auto"><span class="label">&nbsp;</span><button class="btn" type="button" id="fOpen" title="Everything else is edited in the skill folder">${icon("folderOpen", "ico")}<span>Open skill folder</span></button></div>
+        
       </div>
       <div class="fields">
         <div class="field wide"><span class="label">Sources</span><div id="fSources">${rows.join("") || `<div class="meta">No sources yet. Add a page link below (name optional), Save, then tick it in the Run tab.</div>`}</div>
@@ -448,7 +445,6 @@
       blMarks(); row.remove();
       if (!$$("#fSuggested .slot").length) $("#fSuggested").closest(".fields").remove();
     };
-    $("#fOpen").onclick =async () => { const x = await postJson("/api/open-skill", { id }).catch(() => offline); if (x.error) $("#brandMsg").innerHTML = errLine(x.error); };
     $("#fSources").onclick = async (e) => {
       const row = e.target.closest(".slot");
       if (row && e.target.dataset.recrawl) {
@@ -475,7 +471,7 @@
       $("#fSources").insertAdjacentHTML("beforeend", srcRow(a, "tool", "new, Save to keep"));
       $("#fNewSrc").value = ""; $("#fNewName").value = ""; $("#brandMsg").textContent = "";
     };
-    const syncOff = () => { const paused = $("#fPaused").checked; for (const el of $$("#brandForm input, #brandForm select, #brandForm button")) if (el.id !== "fPaused" && el.id !== "fOpen" && !el.closest(".skill-box")) setDisabled(el, paused, "Paused: untick Paused to change this"); };
+    const syncOff = () => { const paused = $("#fPaused").checked; for (const el of $$("#brandForm input, #brandForm select, #brandForm button")) if (el.id !== "fPaused" && !el.closest(".skill-box")) setDisabled(el, paused, "Paused: untick Paused to change this"); };
     $("#fPaused").onchange = syncOff; syncOff();
     show("brand");
   }
@@ -582,7 +578,7 @@
         card.remove();
         bg(postJson("/api/store-item", { brand: c.brand, id: it.id, status, note }), { onFail: loadResearch, onDone: loadResearch });
       };
-      if ($("[data-reject]", card)) $("[data-reject]", card).onclick = () => { if (confirm(`Remove ${it.id}? It will not be used for posts (Restore brings it back).`)) setStatus("rejected", ""); };
+      if ($("[data-reject]", card)) $("[data-reject]", card).onclick = async () => { if (await ask(`Remove ${it.id}? It will not be used for posts (Restore brings it back).`, { ok: "Remove", danger: true })) setStatus("rejected", ""); };
       if ($("[data-restore]", card)) $("[data-restore]", card).onclick = () => setStatus("new");
     }
   });
@@ -819,8 +815,8 @@
   function extHint() {
     const sc = isResearch(prMode) && !prBlock ? srcScope() : null, names = sc ? sc.ext.map((b) => b.name || b.id) : [];
     // No ticked source (or a brand with no sources) and the skill enables discovery: the run is an automatic keyword research.
-    const auto = sc && discoveryOnly(sc).length ? `No source ticked: auto research by keywords (${platOff.has("google") ? "ticked platforms" : "Google + ticked platforms"})` : "";
-    extHintText = auto || (!names.length ? "" : sc.total === 0 ? "All sources are done: this run looks for new sources" : `All sources are done for ${names.join(", ")}: this run looks for new sources there`);
+    const auto = sc && discoveryOnly(sc).length ? "No source ticked: keyword search" : "";
+    extHintText = auto || (!names.length ? "" : sc.total === 0 ? "All sources done: looking for new ones" : `All sources done for ${names.join(", ")}: looking for new ones`);
     try { syncRunUi(); } catch {} // the hint of this run is folded into the one line beside the buttons
   }
   // Fully crawled (registry complete) sources are hidden from the picker for good (Edit page > Recrawl brings one back); they stay in the run as a quick top check for new posts.
@@ -1096,6 +1092,17 @@
     const el = document.createElement("div"); el.className = "toast" + (kind === "ok" ? " ok" : ""); el.textContent = String(text || "Something went wrong.").slice(0, 400);
     el.onclick = () => el.remove(); box.append(el); setTimeout(() => el.remove(), ms || (kind === "ok" ? 3000 : 9000));
   };
+  // In-app confirm (no native dialog): ask(text, { ok: "Remove", danger: true, field: "Label" }) -> true / false (or the typed text with field).
+  const ask = (text, { ok = "Confirm", danger = false, field = "", value = "" } = {}) => new Promise((done) => {
+    const prev = document.activeElement, shade = document.createElement("div"); shade.className = "shade";
+    shade.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-label="Confirm"><div class="status"></div>${field ? `<input type="text" class="ask-in" aria-label="${esc(field)}" placeholder="${esc(field)}">` : ""}<div class="actions"><button class="btn" type="button" data-no>Cancel</button><button class="btn ${danger ? "" : "primary"}" type="button" data-yes${danger ? " data-confirm" : ""}>${esc(ok)}</button></div></div>`;
+    $(".status", shade).textContent = text; const inp = $(".ask-in", shade); if (inp) inp.value = value;
+    const end = (v) => { document.removeEventListener("keydown", key, true); shade.remove(); try { prev?.focus(); } catch {} done(v); };
+    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); end(field ? null : false); } else if (e.key === "Enter" && inp) { e.preventDefault(); end(inp.value); } };
+    $("[data-no]", shade).onclick = () => end(field ? null : false); $("[data-yes]", shade).onclick = () => end(field ? (inp?.value || "") : true);
+    shade.addEventListener("mousedown", (e) => { if (e.target === shade) end(field ? null : false); });
+    document.addEventListener("keydown", key, true); document.body.append(shade); (inp || $("[data-yes]", shade)).focus();
+  });
   // Optimistic action: the screen changes at once, the request runs in the background; on an error a toast says why and the list is reloaded (put back).
   const bg = async (req, { onFail = () => {}, onDone = () => {} } = {}) => {
     const r = await req.catch(() => offline);
@@ -1156,7 +1163,7 @@
     const claude = runAllowed();
     try { syncRunPickers(); } catch {}
     showRunModel();
-    $("#prAppHint").textContent = !claude ? "Choose the Claude Code or Antigravity Agent" : prBlock ? prBlock : `Starts ${appAgent()} for you; the live panel below shows progress.` + (extHintText ? " " + extHintText + "." : "");
+    $("#prAppHint").textContent = !claude ? "Choose the Claude Code or Antigravity Agent" : prBlock ? prBlock : extHintText || "";
     $("#prAppHint").style.color = !claude || prBlock ? "#b06000" : "";
   }
   // Run progress: shown only for an app run that is going or has recent steps.
@@ -1459,7 +1466,7 @@
       const tip = [x.reason || "", "Source: " + (x.source === "visit" ? "visit" : "cookies"), x.checked_at ? "Checked " + new Date(x.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · ");
       return `<div class="bl-row" data-p="${esc(x.platform)}"><span class="bl-name"><span class="dot ${dot}"></span>${esc(x.name || BL_NAMES[x.platform] || x.platform)}</span><span class="meta" title="${esc(tip)}">${word}${x.state === "unknown" ? ` <span title="${esc(tip)}">(?)</span>` : ""}</span>${x.required ? `<span class="bl-req" title="Runs need this login">REQUIRED</span>` : ""}<button class="btn" type="button" data-login="${esc(x.platform)}"${busyRun ? ` disabled title="A run is active: wait for it or press Stop"` : ` title="Opens the own browser on ${esc(BL_NAMES[x.platform] || x.platform)}: log in, then close the window"`}>Log in</button></div>`;
     }).join("");
-    const html = `<div class="bl-head"><b>Logins</b><button class="btn" type="button" id="blRefresh" title="Check the login state again (reads cookie names and expiry only)"${blBusy || blVisiting ? " disabled" : ""}>Refresh</button><button class="btn" type="button" id="blVisit" title="Opens one account page per site in a background browser and reads only the address it ends on"${blBusy || blVisiting || busyRun ? " disabled" : ""}>${blVisiting ? "Checking…" : "Check by visiting"}</button></div>${blSum || blProg ? `<div class="meta" id="blSum" role="status">${esc(blVisiting ? blProg || "Checking…" : blSum)}</div>` : ""}<div class="bl-list">${list}</div><div class="meta">Refresh is a quick hint from cookies: a login can look fine here yet be expired on the site. Check by visiting opens the account pages in a background browser with your logged-in session (only when you press it); Facebook may show a checkpoint to automated browsers.</div>`;
+    const html = `<div class="bl-head"><b>Logins</b><button class="btn" type="button" id="blRefresh" title="Check the login state again (reads cookie names and expiry only)"${blBusy || blVisiting ? " disabled" : ""}>Refresh</button><button class="btn" type="button" id="blVisit" title="Opens one account page per site in a background browser and reads only the address it ends on"${blBusy || blVisiting || busyRun ? " disabled" : ""}>${blVisiting ? "Checking…" : "Check by visiting"}</button></div>${blSum || blProg ? `<div class="meta" id="blSum" role="status">${esc(blVisiting ? blProg || "Checking…" : blSum)}</div>` : ""}<div class="bl-list">${list}</div>`;
     if (html !== box.dataset.sig) {
       box.dataset.sig = html; box.innerHTML = html;
       $("#blRefresh").onclick = () => blRefresh({ fresh: true, toastErr: true, announce: true });
@@ -1603,15 +1610,15 @@
     const tokSubmit = () => { const t = $("#prChromeToken").value.trim(); if (t) tokSave(t); else { $("#prTokenMsg").textContent = "Paste the token (from the Playwright MCP Bridge page of this profile), then press Save token."; $("#prChromeToken").focus(); } };
     $("#prTokenSave").addEventListener("click", tokSubmit);
     $("#prChromeToken").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); tokSubmit(); } });
-    $("#prTokenClear").addEventListener("click", () => { if (confirm("Remove the token of " + cp.value + "? Later runs will need a Connect click.")) tokSave(""); });
+    $("#prTokenClear").addEventListener("click", async () => { if (await ask("Remove the token of " + cp.value + "? Later runs need a Connect click.", { ok: "Remove", danger: true })) tokSave(""); });
     inst.addEventListener("click", async () => { const r = await postJson("/api/chrome-extension-install", { profile: cp.value }).catch(() => offline); msg.textContent = r.error ? "Could not open: " + r.error : "Opened the extension install page in profile " + cp.value + ": click Add to Chrome, then come back here."; });
     loadProfiles();
   }
   // Flow account picked by hand (any time after the automatic pick): one of the profile's accounts, none, or a custom email.
   { const fa = $("#prFlowAccount"), fs = $("#prFlowAccountSave"), fm = $("#prFlowAccountMsg");
-    fa.addEventListener("change", () => {
+    fa.addEventListener("change", async () => {
       if (fa.value === "__other") {
-        const e = (prompt("Google account email for Flow (must already be signed in to the chosen Chrome profile):", "") || "").trim().toLowerCase();
+        const e = String((await ask("Google account for Flow (signed in to this Chrome profile)", { ok: "Use", field: "name@gmail.com" })) || "").trim().toLowerCase();
         if (!e) { fa.value = String(browserState?.flow_account || "").toLowerCase(); fa.dataset.dirty = ""; return; }
         if (![...fa.options].some((o) => o.value === e)) fa.add(new Option(e, e), fa.options.length - 1);
         fa.value = e;
@@ -1879,7 +1886,7 @@
         const d = list.find((x) => x.id === card.dataset.id), msg = $(".msg", card);
         if (!d) { loadDrafts(); return; }
         if (runGuard()) return; 
-        if (btn.dataset.act === "drop" && !confirm("Drop this post? It will not be used.")) return;
+        if (btn.dataset.act === "drop" && !(await ask("Drop this post? It will not be used.", { ok: "Drop", danger: true }))) return;
         if (btn.dataset.act === "rehost") {
           btn.disabled = true; btn.textContent = "Sending…"; msg.textContent = "";
           const r = await postJson("/api/host-retry", { id: d.id }).catch(() => offline);
@@ -1887,7 +1894,7 @@
           loadDrafts(); return;
         }
         if (btn.dataset.act === "unreview") {
-          const sure = confirmBack(d); if (!sure.ok) return;
+          const sure = await confirmBack(d); if (!sure.ok) return;
           card.remove(); bg(postJson("/api/unapprove", { id: d.id, metricool_deleted: sure.sched }), { onFail: loadDrafts, onDone: loadDrafts }); return;
         }
         card.remove(); // gone at once; an error brings it back with a toast
@@ -1928,7 +1935,7 @@
     bar.innerHTML = `<span class="grow">Waiting for redo: <b>${n} posts</b> (${imgs} images) <span class="meta">(${items.map((d) => esc(d.id)).join(", ")})</span></span><button class="btn primary" type="button" id="drRedoRun" data-runlock>${label}</button>`;
     $("#drRedoRun").onclick = async (e) => {
       if (runGuard()) return;
-      if (!confirm(`Redo the whole image set of ${n} posts (${imgs} images)? One Create run remakes all images of the marked posts; nothing is approved or sent to Metricool.`)) return;
+      if (!(await ask(`Redo the image sets of ${n} posts (${imgs} images)? Nothing is approved or sent.`, { ok: "Redo" }))) return;
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Starting…";
       const r = await postJson("/api/redo/run", {}).catch(() => offline);
       if (r.error) { toast(r.error); btn.disabled = false; btn.textContent = label; return; }
@@ -2222,7 +2229,7 @@ function draftTags(d) {
     if (act === "cancel") { box.hidden = !box.hidden; if (!box.hidden) $(".note", panel).focus(); return; }
     if (runGuard()) return; 
     // Approve, Drop and Back to review act at once: the preview moves to the next post, the request runs in the background.
-    const sure = act === "unreview" ? confirmBack(d) : { ok: true };
+    const sure = act === "unreview" ? await confirmBack(d) : { ok: true };
     if (!sure.ok) return;
     const note = $(".note", panel)?.value.trim() || "";
     const idx = drList.findIndex((x) => x.id === d.id);
@@ -2235,12 +2242,12 @@ function draftTags(d) {
   $("#drBrand").onchange = () => { store.set("drBrand", $("#drBrand").value); loadDrafts(); };
   // "Back to review" (Approved or Scheduled, never Posted): undo the approval (finalize.mjs unapprove). A post already scheduled in
   // Metricool must be deleted there first; the confirm says which one.
-  function confirmBack(d) {
+  async function confirmBack(d) {
     const sched = arr(d.brand_post?.metricool_sent).filter((m) => m.id && !m.draft);
     const text = sched.length
       ? `This post is scheduled in Metricool (${sched.map((m) => `id ${m.id}, ${String(m.publication || "").slice(0, 16).replace("T", " ")}`).join("; ")}). Delete it in Metricool, then confirm.`
       : "Move this post back to To review? The approval is undone and its hosted image is removed.";
-    return { ok: confirm(text), sched: sched.length > 0 };
+    return { ok: await ask(text, { ok: "Move back" }), sched: sched.length > 0 };
   }
 
   // ----- Settings: Accounts (who is signed in: names only), Requirements (installed tools), then tool settings -----
@@ -2256,7 +2263,7 @@ function draftTags(d) {
       dotRow(c.signed_in, "Codex (ChatGPT)", c.signed_in ? who || "Signed in" : c.installed ? "Not signed in" : "Install Codex CLI first",
         c.installed ? `<button class="btn${c.signed_in ? "" : " primary"}" type="button" id="setLogin">${c.signed_in ? "Switch account" : "Sign in"}</button>` : "")
       + dotRow(g.signed_in, "GitHub (image host)", g.signed_in ? esc(g.login) : g.installed ? "Not signed in (gh auth login)" : "gh CLI not installed")
-      + dotRow(m.user_id ? true : null, "Metricool", `${m.user_id ? `account ${esc(m.user_id)} · ` : ""}${arr(m.brands).length} brands <span class="meta">via the Claude/ChatGPT connector</span>`);
+      + dotRow(m.user_id ? true : null, "Metricool", `${m.user_id ? `account ${esc(m.user_id)} · ` : ""}${arr(m.brands).length} brands`);
     $("#setReqs").innerHTML = a.requirements.map((r) => dotRow(r.ok, r.name, r.ok ? `v${esc(r.version || "?")}` : "Not installed",
       r.action === "install" ? `<button class="btn" type="button" data-install>Install</button>` : "")).join("");
     if ($("#setLogin")) $("#setLogin").onclick = () => setupStep("login");
@@ -2328,11 +2335,11 @@ function draftTags(d) {
     const range = ([a, b]) => (a === b ? String(a) : `${a}–${b}`);
     const row = (k, v, tip = "") => `<dt title="${esc(tip || k)}">${esc(k)}</dt><dd>${v}</dd>`;
     $("#settingsView").innerHTML = `<dl class="kv">
-      ${row("Metricool", "Scheduled at the best times (Metricool, else research)", "The tool always schedules real posts (no drafts)")}
-      ${r.times ? row("Times", `${esc(range(r.times.primary))} primary + ${esc(range(r.times.backup))} backup + ${esc(range(r.times.acceptable || [0, 0]))} acceptable per day <span class="meta">research table; Metricool's best times replace it once synced</span>`, "Backup, then acceptable hours are used only when the primary hours cannot hold posts per day 3 hours apart") : ""}
+      ${row("Metricool", "Best times", "The tool always schedules real posts (no drafts)")}
+      ${r.times ? row("Times", `${esc(range(r.times.primary))} primary + ${esc(range(r.times.backup))} backup + ${esc(range(r.times.acceptable || [0, 0]))} acceptable per day`, "Backup, then acceptable hours are used only when the primary hours cannot hold posts per day 3 hours apart") : ""}
       ${row("Plan ahead", `${esc(s.planning?.ahead_days ?? 7)} days`, "Create & publish makes enough posts to fill this many days")}
-      ${row("Images per post", `${esc((s.posts?.images_per_post || [1, 4]).join(" to "))} <span class="meta">random per post; one run can change it in the Run tab (Images per post, min and max)</span>`, "Every post is an album of this many images (random between min and max, 1 to 4) of the same scene")}
-      ${row("Album", `${esc({ angle: "Same scene, other angles", scene: "Other scenes" }[s.posts?.album_mode] || "Random")} <span class="meta">for posts with 2 or more images (random by default; one run can change it in the Run tab, Image types)</span>`, "Albums are either the same scene with other camera angles or the same product in other scenes; Random picks one per post")}
+      ${row("Images per post", `${esc((s.posts?.images_per_post || [1, 4]).join(" to "))}`, "Every post is an album of this many images (random between min and max, 1 to 4) of the same scene")}
+      ${row("Album", `${esc({ angle: "Same scene, other angles", scene: "Other scenes" }[s.posts?.album_mode] || "Random")}`, "Albums are either the same scene with other camera angles or the same product in other scenes; Random picks one per post")}
       ${s.imageHost ? row("Auto-host images", s.imageHost.auto_after_writeback !== false ? "Yes" : "No", "Push the image to the image repo (inside the tool: workspace/image-host, cloned from imageHost.remote_url when missing) right after approval") : ""}
       ${arr(r.times?.table).length ? row("Posting times", `<details><summary>Ranked hours per day (best first)</summary><div class="table-wrap"><table class="edit times"><thead><tr><th>Day</th><th>Primary</th><th>Backup</th><th>Acceptable</th></tr></thead><tbody>${r.times.table.map((t) => `<tr><td>${esc(DAY_NAME[t.day] || t.day)}</td>${["primary", "backup", "acceptable"].map((k) => `<td>${t[k].map((h, i) => `<span class="meta">${i + 1}.</span>${esc(h)}`).join(" ")}</td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="meta">Primary: the studies' best hours; Backup: their next-best hours for that day (Sprout Social, Buffer, Hootsuite); Acceptable: the rest of 07:00–22:00 by the overall Facebook engagement curve. Research table (America/New_York); Metricool's best times replace Primary and lead Backup once synced. Edit in config/best-times.json.</div></details>`) : ""}
       ${row("Metricool brands", `${arr(mb.brands).filter((b) => !b.removed).length}${mb.updated_at ? ` <span class="meta">updated ${esc(String(mb.updated_at).slice(0, 16).replace("T", " "))}</span>` : ` <span class="meta">loaded on the next Create &amp; publish run</span>`}`)}</dl>`;

@@ -47,7 +47,6 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .field .inline-control > input, .field .inline-control > select { flex: 1 1 auto; min-width: 0; }
 .actions .meta { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .row-actions { justify-content: flex-start; margin-top: var(--gap-sm); }
-.row-actions.quiet { gap: 1rem; }
 /* Run form: one grid, equal cells, labels above, 36px controls; wide pieces span the row */
 #prForm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 1rem 0.75rem; align-items: start; }
 #prForm > .field { width: auto; }
@@ -86,7 +85,7 @@ input[type=checkbox], input[type=radio] { width: auto; height: auto; accent-colo
 .slot select { width: 7.5rem; } .slot input[type=time], .slot input.time { width: 6.5rem; }
 .slot input[type=text], .src-url { flex: 1 1 auto; min-width: 0; }
 .reject-box { display: flex; gap: 0.375rem; align-items: center; } .reject-box input { flex: 1 1 auto; min-width: 0; width: auto; }
-#brandForm .field.wide { max-width: 45rem; } #brandForm .brand-note { margin-bottom: 0.75rem; }
+#brandForm .field.wide { max-width: 45rem; }
 #prTokenRow:not([hidden]) { display: flex; flex-direction: column; gap: 0.25rem; }
 #prTokenRow .tok-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 #prTokenRow .tok-row input { flex: 1 1 16rem; min-width: 0; }
@@ -146,12 +145,17 @@ button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textare
 .card.todo { border-color: color-mix(in srgb, var(--amber-500) 45%, var(--border)); }
 .card h3 { margin: 0 0 0.25rem; font-size: var(--fs-title); line-height: 1.3; }
 .card .acts { display: flex; gap: 0.375rem; flex-wrap: wrap; justify-content: flex-end; }
-.card .head-row { display: flex; align-items: center; gap: 0.5rem; } .card .head-row h3 { flex: 1 1 auto; margin: 0 0 0.25rem; }
+.card .head-row { display: flex; align-items: center; gap: 0.75rem; min-height: var(--ctl-h); } .card .head-row h3 { display: flex; align-items: center; margin: 0; min-width: 0; } .card .head-row .acts { margin-left: auto; }
+.card .card-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: -0.125rem; color: var(--muted-foreground); }
+.cards .kv { grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.375rem 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--border); } .cards .kv dd { min-width: 0; overflow-wrap: anywhere; }
+.cards .kv dt { white-space: nowrap; }
+.cards .skill-box { gap: 0.25rem; } .cards .skill-line { flex-wrap: wrap; }
+details.issues { margin: 0; padding-top: 0.5rem; border-top: 1px solid var(--border); } details.issues > summary { cursor: pointer; color: var(--amber-700); } details.issues[open] > summary { margin-bottom: 0.25rem; }
+@media (min-width: 64rem) { .cards { grid-template-columns: repeat(auto-fill, minmax(34rem, 1fr)); align-items: start; } }
 .missing { margin: 0.25rem 0 0; padding-left: 1.125rem; color: var(--amber-700); font-size: var(--fs-s); } .missing.flush { margin: 0; }
 .plat-row { display: flex; flex-wrap: wrap; gap: 0.75rem; min-height: 5rem; }
 .plat { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; width: 6.5rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--background); }
 .plat-name { font-size: var(--fs-s); color: var(--muted-foreground); } .plat.blocked .plat-logo { opacity: 0.35; }
-.page-head { display: flex; gap: 0.75rem; align-items: center; } .page-head h2 { font-size: var(--fs-page); }
 .dot { margin-right: 0.375rem; vertical-align: middle; }
 /* Skill block (ui/js/skill-scan.js): Overview card and the brand page. Border-only states, weight 400, no shadows. */
 .skill-box { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
@@ -185,6 +189,12 @@ h3 .dot.after { margin: 0 0 0 0.5rem; }
 .kv dt { color: var(--muted-foreground); } .kv dd { margin: 0; }
 #page-settings .kv { grid-template-columns: 10rem minmax(0, 1fr); align-items: center; }
 #page-settings .kv dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#saNetwork .srow, #saPassword .srow { display: grid; grid-template-columns: 10rem minmax(0, 1fr); align-items: center; gap: 0.5rem 0.75rem; margin: 0; padding: 0.5rem 1.25rem; border-top: 0; }
+#saNetwork .srow:first-child, #saPassword .srow:first-child { margin-top: 0; } #saNetwork .srow:last-child, #saPassword .srow:last-child { margin-bottom: 0; }
+#saNetwork .srow .lab b, #saPassword .srow .lab b { font-size: var(--fs); font-weight: 400; color: var(--muted-foreground); }
+#saNetwork .srow .ctl, #saPassword .srow .ctl { justify-content: flex-start; min-height: var(--ctl-h); }
+#saPassword .srow .ctl > .input, #saPassword .srow .ctl > .pw-wrap { max-width: 22rem; }
+@media (max-width: 600px) { #saNetwork .srow, #saPassword .srow { grid-template-columns: 1fr; padding-inline: 1rem; } }
 #page-settings .kv dd { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-height: 2.25rem; }
 @media (max-width: 600px) { #page-settings .kv { grid-template-columns: 1fr; } }
 table.edit { width: 100%; border-collapse: collapse; } table.edit th { text-align: left; color: var(--muted-foreground); font-size: var(--fs-s); padding: 0.25rem; } table.edit td { padding: 0.1875rem 0.25rem; vertical-align: middle; }
@@ -388,8 +398,17 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 :root { --ctl-h: 2.25rem; }
 .btn, .btn[data-size], select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { height: var(--ctl-h); min-height: var(--ctl-h); }
 .btn[data-size="icon"], .btn[data-size="icon-sm"], .btn[data-size="icon-lg"] { width: var(--ctl-h); min-width: var(--ctl-h); padding: 0; }
-.page-header { align-items: center; }
-.card > header { align-items: center; }
+/* Page header: title (left) + the page's own actions (right), centred on one line; sticky under the topbar when the page has actions. */
+:root { --bar-h: 68px; }
+@media (min-width: 64rem) and (max-width: 95.99rem) { :root { --bar-h: 60px; } }
+.page-header { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; min-height: var(--ctl-h); }
+.page-header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-header > div { min-width: 0; }
+.page-title { display: flex; align-items: center; gap: 0.75rem; }
+.page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
+.page-actions .meta, .page-actions .msg { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-header:has(.page-actions) { position: sticky; top: var(--bar-h); z-index: 6; padding-block: 0.5rem; margin-block: -0.5rem; background: color-mix(in srgb, var(--background) 92%, transparent); backdrop-filter: blur(12px); }
+.topbar .controls > #theme, .topbar .controls > #usermenu { order: 2; }.card > header { align-items: center; }
 /* Crisp edges: the background stops at the padding box so it never bleeds under the 1px line at the rounded corners. */
 .card, .stat, .btn, select, input, textarea, .segmented { background-clip: padding-box; }
 /* Active (focus) state is ONE line: the border changes colour; no ring, no outline. */
@@ -397,3 +416,11 @@ input:focus, input:focus-visible, select:focus, select:focus-visible, textarea:f
 input:focus:not([type=checkbox]):not([type=radio]), select:focus, textarea:focus { border-color: var(--ring); }
 /* Borders: the kit's light-theme line (oklch 0.92) nearly vanishes on white; a little darker. Dark theme keeps the kit values. */
 :root { --border: oklch(0.86 0.006 286.32); --input: oklch(0.82 0.006 286.32); }
+
+/* In-app confirm dialog (ask() in index.html): the field inside the kit's dialog */
+.shade .dialog > .ask-in { display: block; width: 100%; height: var(--ctl-h); padding: 0 0.75rem; border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); color: var(--foreground); font: inherit; }
+.shade .dialog > .ask-in:focus { outline: 0; border-color: var(--ring); }
+/* Logins list: head actions sit together on the right */
+#prLogins .bl-head .btn { margin-left: 0; } #prLogins .bl-head b { margin-right: auto; }
+@media (max-width: 40rem) { .cards .kv { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: start; } .cards .kv dt { padding-top: 0.125rem; } .cards .head-row { flex-wrap: wrap; } }
+.shade .dialog > div.actions { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; }
