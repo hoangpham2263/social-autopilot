@@ -26,11 +26,13 @@ const saPost = () => ({ method: "POST", headers: { "content-type": "application/
   // Icons come from /js/icons-sa.js (window.icon: Lucide refresh-cw and download); a label is set with setLabel().
   const ICON = { reload: "refresh", update: "download" };
   const setLabel = (b, name, text) => { b.innerHTML = window.icon(ICON[name], "ico") + '<span class="lbl"></span>'; b.lastChild.textContent = text; b.setAttribute("aria-label", text); };
-  const btn = Object.assign(document.createElement("button"), { type: "button", className: "hc has-text" });
+  const btn = Object.assign(document.createElement("button"), { type: "button", className: "hc has-text", title: "Install the newest version" });
+  btn.dataset.runlockHead = "";
   setLabel(btn, "update", "Update");
   // Reload: the server starts again on the files as they are now and the page loads afresh (after an update, or when
   // the page looks out of date).
-  const reload = Object.assign(document.createElement("button"), { type: "button", className: "hc has-text t-emerald" });
+  const reload = Object.assign(document.createElement("button"), { type: "button", className: "hc has-text t-emerald", title: "Restart the app on the files as they are now" });
+  reload.dataset.runlockHead = "";
   setLabel(reload, "reload", "Reload");
   (header.querySelector(".controls") || header).append(reload, btn);
   reload.onclick = async () => {

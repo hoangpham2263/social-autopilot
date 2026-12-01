@@ -49,7 +49,7 @@ window.createSkillScan = function (ctx) {
     const cur = status.current && status.current.id === id ? status.current : null;
     const other = status.busy && !cur;
     const draft = b.draft;
-    const last = b.last_scan ? `scanned ${ago(b.last_scan)}` : (b.last_scan_guess && b.days != null ? `skill edited ${b.days} day${b.days === 1 ? "" : "s"} ago, never scanned` : "never scanned");
+    const last = b.last_scan ? `scanned ${ago(b.last_scan)}` : "never scanned";
     const dis = cur || other ? " disabled" : "";
     // One row: chip, last scan, Scan latest, View (icon); Changes / Accept / Discard only while a draft waits.
     return `<div class="skill-line"><span class="status-text" data-state="${state}"><span class="dot ${dot}" aria-hidden="true"></span>${esc(label)}</span><span class="meta">${esc(last)}</span>
@@ -59,7 +59,7 @@ window.createSkillScan = function (ctx) {
         <button class="btn" type="button" data-variant="ghost" data-size="icon" data-sk-view title="View the brief and the rules (read only)" aria-label="View the brief and the rules">${icon("eye", "ico")}</button>
       </span></div>
       ${b.website ? (page ? `<div class="skill-site meta">${esc(b.website)}</div>` : "") : `<div class="skill-site"><input class="skill-site-in" type="url" data-sk-site placeholder="Website, https://example.com" aria-label="Website" title="Metricool has no website for this brand: type it once"><button class="btn" type="button" data-sk-save-site>Save</button></div>`}
-      ${b.problems?.length ? `<ul class="missing flush skill-problems">${b.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+      ${page && b.problems?.length ? `<ul class="missing flush skill-problems">${b.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
       ${b.last_error ? `<div class="skill-err bad-text">Last scan failed: ${esc(b.last_error)}</div>` : ""}
       ${draft ? `<div class="skill-draft meta">Draft from ${esc(ago(draft.created))}: ${draft.files.map((f) => `${esc(f.file)} <span class="add-text">+${f.added}</span> <span class="del-text">−${f.removed}</span>`).join(" · ")}</div>` : ""}
       <div class="skill-progress meta" role="status"${cur ? "" : " hidden"}>${cur ? esc(phaseText(cur)) : ""}</div>`;

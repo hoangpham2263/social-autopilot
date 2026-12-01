@@ -63,11 +63,10 @@
       var main = first ? '<div class="url-list">' + link(first) + '<button class="btn" type="button" id="saCopyUrl">' + window.icon("copy", "ico") + 'Copy</button></div>' : '<span class="muted">No network address found</span>';
       $("#saNetworkBody").innerHTML =
         row("Mode", "", '<span class="status-text">' + (n.lan ? "Internal network (LAN)" : "This computer only (127.0.0.1)") + "</span>") +
-        (n.lan ? row("Address to open", "Use this address on this computer or any other computer in the same network. The login is required everywhere.", main) : "") +
-        (n.lan && others.length ? row("Other addresses", "The same app on this computer's other network connections.", '<div class="url-list">' + others.map(link).join("") + "</div>") : "") +
+        (n.lan ? row("Address", "", main) : "") +
+        (n.lan && others.length ? row("Other addresses", "", '<div class="url-list">' + others.map(link).join("") + "</div>") : "") +
         row("This computer", "", '<div class="url-list">' + link(n.local) + "</div>") +
-        row("Switch mode", n.lan ? "Network access is on by default. Start with start-app.cmd --local (Windows) or ./start-app.command --local (macOS) to keep the app on this computer only." : "Network access is off (started with --local). Start with start-app.cmd alone to open the app to the network.", "") +
-        row("Port", "Fixed.", '<span class="mono">' + esc(n.port) + "</span>");
+        row("Port", "", '<span class="mono">' + esc(n.port) + "</span>");
       var b = $("#saCopyUrl"); if (b) b.onclick = function () { copyText(first).then(function () { toast("Address copied."); }, function () { toast("Select the address and copy it by hand.", true); }); };
     }).catch(function (e) { $("#saNetworkBody").innerHTML = failed(e.message); });
   }
@@ -75,7 +74,7 @@
     return call("/api/session").then(function (s) {
       $("#saPasswordBody").innerHTML = '<form id="saPwForm" autocomplete="off">' +
         row("Current password", "", '<input class="input" id="saPw0" type="password" autocomplete="current-password" aria-label="Current password">') +
-        row("New password", "At least 8 characters.", '<input class="input" id="saPw1" type="password" autocomplete="new-password" aria-label="New password">') +
+        row("New password", "", '<input class="input" id="saPw1" type="password" autocomplete="new-password" aria-label="New password" placeholder="At least 8 characters">') +
         row("Repeat new password", "", '<input class="input" id="saPw2" type="password" autocomplete="new-password" aria-label="Repeat new password"><button class="btn primary" type="submit">Change password</button>') +
         "</form>";
       $("#saPwForm").onsubmit = function (e) {
