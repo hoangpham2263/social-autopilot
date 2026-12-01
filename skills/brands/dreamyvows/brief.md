@@ -1,6 +1,6 @@
 # DreamyVows
 
-Cập nhật: 2026-11-06. Trống = chưa có, không tự điền. Mỗi dòng một ý, ghi nguồn trong ngoặc khi cần (web + ngày, file trong sources/, người dùng + ngày).
+Cập nhật: 2026-12-01. Trống = chưa có, không tự điền. Mỗi dòng một ý, ghi nguồn trong ngoặc khi cần (web + ngày, file trong sources/, người dùng + ngày).
 Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 
 ## 1. Nhận diện
@@ -10,30 +10,30 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Ngành (*): bảng đèn LED neon làm theo yêu cầu (chữ, tên, logo)
 - Thị trường (*): Mỹ; giao toàn cầu, phí và thời gian quốc tế hiện ở checkout
 - Ngôn ngữ đầu ra (*): Tiếng Việt + English (US)
-- Năm bắt đầu: 2026 (brand/01-about-us-en.txt)
+- Năm bắt đầu: 2026 (source: https://dreamyvows.com/pages/about-us, 2026-12-01)
 - Tên pháp nhân: APA CENTER LLC (policies/03-contact-information-en.txt)
 
 ## 2. Thương hiệu
 - Tagline VN (*): Lời của bạn, thắp thành ánh sáng. (người dùng chốt 2026-11-06)
 - Tagline EN (*): Your words, made into light. (About; người dùng chốt 2026-11-06 dùng ở footer bài)
 - Lời hứa / điều khác biệt chính: xem trước bảng đúng tỉ lệ và giá khi thiết kế; proof số trước khi làm; xưởng riêng, không qua trung gian (About, trang chủ); làm theo đơn "for your day, not off a shelf"; hỏi thì có người thật trả lời (brand/02-home-en.txt)
-- Giá trị cốt lõi:
+- Giá trị cốt lõi: proof trước khi làm; xưởng riêng, không trung gian; dễ đặt, đúng như hình dung ("a sign with your own words should be easy to order and look exactly like you pictured it", source: https://dreamyvows.com/pages/about-us, 2026-12-01)
 - Ý nghĩa logo:
 - Màu thương hiệu: kem #FFFCF7, navy #1E1A4D, vàng sao (theme dv-home.css)
 - Font thương hiệu:
 
 ## 3. Giọng viết
-- Tính cách (*): rõ ràng, thân thiện, nói thẳng "in plain words" (web)
+- Tính cách (*): rõ ràng ("Ordering, delivery, returns and caring for your sign, answered in plain words." https://dreamyvows.com/pages/faq); thân thiện, nói thẳng ("So we built the tools we wanted as customers." https://dreamyvows.com/pages/about-us); có trách nhiệm ("We review it and make it right at no cost to you" https://dreamyvows.com/pages/faq); thực tế, cụ thể ("two to four words, about 6 to 10 characters per line" https://dreamyvows.com/blogs/news/neon-sign-quotes)
 - Xưng hô VN: "chúng tôi" / DreamyVows với "bạn" (người dùng chốt 2026-11-06)
 - Nên: nói cụ thể bước khách làm (gõ chữ, chọn font/màu, duyệt proof)
 - Tránh: em dash trong chữ hiển thị (quy tắc nội dung web của mentor)
 - Từ/cụm không dùng:
-- Góc nhìn và cách gọi khách (we / I, you / tên, trang trọng hay thân mật):
-- Nhịp câu và cấu trúc (từ/câu, đoạn, cách mở và kết bài, bài blog, caption):
-- Từ vựng hay dùng (kèm số lần thấy), chủ đề và dịp lặp lại, điều hay hứa và bằng chứng đi kèm:
-- Emoji, hashtag, kiểu CTA (động từ, vị trí, link hay DM):
-- Câu mẫu nguyên văn (5-8 câu, mỗi câu kèm URL hoặc id bài nguồn; không diễn giải):
-- Độ tin cậy mẫu: high | medium | low (số mẫu từng loại nguồn: bài tự viết, blog, trang, mô tả sản phẩm)
+- Góc nhìn và cách gọi khách (we / I, you / tên, trang trọng hay thân mật): ngôi "we / our", gọi khách "you", thân mật vừa phải, câu mệnh lệnh ngắn ("Open the builder, type your words, pick a font, colors and size" https://dreamyvows.com/pages/faq)
+- Nhịp câu và cấu trúc: trang web câu ngắn 8-20 từ, đoạn 1-3 câu, FAQ hỏi rồi trả lời một đến hai câu; blog: đoạn mở trả lời luôn, mục "Key takeaways", tiêu đề dạng hỏi hoặc số ("100 Ideas"), bài khoảng 2200 từ (6 bài, 2026-11-24 đến 2026-11-30)
+- Từ vựng hay dùng: "made to order", "digital proof", "your words", "our own workshop", "free US shipping", "12 to 18 business days" (thấy ở About, FAQ, trang chủ; chưa đếm chính xác); chủ đề: cưới, phòng ngủ, bar/business, tiệc; điều hứa kèm bằng chứng: proof số trước khi làm, bảo hành 1 năm (https://dreamyvows.com/pages/faq)
+- Emoji, hashtag, kiểu CTA: trang web không dùng emoji; CTA động từ "Design your sign", "Upload your logo", "Read the FAQ", "Contact us" (https://dreamyvows.com/pages/about-us); chưa có mẫu bài mạng xã hội tự viết (Facebook/Instagram/LinkedIn không đọc được)
+- Câu mẫu nguyên văn: "We started DreamyVows in 2026 with one idea: a sign with your own words should be easy to order and look exactly like you pictured it." (https://dreamyvows.com/pages/about-us) | "No middlemen between your design and the people who make your sign." (https://dreamyvows.com/pages/about-us) | "Yes. We email a digital proof of every sign and build it only after you approve it." (https://dreamyvows.com/pages/faq) | "Every sign is made to order with your own words, so we do not accept returns for a change of mind." (https://dreamyvows.com/pages/faq) | "Yes. Every sign comes with a dimmer and a remote, so you can turn it down for a quiet evening or up for a party." (https://dreamyvows.com/pages/faq) | "Short wins: "Coffee time", "Dream big" and "Hello gorgeous" are among the phrases customers ask us for most." (https://dreamyvows.com/blogs/news/neon-sign-quotes)
+- Độ tin cậy mẫu: Confidence: low. Style from the website only: bài tự viết 0, blog 6, trang 4, mô tả sản phẩm 12.
 
 ## 4. Khách hàng
 - Nhóm khách chính (*): cưới và cặp đôi; phòng ngủ và nhà; quán bar và doanh nghiệp; sinh nhật và tiệc (About)
@@ -41,18 +41,18 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Điều khách hay lo trước khi mua: có xem trước không, bao lâu nhận, hỏng khi giao thì sao, dùng ngoài trời được không, chỉnh độ sáng được không (FAQ)
 
 ## 5. Sản phẩm
-- Danh mục (*): neon tên, neon cưới, neon phòng ngủ/tường, neon tiệc và sinh nhật, neon bar, neon logo và doanh nghiệp, bảng Open, neon gaming, tranh neon in UV, collection New neon signs (web)
+- Danh mục (*): neon tên, neon cưới, neon phòng ngủ/tường, neon tiệc và sinh nhật, neon bar, neon logo và doanh nghiệp, bảng Open, neon gaming, Christmas, tranh neon in UV (web). Theo products.json (239 sản phẩm, 20 collection, 2026-12-01): Neon Sign 128 (giá $1-$2030, gồm mục $1), UV Printed Neon Sign 42 ($249-$699), Guest Book (drop box) 61 ($21.99-$601.99), Magnet Display Board 5 ($20.99-$420.99), Magnetic Guest Book 1, Wedding Sign 1, Digital 1 (source: https://dreamyvows.com/products.json, 2026-12-01)
 - Vật liệu / cấu tạo (*): LED neon flex gắn trên mica trong; điện áp thấp, không nóng khi chạm (FAQ)
-- Kích thước / giá tham chiếu: Starter sign logo $279 (trang chủ); giá từng bảng hiện trong builder
+- Kích thước / giá tham chiếu: Starter sign logo $279 (trang chủ, chưa đọc lại 2026-12-01); neon mẫu từ $249 ở 20 in, 24 in $279, 30 in $349, 36 in $399, 48 in $499 (source: trang Beer Mug Neon Sign và Butterfly Neon Sign, 2026-12-01); UV printed từ $249 ở 20 in; giá từng bảng hiện trong builder
 - Cách đặt hàng / công cụ trên web: builder 32 font, 18 màu, màu từng chữ hoặc RGB đổi màu, giá cập nhật khi chọn, vẽ đúng tỉ lệ trên tường thật; upload logo (designer gửi mockup trong 24 giờ; mockup $1 trừ vào giá bảng); Get a Quote cho bảng lớn/số lượng/doanh nghiệp (trả lời trong 1 ngày làm việc)
 - Phụ kiện đi kèm / tuỳ chọn: dimmer và remote, ốc vít, tắc kê đi kèm; tuỳ chọn standoff, bộ treo, Outdoor IP67 (FAQ)
 
 ## 6. Điều kiện bán hàng
 - Quy trình đặt hàng: thiết kế, thanh toán, nhận proof số qua email, duyệt rồi xưởng mới làm
-- Giao hàng (*): miễn phí trong Mỹ; 12-18 ngày làm việc từ khi duyệt proof (7-10 ngày làm + 5-8 ngày vận chuyển, có tracking); quốc tế tính phí ở checkout, thuế nhập khẩu người nhận trả
+- Giao hàng (*): miễn phí trong Mỹ; 12-18 ngày làm việc từ khi duyệt proof, có tracking; quốc tế tính phí ở checkout, thuế nhập khẩu người nhận trả (source: https://dreamyvows.com/pages/faq, 2026-12-01); tách 7-10 + 5-8 ngày giữ từ bản cũ, chưa đọc lại trang shipping
 - Huỷ đơn: hoàn tiền đủ trước khi duyệt proof; sau khi duyệt không huỷ/sửa được
-- Đổi trả (*): không nhận trả vì đổi ý; hư hỏng khi giao báo trong 7 ngày, lỗi khi nhận báo trong 14 ngày, cần ảnh và video; sửa, gửi linh kiện, làm lại hoặc hoàn tiền
-- Bảo hành (*): 1 năm cho LED neon và nguồn, dùng trong nhà (ngoài trời nếu đặt Outdoor IP67)
+- Đổi trả (*): không nhận trả vì đổi ý; hư hỏng khi giao báo trong 7 ngày, lỗi khi nhận báo trong 14 ngày, cần ảnh và video; sửa, gửi linh kiện, làm lại hoặc hoàn tiền (source: https://dreamyvows.com/policies/refund-policy, 2026-12-01)
+- Bảo hành (*): 1 năm cho LED neon và nguồn, dùng trong nhà (ngoài trời nếu đặt Outdoor IP67) (source: https://dreamyvows.com/policies/refund-policy, 2026-12-01)
 - Thanh toán: giá bằng USD, trả khi checkout; bảng logo chốt giá qua mockup trước khi trả (policies/04-terms-of-service-en.txt); Get a Quote: email link thanh toán bảo mật sau khi duyệt mockup và giá (brand/04-get-a-quote-en.txt); icon footer chỉ có PayPal (footer web 2026-11-05); hoàn tiền về phương thức gốc, 5-10 ngày làm việc (policies/02-refund-policy-en.txt)
 
 ## 7. Liên hệ và kênh
@@ -62,7 +62,8 @@ Mức: (*) bắt buộc trước khi viết bài; còn lại bổ sung dần.
 - Điện thoại:
 - Giờ làm việc:
 - Facebook (*): https://www.facebook.com/dreamyvows.neon (id 61596240932898; người dùng 2026-11-06)
-- Instagram:
+- Instagram: https://www.instagram.com/dreamyvows_official/ (source: trang chủ, 2026-12-01; chưa đọc được nội dung)
+- LinkedIn: https://www.linkedin.com/company/dreamyvows/ (source: trang chủ, 2026-12-01; chưa đọc được nội dung)
 - TikTok:
 - Pinterest:
 - YouTube:
@@ -126,6 +127,9 @@ Read by social-autopilot: the whole block is embedded in the idea todo; rules ta
 - assets/: logo/, social/<kênh>/ (ảnh đại diện, ảnh bìa đang dùng), photos/ (ảnh thật)
 
 ## 13. Còn thiếu
+- Scan 2026-12-01 mẫu nhỏ: 5 trang, 6/15 bài blog, 12 mô tả sản phẩm; chưa đọc lại trang shipping, contact, terms, Get a Quote. Style from the website only, 22 samples: Facebook, Instagram, LinkedIn "not readable" (blocked by robots.txt); Metricool: not in metricool (chỉ có bài hẹn giờ, đều do tool viết). Nên dán vài caption thật vào sources/brand/style-samples.txt.
+- Mâu thuẫn: Instagram trên web là dreamyvows_official (https://dreamyvows.com/) còn mục 7 chuẩn dreamyvows.neon. Trang chủ ghi "If you don't approve the mockup, you get a full refund." (https://dreamyvows.com/) còn refund policy hiện tại không nói về mockup $1 (https://dreamyvows.com/policies/refund-policy): giữ mục 11.
+- Web nay bán thêm guest book và magnet board (không phải neon); chưa quyết có đưa vào nội dung.
 - Trường (*): đã đủ (2026-11-06)
 - Ảnh đại diện, ảnh bìa Facebook
 - Brand Story đầy đủ VN/EN, ý nghĩa logo, giá trị cốt lõi
