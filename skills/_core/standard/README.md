@@ -3,7 +3,7 @@
 Bố cục thư mục thương hiệu, ai ghi file nào và Scan latest ghi/không đụng gì: `../README.md`. File này chỉ mô tả `brands/<id>/brand.json` (cấu hình cho tool social-autopilot).
 
 ## Khai báo social (`brands/<id>/brand.json`)
-Đường dẫn trong file này (`assets/...`, `sources/...`, `rules/...`) tính từ thư mục thương hiệu `brands/<id>/`; đường dẫn không nằm dưới `sources/`, `assets/`, `rules/` (URL, tuyệt đối, `local/...`) là ngoài skill.
+Đường dẫn trong file này (`assets/...`, `sources/...`, `rules/...`) tính từ thư mục thương hiệu `brands/<id>/`; đường dẫn không nằm dưới `sources/`, `assets/`, `rules/` (URL, tuyệt đối) không được dùng cho ảnh: skill không bao giờ trỏ ra ngoài tool.
 Mọi thương hiệu khai cùng một khuôn (`templates/brand.json` của CORE); tool chỉ đọc các tên trường dưới, không có nhánh riêng thương hiệu. Skill mới được tạo sẵn file này với `enabled: false`.
 Không chứa token, mật khẩu, cookie (check-skill báo LỖI). Trường bắt đầu bằng `_` (`_help`, `_todo`) là ghi chú, tool bỏ qua.
 
@@ -19,7 +19,7 @@ Không chứa token, mật khẩu, cookie (check-skill báo LỖI). Trường b�
 | `channels[]` | mảng | Kênh đăng: `network` (facebook, instagram, tiktok, pinterest, youtube, linkedin, x, threads, bluesky, twitch, gbp), `account` (username/trang), `url`, `lang` (mảng con của `vn`, `en`), `enabled` |
 | `language_policy.mode` | chuỗi | `one-post-bilingual` (một bài hai thứ tiếng), `separate-posts` (mỗi ngôn ngữ một bài), `single` (một ngôn ngữ theo `channels[].lang`); `note` ghi lý do |
 | `language_policy.review_langs` | mảng, tuỳ chọn | Ngôn ngữ chỉ để người duyệt ĐỌC, không bao giờ đăng (mảng con của `vn`, `en`, không trùng ngôn ngữ đăng ở `channels[].lang`; mặc định `[]`). Tool viết và kiểm `content-<lang>.txt` cho các ngôn ngữ này như mọi caption, hiện khi duyệt, nhưng không đưa vào bài đăng, bản xem trước, caption đăng trong catalog (ghi ở `review_captions`) hay CSV Metricool |
-| `product_images.sources[]` | mảng | Nơi có ảnh/mockup sản phẩm CỦA thương hiệu: `kind`, `path` (tính từ thư mục thương hiệu như `assets/photos/`, hoặc từ gốc skill như `brands/<id>/local/import/`, đường tuyệt đối ngoài skill, hoặc URL), `note` |
+| `product_images.sources[]` | mảng | Nơi có ảnh/mockup sản phẩm CỦA thương hiệu: `kind`, `path` (tính từ thư mục thương hiệu như `assets/photos/`, hoặc URL của chính website thương hiệu; không đường dẫn ngoài tool), `note` |
 | `product_images.ai_scenes_allowed` | bool, tuỳ chọn | Cảnh dựng bằng AI: BẬT mặc định cho mọi thương hiệu (thiếu/`null` = `true`); chỉ `false` mới tắt |
 
 Không gắn nhãn AI khi đăng: tool và skill không bao giờ thêm nhãn/công bố AI vào bài đăng (quyết định của người dùng, 2026-11-09), và không có trường nào để bật nhãn. Caption có nhãn AI ("tạo bằng AI", "made with AI", "#AIgenerated"...) bị tool chặn. Trường `ai_disclosure` trong catalog chỉ là ghi chép nội bộ ảnh có dùng AI hay không.

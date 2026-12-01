@@ -1,4 +1,4 @@
-// The skills live inside the tool (skills/_core + skills/brands/<id>): discovery and helpers, the migration script (scripts/migrate-skills.mjs),
+// The skills live inside the tool (skills/_core + skills/brands/<id>): discovery and helpers,
 // and the per-brand "Scan latest": crawl (local fixture site, robots, cap), Products applied, draft / protection / validation / diff / Accept / Discard,
 // status chips, Add brand, and the /api/skill/* routes with the stand-in agent. Temp dirs and a local HTTP server only: no real site, no real agent run.
 // npm test
@@ -55,7 +55,6 @@ const rules0 = read(path.join(B, 'rules', 'manual.md'));
 const lib = await import('../scripts/lib.mjs');
 const D = await import('../scripts/skill-draft.mjs');
 const S = await import('../scripts/skill-scan.mjs');
-const M = await import('../scripts/migrate-skills.mjs');
 const fast = { delayMs: 1, sleep: async () => {} };
 
 test('helpers: the CORE is skills/_core, the brand id is the folder name, scripts are the tool\'s own and always get --brand', () => {
@@ -89,82 +88,10 @@ test('the prompt line names the brand folder, the CORE, rules/manual.md and --br
 
 test('a Metricool brand maps to skills/brands/<skill_id> only: a leftover skill_path is ignored, no outside folder, skillsRoot is not a setting', () => {
   assert.equal(lib.brandDirOfMetricool({ skill_id: 'demo' }), B);
-  assert.equal(lib.brandDirOfMetricool({ skill_id: 'demo', skill_path: 'C:/old/vaniecom-workspace/brand-content-skills/brands/demo' }), B, 'a leftover skill_path key is ignored');
+  assert.equal(lib.brandDirOfMetricool({ skill_id: 'demo', skill_path: 'C:/old/elsewhere/brands/demo' }), B, 'a leftover skill_path key is ignored');
   assert.equal(lib.brandDirOfMetricool({ skill_id: null }), '');
   assert.equal('skillsRoot' in lib.rawSettings(), false, 'skillsRoot is not a setting any more');
   assert.equal('skillsRoot' in lib.saveSettings({ image_engine: 'codex' }), false);
-});
-
-// ----- migration -----
-function externalLayout(root, ids = ['alpha']) {
-  write(path.join(root, 'SKILL.md'), '---\nname: brand-content-skills\ndescription: X. Use when y.\n---\nRun node scripts/check-skill.mjs --brand <id>; read brands/<id>/project/project.md and project/social.json, sources in project/sources/assets/logo/.\n');
-  write(path.join(root, 'README.md'), 'readme project.md'); write(path.join(root, 'references', 'facebook.md'), 'see social.json'); write(path.join(root, 'templates', 'project.md'), '# T\n\n## 1. Nhận diện\n'); write(path.join(root, 'templates', 'social.json'), '{}'); write(path.join(root, 'templates', 'catalog.json'), '{}');
-  write(path.join(root, 'scripts', 'check-skill.mjs'), '// never copied'); write(path.join(root, 'TOOL-CONTRACT.md'), 'contract');
-  for (const id of ids) {
-    const b = path.join(root, 'brands', id);
-    write(path.join(b, 'project', 'project.md'), `# ${id}\n- Website (*): https://${id}.test/\nsee project/sources/assets/logo/x.png and social.json\n`);
-    write(path.join(b, 'project', 'social.json'), JSON.stringify({ brand: id, product_images: { sources: [...(id === ids[0] ? [{ path: 'project/sources/inputs/' }] : []), { path: 'brands/' + id + '/local/import/' }], watermark: { file: 'project/sources/assets/logo/x.png' } } }));
-    write(path.join(b, 'project', 'website-products.json'), '{"allow_types":["Sign"]}');
-    write(path.join(b, 'project', 'sources', 'assets', 'logo', 'x.png'), 'png'); write(path.join(b, 'project', 'sources', 'policies', '01-shipping-en.txt'), 'ship');
-    write(path.join(b, 'project', 'sources', 'inputs', 'job-1', 'ref.png'), 'ref'); write(path.join(b, 'project', 'sources', 'website', '2026-01-01', 'index.html'), '<p>project.md stays in snapshots</p>');
-    write(path.join(b, 'project', 'sources', 'manifest.json'), '{"files":[]}');
-    write(path.join(b, 'context.md'), 'ctx see project.md'); write(path.join(b, 'products.json'), '{"products":[{"handle":"a"}]}'); write(path.join(b, 'catalog.json'), '{"posts":[]}');
-    write(path.join(b, 'posts', 'POST-a', 'image.png'), 'big'); write(path.join(b, 'published', 'x.txt'), 'p'); write(path.join(b, 'covers', 'c.png'), 'c'); write(path.join(b, 'local', 'runs', 'r.bin'), 'huge');
-  }
-}
-const dirHash = (root) => fs.readdirSync(root, { recursive: true }).sort().map((p) => { const f = path.join(root, p); return fs.statSync(f).isFile() ? p + ':' + fs.statSync(f).size + ':' + fs.statSync(f).mtimeMs : p; }).join('|');
-
-test('migrate-skills: dry run writes nothing; apply copies only what the tool needs and never touches the source', () => {
-  const ext = path.join(tmp, 'ext'), to = path.join(tmp, 'migrated');
-  externalLayout(ext, ['alpha', 'beta']);
-  const before = dirHash(ext);
-  const dry = M.run({ from: ext, to });
-  assert.equal(dry.mode, 'dry-run'); assert.equal(fs.existsSync(to), false);
-  const r = M.run({ from: ext, to, apply: true });
-  assert.equal(dirHash(ext), before, 'the source folder is untouched');
-  const a = path.join(to, 'brands', 'alpha');
-  for (const f of ['brand.json', 'brief.md', 'context.md', 'rules/manual.md', 'rules/website-products.json', 'sources/website-products.json', 'sources/policies/01-shipping-en.txt', 'assets/logo/x.png', 'sources/manifest.json']) assert.ok(fs.existsSync(path.join(a, f)), f);
-  for (const f of ['posts', 'published', 'covers', 'local', 'catalog.json', 'project']) assert.equal(fs.existsSync(path.join(a, f)), false, f + ' must not be copied');
-  assert.ok(fs.existsSync(path.join(a, 'sources', 'inputs', 'job-1', 'ref.png')), 'inputs listed in product_images.sources are copied (git-ignored)');
-  assert.equal(fs.existsSync(path.join(to, 'brands', 'beta', 'sources', 'inputs')), false, 'inputs not listed are not copied');
-  for (const f of ['SKILL.md', 'README.md', 'references/facebook.md', 'templates/brief.md', 'templates/brand.json']) assert.ok(fs.existsSync(path.join(to, '_core', f)), f);
-  assert.equal(fs.existsSync(path.join(to, '_core', 'templates', 'catalog.json')), false);
-  assert.equal(fs.existsSync(path.join(to, '_core', 'scripts')), false);
-  // paths are rewritten in the CORE, the brief and brand.json; site snapshots stay as they were
-  const core = read(path.join(to, '_core', 'SKILL.md'));
-  assert.match(core, /scripts\/skill\/check-skill\.mjs/); assert.match(core, /brands\/<id>\/brief\.md/); assert.match(core, /assets\/logo\//); assert.doesNotMatch(core, /project\/project\.md|project\/sources/);
-  const bj = JSON.parse(read(path.join(a, 'brand.json')));
-  assert.deepEqual(bj.product_images.sources.map((x) => x.path), ['sources/inputs/', 'local/import/']);
-  assert.equal(bj.product_images.watermark.file, 'assets/logo/x.png');
-  assert.match(read(path.join(a, 'sources', 'website', '2026-01-01', 'index.html')), /project\.md stays/);
-  assert.match(read(path.join(a, 'rules', 'manual.md')), /NEVER overwrites/);
-  assert.ok(r.not_copied.some((x) => /local$/.test(x.path)) && r.written > 20);
-  assert.match(read(path.join(to, '.gitignore')), /sources\/inputs/);
-});
-
-test('migrate-skills: idempotent; an in-tool edit is kept; --force restores the copy', () => {
-  const ext = path.join(tmp, 'ext'), to = path.join(tmp, 'migrated');
-  write(path.join(to, 'brands', 'alpha', 'rules', 'manual.md'), 'MY HAND RULES\n');
-  const again = M.run({ from: ext, to, apply: true });
-  assert.equal(again.new, 0, 'nothing new on a second run');
-  assert.equal(read(path.join(to, 'brands', 'alpha', 'rules', 'manual.md')), 'MY HAND RULES\n');
-  M.run({ from: ext, to, apply: true, force: true });
-  assert.match(read(path.join(to, 'brands', 'alpha', 'rules', 'manual.md')), /NEVER overwrites/);
-  assert.throws(() => M.run({ from: ext, to: path.join(ext, 'inside') }), /outside the source/);
-});
-
-test('migrate-skills --workspace-config: skillsRoot / brandsRoot and skill_path dropped with a backup; plan only without --apply; idempotent', () => {
-  const ext = path.join(tmp, 'ext'), to = path.join(tmp, 'migrated'), w2 = path.join(tmp, 'ws2');
-  write(path.join(w2, 'settings.json'), JSON.stringify({ skillsRoot: '../../vaniecom-workspace', brandsRoot: '../x', image_engine: 'flow' }));
-  write(path.join(w2, 'metricool-brands.json'), JSON.stringify({ brands: [{ name: 'A', skill_id: 'alpha', skill_path: 'C:/hoangpq/vaniecom-workspace/brand-content-skills/brands/alpha' }, { name: 'B', skill_id: null }] }));
-  const dry = M.run({ from: ext, to, 'workspace-config': true, workspace: w2 });
-  assert.equal(dry.workspace_config.length, 2); assert.match(read(path.join(w2, 'settings.json')), /vaniecom/);
-  M.run({ from: ext, to, apply: true, 'workspace-config': true, workspace: w2 });
-  const s = JSON.parse(read(path.join(w2, 'settings.json'))), m = JSON.parse(read(path.join(w2, 'metricool-brands.json')));
-  assert.equal('skillsRoot' in s, false); assert.equal('brandsRoot' in s, false); assert.equal(s.image_engine, 'flow');
-  assert.equal('skill_path' in m.brands[0], false); assert.equal(m.brands[0].skill_id, 'alpha'); assert.equal(m.brands[1].skill_id, null);
-  assert.equal(M.run({ 'workspace-only': true, to, apply: true, workspace: w2 }).workspace_config.length, 0, 'a second run changes nothing');
-  assert.ok(fs.existsSync(path.join(w2, 'settings.json.bak-skills')) && fs.existsSync(path.join(w2, 'metricool-brands.json.bak-skills')));
 });
 
 // ----- crawl -----

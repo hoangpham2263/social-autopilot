@@ -66,11 +66,9 @@ import { codexModelArgs } from './agent-models.mjs';
 import { writeFlowSnippets, flowSpeedOn } from './flow-snippets.mjs';
 
 const IMAGE = /\.(png|jpe?g|webp)$/i;
-// The brand's own photo: inside its skill folder, or inside a local folder its brand.json lists in
-// product_images.sources[].path (a local folder outside the skill, absolute or relative to the skill folder).
+// The brand's own photo: a file inside its brand folder (skills/brands/<id>/, source photos in assets/photos/). Nothing outside the tool.
 function ownImage(brand, file) {
-  if (inside(brand.dir, file)) return true;
-  return [].concat(brand.social.product_images?.sources || []).some((x) => x?.path && !/^https?:/i.test(x.path) && inside(path.resolve(brand.dir, x.path), file));
+  return inside(brand.dir, file);
 }
 const fill = (tpl, map) => tpl.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in map ? map[k] : m));
 
@@ -114,7 +112,7 @@ export function newDraft(args) {
   } else {
     product = path.resolve(need(args, 'product'));
     if (!fs.existsSync(product) || !IMAGE.test(product)) throw new Error('Ảnh sản phẩm không có hoặc không phải PNG/JPEG/WebP.');
-    if (!ownImage(brand, product)) throw new Error(`Ảnh sản phẩm phải là ảnh của thương hiệu: trong ${brand.dir} hoặc một thư mục product_images.sources[].path của brand.json.`);
+    if (!ownImage(brand, product)) throw new Error(`Ảnh sản phẩm phải là ảnh của thương hiệu: trong ${brand.dir} (ảnh nguồn ở assets/photos/).`);
   }
   // The second image is only a mood reference, never a competitor's post (anything under workspace/runs/ or store/).
   let scene = '';

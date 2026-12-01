@@ -33,4 +33,3 @@ QUY TẮC PROMPT CHO ẢNH THAM CHIẾU
 - 'Macro' là thuật ngữ quang học; đặc tả AI nên đặt tên Detail/Extreme close-up nếu không có yêu cầu tỉ lệ macro thực.
 - 'Hero shot' là vai trò ảnh; 'studio chuyên nghiệp' còn phụ thuộc ánh sáng, bố cục, chất liệu và hậu kỳ, không phải chỉ tên góc.
 
-Chưa thay đổi hoặc tích hợp mã nguồn của C:/hoangpq/tools-hub.

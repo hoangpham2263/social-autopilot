@@ -133,7 +133,7 @@ function syncAndPayload(args, scope, notes, errors, payloadFlags = []) {
 // ----- Stage A -----
 function productFolders(b) {
   const dirs = [];
-  for (const x of [].concat(b.social.product_images?.sources || [])) if (x?.path && !/^https?:/i.test(x.path)) dirs.push(path.resolve(b.dir, x.path));
+  for (const x of [].concat(b.social.product_images?.sources || [])) if (x?.path && !/^https?:/i.test(x.path)) { const p = path.resolve(b.dir, x.path); if (p === b.dir || p.startsWith(b.dir + path.sep)) dirs.push(p); }
   for (const d of ['assets/products', 'sources/products', 'assets']) if (fs.existsSync(path.join(b.dir, d))) dirs.push(path.join(b.dir, d));
   return [...new Set(dirs)].filter((d) => fs.existsSync(d));
 }

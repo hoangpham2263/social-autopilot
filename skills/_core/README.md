@@ -21,7 +21,9 @@ skills/brands/<id>/
 └── assets/                     logo/, social/<kênh>/ (avatar, cover đang dùng), photos/ (ảnh sản phẩm thật), banner/...
 ```
 
-Chỉ mục tuỳ chọn, KHÔNG vào git: `sources/inputs/` (ảnh tham chiếu theo từng việc, khi `brand.json` `product_images.sources` trỏ tới) và `local/` (`skills/.gitignore`).
+Chỉ mục tuỳ chọn, KHÔNG vào git: `sources/inputs/` (ảnh tham chiếu tạm theo từng việc, không nằm trong `product_images.sources`) và `local/` (`skills/.gitignore`).
+
+Skill không bao giờ tham chiếu đường dẫn ngoài tool; ảnh nguồn của sản phẩm nằm ở `assets/photos/` của thương hiệu.
 
 Không thuộc thư mục thương hiệu (đã có ở CORE hoặc ở tool): khuôn caption, kiểu viết, anti-LLM, hướng dẫn ảnh, góc chụp, kiểm tra đầu ra, quy trình viết/sửa/ảnh (`_core/SKILL.md`, `_core/references/`); khuôn hồ sơ (`_core/templates/`); danh sách bài, catalog, thư mục bài, bài đã đăng/chờ duyệt, ảnh đã làm, lịch (`workspace/` của tool); file "trạng thái hiện tại" kiểu `context.md`.
 

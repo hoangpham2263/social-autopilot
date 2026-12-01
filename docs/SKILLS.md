@@ -25,9 +25,9 @@ workspace/skills-history/<id>/<ts>/  versions an Accept or a Products apply repl
 
 Not in the skill: posts, published posts, covers, the post catalog, runs, drafts, the research store, status or progress notes (there is no per-brand `context.md` any more). They are tool data under `workspace/` (posts: `workspace/posts/<brand>/catalog.json` + `<POST-xx>/`).
 
-## Contract (what the old TOOL-CONTRACT said, adapted)
+## Contract
 
-- **Paths** inside `brand.json` (`product_images.sources[].path`, `product_images.watermark.file`) and `catalog` fields resolve against the brand folder `skills/brands/<id>/` (e.g. `assets/photos/`, `assets/logo/watermark.png`, `sources/inputs/`). A path that is not under `sources/`, `assets/`, `rules/` (a URL, an absolute path, `local/...`) is outside the skill.
+- **Paths** inside `brand.json` (`product_images.sources[].path`, `product_images.watermark.file`) and `catalog` fields resolve against the brand folder `skills/brands/<id>/` (e.g. `assets/photos/`, `assets/logo/watermark.png`). Skills never reference a path outside the tool: source photos live in `assets/photos/`; a product image must be inside the brand folder.
 - **Scripts** run from the tool folder, one brand per call, always with `--brand <id>` (it may be omitted only when exactly one brand exists): `node scripts/skill/check-skill.mjs --brand <id> [--tool-ready]`, `check-post.mjs --brand <id> <POST-ID|folder|--all>`, `mark-published.mjs --brand <id> <POST-ID> <yyyy-mm-dd> [url]`, `manifest.mjs --brand <id> [--check]`, `product-source.mjs --brand <id> [--limit N]`, `sync-product-links.mjs --brand <id> [--dry]`, `new-brand.mjs "<Name>" [--site <url>]`. `clean-image.mjs` takes no `--brand`.
 - **`scripts/skill/_brand.mjs`** exports `skillsRoot()`, `coreDir()`, `brandsRoot()`, `brandDir(id)`, `postsDir(id)`, `listBrands()`, `resolveBrand()` -> `{ id, dir: skills/brands/<id>, posts: workspace/posts/<id>, args }`.
 - **check-post** runs the tool's own delivery check (`scripts/posts.mjs checkPost(brand, post)`) on the register post; there is no `checkPost(B, post)` over skill files any more.
@@ -54,13 +54,6 @@ Generated vs manual: generated = `brief.md` sections 1-9, 12, 13 (all brand info
 
 Dry run: with `SA_SKILL_SCAN_DRY=1` on the server a stand-in agent writes a sample change and no agent starts (tests, screenshots). A real run is the same flow with the agent runner.
 
-## Migration (one-off)
-
-`node scripts/migrate-skills.mjs [--from <brand-content-skills>] [--to <skills>] [--brands a,b] [--dry-run | --apply] [--workspace-config [--workspace <dir>]] [--workspace-only] [--force]`
-
-Idempotent; dry run unless `--apply`; never deletes anything and never writes into the source. Existing files at the target are kept (`--force` overwrites the copies). Copies the CORE (paths rewritten: `project/project.md` -> `brief.md`, `project/social.json` -> `brand.json`, `project/sources/assets/` -> `assets/`, `project/sources/` -> `sources/`, `scripts/x.mjs` -> `scripts/skill/x.mjs`), and per brand `brief.md`, `brand.json`, `rules/website-products.json`, `rules/manual.md` (empty with a header: nothing was separable, the hand-tuned rules are in `brief.md` sections 8, 10, 11), `sources/**` (without `manifest.json`, which is regenerated), `assets/**`, `products.json` -> `sources/website-products.json`, and `sources/inputs/` only when `brand.json` lists it in `product_images.sources` (it stays git-ignored). Not copied: `posts/`, `published/`, `covers/`, `local/`, `catalog.json`, `scripts/`, `TOOL-CONTRACT.md`.
-
-`--workspace-config` also cleans (with a `.bak-skills` copy) `workspace/settings.json` (drops `skillsRoot` and `brandsRoot`) and `workspace/metricool-brands.json` (drops `skill_path`, keeps `skill_id`); idempotent. `--workspace-only` does just that step (no source folder needed). Without `--apply` it only prints the plan. The app ignores those keys when they are still there. The app never calls this script.
 
 ## Brands come from Metricool
 
