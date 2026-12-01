@@ -9,7 +9,12 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .nav-link[aria-pressed="true"]::before { opacity: 1; }
 #menu, #collapse { margin-right: 0.75rem; }
 #collapse { color: var(--muted-foreground); }
-#runLockPill { margin-right: 0.25rem; }
+.run-ind { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; max-width: clamp(7rem, 42vw, 36rem); margin-right: 0.25rem; padding: 0.25rem 0.625rem; border: 1px solid color-mix(in srgb, var(--emerald-500) 45%, transparent); border-radius: 999px; background: none; color: var(--foreground); font: inherit; font-size: var(--fs); line-height: var(--lh); cursor: pointer; }
+.run-ind[hidden] { display: none; }
+.run-ind-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--emerald-500); animation: run-pulse 1.4s ease-in-out infinite; }
+@keyframes run-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
 .main-col > .setup-status { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60; max-width: min(720px, calc(100vw - 2rem)); margin: 0; }
 .setup-status { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--popover); color: var(--popover-foreground); }
 .setup-status.todo { border-color: color-mix(in srgb, var(--amber-500) 40%, transparent); }
@@ -520,3 +525,6 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 #brandForm .field > .slot { grid-row: auto; }
 @media (max-width: 40rem) { #brandForm .field, #brandForm .field.wide, #brandForm .fields > .field:not(.wide) { grid-template-columns: minmax(0, 1fr); } #brandForm .field > :not(label):not(.label) { grid-column: 1; } #brandForm .field > label, #brandForm .field > .label { min-height: 0; } }
 #brandForm .field > .checks { margin: 0; }
+/* channel icons sit close together (the old gap + margin made them far apart) */
+.card .card-sub { gap: 0.25rem 0.5rem; }
+.card .card-sub .chan { margin-right: 0; }
