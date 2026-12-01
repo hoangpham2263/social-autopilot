@@ -166,9 +166,6 @@ export async function fillAlt(brandId) {
   });
 }
 
-// Every Metricool id a post had and lost (unsend): never matched, recorded or published again.
-export const historyIds = (entry) => (entry?.metricool_history || []).map((h) => String(h.id || '')).filter(Boolean);
-
 if (isMain(import.meta.url)) main(async () => {
   const args = parseArgs();
   const cmd = args._[0];

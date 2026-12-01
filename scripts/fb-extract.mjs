@@ -248,4 +248,3 @@ export function tabUrl(url, tab) {
   const base = u.pathname.split('/').filter(Boolean)[0] || '';
   return `${u.origin}/${base}${{ posts: '/posts', photos: '/photos_by', reels: '/reels' }[tab] ?? ''}`;
 }
-export const TAB_MODE = { feed: 'feed', posts: 'feed', photos: 'grid', reels: 'grid' };

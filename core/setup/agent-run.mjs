@@ -366,11 +366,6 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
     const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})-/.exec(runId);
     return !!m && Date.now() - Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`) > 86400000;
   };
-  const ownedByLiveRun = (name) => {
-    if (cur && agyServerName(cur.state.run_id) === name) return true;
-    // another window's run: its state says running and that window's process is alive
-    return stateFilesOfOthers().some(({ st }) => st?.status === "running" && st.run_id && agyServerName(st.run_id) === name && aliveApp(st.app_pid || st.pid));
-  };
   const readState = () => { try { return JSON.parse(readFileSync(stateFile, "utf8")); } catch { return null; } };
   const saveState = (st) => { try { mkdirSync(runsDir, { recursive: true }); st.app_pid = process.pid; const txt = JSON.stringify(st, null, 2); writeFileSync(stateFile, txt); try { writeFileSync(legacyState, txt); } catch {} } catch {} };
   const touch = (run, patch = {}) => { Object.assign(run.state, patch, { updated: new Date(now()).toISOString() }); saveState(run.state); };

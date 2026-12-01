@@ -9,7 +9,7 @@ Read this first when working ON the tool (code, tests, UI). Running the tool (re
 - `scripts/collect.mjs` generic collector + `scripts/platforms/<platform>.mjs` adapters (`index.mjs` registry: `status` untested|ok|broken + `checked` date; selectors only in each file's `SELECTORS` block; `common.mjs` generic tile/wall readers). Tests: `tests/collect.test.mjs` (pure parts + HTML fixtures `tests/fixtures/collect-*.html`, no browser).
 - `scripts/lib.mjs` shared core: settings, brand discovery (`discoverBrands`, `loadBrand`, `brandSocial`), Metricool brand list, `withLock` + atomic `writeJson`, `cleanText`, `parseArgs`.
 - `src/server.mjs` app server (binds 0.0.0.0 by default and is opened by the machine's IP, fixed port 46283, `SA_PORT` overrides for tests; login always required via `src/auth.mjs`; `--local` / `SA_LOCAL=1` keeps it on 127.0.0.1) + `ui/` (index.html: pages and script; css/hp.css + css/sa.css: the regen-image look on Basecoat 1.3.0; js/shell.js, login.html). The app only calls functions of `scripts/`.
-- `core/` launcher shell (Windows WebView2 / macOS), setup page, update.
+- `core/` launcher shell (Windows / macOS, normal browser tab), setup page, update.
 - `config/` defaults (`settings.json`, `best-times.json`, examples). `prompts/` Codex image prompts, caption brief, idea rules.
 - `docs/` `scheduled-prompt.md` (the ONLY source of the Run tab texts), `research.md`, `metricool.md`, `LESSONS.md` (lessons for making posts), this map.
 - `docs/flow-images.md` Google Flow image engine (procedure, pitfalls, commands, sparkle removal); `scripts/image/` own PNG/JPEG + sparkle remover, `scripts/vendor/` vendored JPEG decoder.

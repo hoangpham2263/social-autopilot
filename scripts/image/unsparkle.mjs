@@ -218,13 +218,6 @@ function coverage(kind, P, box, s = P.s) {
   return out;
 }
 
-// The star as Flow draws it, as a full-size cover map (for tests): centre (cx, cy), radius r, edge softness s px.
-export function flowStarCover(width, height, cx, cy, r, s = 1.2) {
-  const P = { cx, cy, r }, box = boxAround(STAR, P, width, height, 4), c = coverage(STAR, P, box, s), cover = new Float32Array(width * height), w = box[2] - box[0] + 1;
-  for (let y = box[1]; y <= box[3]; y++) for (let x = box[0]; x <= box[2]; x++) cover[y * width + x] = c[(y - box[1]) * w + x - box[0]];
-  return { cover, box };
-}
-
 // The fit: the mark (strength P.a, colour P.m) taken off with these parameters must leave no step along its edge. Score = mean jump of
 // the unveiled luminance between neighbouring pixels across the edge; the pairs and their weights come from a softened copy of the
 // starting shape, so they stay put while the parameters move. Coordinate descent with halving steps, each parameter within lim.

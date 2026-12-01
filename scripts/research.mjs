@@ -474,7 +474,7 @@ function ingest(args) {
     const seen = already ? [] : seenRejected(rawObj, { platform: src.platform || '', found_by: 'reference page' });
     logRejected(brand.id, seen, { source: src.id, run: run.date });
     // Brand-level cap shared fairly: what is left for the brand, split over this source and the sources not ingested yet.
-    const sMode = srcMode(run, src), itemMode = itemCrawlMode(run, src);
+    const itemMode = itemCrawlMode(run, src);
     const brandNew = run.sources.reduce((a, x) => a + (x.new || 0), 0);
     const waiting = run.sources.filter((x) => x === src || !x.ingested).length || 1;
     const left = mode.max_posts ? Math.min(Math.max(0, mode.max_posts - brandNew), Math.ceil(Math.max(0, mode.max_posts - brandNew) / waiting)) : 0;

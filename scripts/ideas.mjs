@@ -33,7 +33,7 @@ export function postsNeeded(brand, s = settings()) {
   const covered = listDrafts(brand.id).filter((d) => d.status.status !== 'rejected' && !['check_failed', 'image_failed'].includes(d.status.status) && !published(d)).length;
   return { days, want, covered, need: Math.max(0, want - covered) };
 }
-import { readStore, storeDir, storeIdeasFile, setItemStatus, pickItems, fairOrder, availability, reuseProblems, previousUses, usesOf, reuseCooldownDays } from './store.mjs';
+import { readStore, storeDir, storeIdeasFile, setItemStatus, pickItems, availability, reuseProblems, previousUses, usesOf, reuseCooldownDays } from './store.mjs';
 // Shown with every reused item in the idea batch.
 export const REUSE_RULE = 'This library item was used before (previous_uses): keep only the inspiration and take a NEW angle: a different scene (new-scene) OR a different sign_text (keep-scene) than every previous use. The same scene + the same sign_text + the same product is rejected.';
 const OPEN = ['todo', 'ready', 'picked'];
@@ -68,9 +68,6 @@ export function copyProblems(idea, item) {
   if (item?.store && item.store.length > 3 && text.toLowerCase().includes(item.store.toLowerCase())) problems.push(`có tên shop "${item.store}"`);
   return problems;
 }
-
-// Never-used store items in a fair order: newest first within each source, sources taken in turn.
-export const pickNew = (items, n, source = '') => fairOrder(items.filter((x) => x.status === 'new' && !usesOf(x).length && (!source || x.source_id === source)), n);
 
 if (isMain(import.meta.url)) main(() => {
   const args = parseArgs();

@@ -513,7 +513,6 @@
   const platformName = (p) => PLATFORM_TEXT[p] || p || "";
   // "reference page" or "keyword: …" / "hashtag: #…" (how the item was found).
   const foundBy = (it) => { const f = String(it.found_by || "reference page"); return f.startsWith("hashtag:") ? `hashtag #${f.slice(8)}` : f.startsWith("keyword:") ? `keyword "${f.slice(8)}"` : f; };
-  const STATE_TEXT = { end: "end of page", known: "reached known posts", since: "reached the date", limit: "post limit", blocked: "blocked", partial: "stopped midway", skipped: "skipped (quota)" };
   let resFilterInit = false, resShown = 60, resStatus = store.get("resStatus") ?? "new", resAvatars = {}, resRemoveSuggest = [];
   if (!["new", "rejected", ""].includes(resStatus)) resStatus = "new";
   // The one card template: { id, img, title, status (html), sub (one meta line, e.g. the Metricool time), who (brand/page name), actions (html), hint }.
@@ -927,7 +926,6 @@
   const runAllowed = () => /claude code/i.test($("#prAgent").value || "") || agyPicked(); // the Agent of the run: Claude Code or Antigravity
 
   // The Run tab pickers (Agent, Images) are stored in settings image_engine and agent.research / agent.create (agentCfg, cfgImage); Settings only holds the models.
-  const AGENT_NAME = { claude: "Claude", antigravity: "Antigravity" };
   const agentOfCfg = (a, mk) => { const v = a?.[mk === "research" ? "research" : "create"]; return mk !== "research" && mk !== "create" ? "claude" : v === "antigravity" || v === "claude" ? v : a?.backend === "antigravity" ? "antigravity" : "claude"; };
   const agentOfMode = (mk) => agentOfCfg(agentCfg || {}, mk);
   const chosenEngine = () => { const v = $("#prImages").value; if (v === "antigravity-flow") return "flow"; return v === "flow" || v === "codex" || v === "antigravity" ? v : runData.image_engine === "flow" ? "flow" : "codex"; };
@@ -1682,7 +1680,6 @@
 
   // ----- Log: every agent run (scripts/runlog.mjs), newest first; a click opens the per-brand / per-source detail -----
   const MODE_TEXT = { research: "Research", create: "Create & publish", publish: "Publish" };
-  const SRC_STATE = { "skipped (quota)": "", "new posts": "", "dried up": "dry", "reached end": "", blocked: "bad-text", error: "bad-text", unfinished: "warn-text" };
   let lgMode = store.get("lgMode") || "", dryRuns = 3;
   // Local (the user's clock, VN); the ET time is added when the ET date differs (Metricool times are in ET).
   const when = (t) => {

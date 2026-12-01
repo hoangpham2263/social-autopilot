@@ -92,7 +92,6 @@ export const agentFor = (settings = {}, task = "create") => {
   const a = settings?.agent || {}, v = a[task === "research" ? "research" : "create"];
   return AGENT_PICK.includes(v) ? v : a.backend === "antigravity" ? "antigravity" : "claude";
 };
-export const agentBackend = (settings = {}) => (settings?.agent?.backend === "antigravity" ? "antigravity" : "claude");
 export const agyChoice = (settings = {}) => {
   const a = settings?.agent || {};
   const id = validAgyValue(a.agy_model) ? a.agy_model || "" : "";

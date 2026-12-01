@@ -363,7 +363,6 @@ export function syncMetricoolBrands(raw, now = new Date()) {
 //   scripts/skill/                 the shared scripts (check-skill, check-post, clean-image, manifest, ...), called with --brand <id>
 // Posts, published, covers and the register are NOT here: they are the tool's runtime data under workspace/.
 export const BRAND_FILES = ['brief.md', 'brand.json'];
-export const SKILL_FILES = ['_core/SKILL.md', ...BRAND_FILES.map((f) => 'brands/<id>/' + f)];
 const dirsOf = (p, test = () => true) => { try { return fs.readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && test(path.join(p, e.name))).map((e) => path.join(p, e.name)); } catch { return []; } };
 export const coreDirOf = (s = settings()) => path.join(s.skillsRoot, '_core');
 export const brandsDirOf = (s = settings()) => path.join(s.skillsRoot, 'brands');
@@ -375,7 +374,6 @@ export const skillIdOf = (dir) => path.basename(path.resolve(dir));
 export const skillScriptsDir = () => process.env.SA_SKILL_SCRIPTS ? path.resolve(process.env.SA_SKILL_SCRIPTS) : path.join(toolRoot, 'scripts', 'skill');
 export const skillScript = (_dir, name) => path.join(skillScriptsDir(), name);
 export const skillScriptArgs = (dir, args = []) => [...args, '--brand', skillIdOf(dir)];
-export const skillLabelOf = (dir) => 'skills / ' + skillIdOf(dir);
 // Brand folders (<skillsRoot>/brands/*) that have brand.json.
 export const brandDirsIn = (brandsDir) => dirsOf(brandsDir, (d) => fs.existsSync(path.join(d, 'brand.json')));
 

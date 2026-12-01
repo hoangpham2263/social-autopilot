@@ -39,12 +39,6 @@ export function altTexts(draft) {
   return draftImages(draft).map((_, k) => (k === 0 ? cover : sceneAlbum ? (draft.album_scenes?.[k - 1] ? `${what}, in ${String(draft.album_scenes[k - 1]).replace(/[.…]+$/, '')}.` : `${what}, in a different setting.`) : extraShotOf(k) === 'detail' ? `Close-up of the ${what.charAt(0).toLowerCase() + what.slice(1)}: material, edge and light.` : `${what}, a wider view of the same scene.`));
 }
 
-export function slugify(text) {
-  const s = String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').filter(Boolean).slice(0, 5).join('-');
-  return /^[a-z]/.test(s) ? s : `post-${s || 'social'}`.replace(/-$/, '');
-}
-
 // One write-back at a time per brand catalog (two agents may finalize at the same moment).
 export function writeBack(id) {
   const { draft } = findDraft(id);

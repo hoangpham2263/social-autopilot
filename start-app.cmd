@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-rem start-app.cmd [--lan | --window]: --lan opens the app to the internal network (login always required; change the default password first); --window = the old app window
+rem start-app.cmd [--local]: the app opens to the internal network by default (login always required; change the default password first); --local = this computer only (--lan is still accepted)
 powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0core\launch.ps1" %*

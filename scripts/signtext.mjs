@@ -83,7 +83,6 @@ export function signMode(brand, r) {
   if (r?.rows.length) return r.mode;
   return pi.custom_text === true ? 'scene' : 'none';
 }
-export const isCustomText = (brand) => signMode(brand) === 'scene'; // scene mode: NEW wording per idea (legacy name)
 export const hasSignContext = (brand) => signMode(brand) !== 'none';
 // The draft's mode: draft.sign_mode, legacy drafts: custom_text true = scene. '' = no sign workflow on this draft.
 export const draftSignMode = (draft = {}) => draft.sign_mode || (draft.custom_text ? 'scene' : '');

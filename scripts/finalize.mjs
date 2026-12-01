@@ -131,13 +131,6 @@ export function backToReview({ id, metricoolDeleted = false, by = 'user' }, s = 
   });
 }
 
-// Metricool ids of posts sent back to review (drafts' status.json reverted[]): the reconcile step ignores them.
-export function revertedIds(drafts) {
-  const ids = [];
-  for (const d of drafts) for (const r of d.status?.reverted || []) for (const v of Object.values(r.metricool || {})) if (v?.id) ids.push(String(v.id));
-  return [...new Set(ids)];
-}
-
 if (isMain(import.meta.url)) main(async () => {
   const args = parseArgs();
   const cmd = args._[0];

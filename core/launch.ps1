@@ -3,9 +3,7 @@
 #   start-app.cmd           internal network (0.0.0.0), opened by the machine's IP; login always required
 #   start-app.cmd --local   this computer only (127.0.0.1)
 #   (--lan is still accepted and means the default)
-#   start-app.cmd --window  the old WebView2 window (core/launch-window.ps1)
 param([Parameter(ValueFromRemainingArguments = $true)] [string[]]$Rest)
-if ($Rest | Where-Object { $_ -in @('--window', '-window', '/window') }) { & (Join-Path $PSScriptRoot 'launch-window.ps1'); return }
 $local = [bool]($Rest | Where-Object { $_ -in @('--local', '-local', '/local') })
 if ($local) { $env:SA_LOCAL = '1' }
 $ErrorActionPreference = 'Stop'
