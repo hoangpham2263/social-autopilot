@@ -97,7 +97,7 @@ async function getPatient(c, url, waits, sleep) {
   for (const w of waits) { if (!r || (r.status !== 429 && r.status !== 503)) break; await sleep(w); r = await c.get(url, { count: false }); }
   return r;
 }
-export async function crawlProducts(c, { maxApiPages = 8, retryWaits = [5000, 15000, 30000], sleep = sleepReal } = {}) {
+export async function crawlProducts(c, { maxApiPages = 8, retryWaits = [20000, 65000, 65000], sleep = sleepReal } = {}) {
   const products = [];
   let source = '';
   for (let page = 1; page <= maxApiPages; page++) {
