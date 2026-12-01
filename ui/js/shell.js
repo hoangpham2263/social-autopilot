@@ -32,10 +32,10 @@
   $("#collapse").onclick = function () { var c = document.documentElement.dataset.nav === "collapsed"; document.documentElement.dataset.nav = c ? "" : "collapsed"; try { localStorage.setItem(window.__navKey || "sa.nav", c ? "" : "collapsed"); } catch (e) { /* private mode */ } };
   $("#logout").onclick = function () { call("/api/logout", {}).then(function () { location.href = "/login"; }); };
 
-  // breadcrumb follows the pressed tab (the app script sets aria-pressed on the sidebar buttons)
+  // breadcrumb follows the pressed tab (the app script sets aria-current on the sidebar links)
   var NAMES = { overview: "Overview", store: "Library", posts: "Posts", run: "Run", log: "Log", settings: "Settings" };
   var crumbs = function () {
-    var on = $('#tabs [aria-pressed="true"]'), key = on && on.dataset.page, sub = document.body.dataset.crumb, name = sub || NAMES[key] || "Overview";
+    var on = $('#tabs [aria-current="page"]'), key = on && on.dataset.page, sub = document.body.dataset.crumb, name = sub || NAMES[key] || "Overview";
     var chev = '<li class="sep" aria-hidden="true">/</li>';
     // a sub-page (a brand) shows Social Autopilot / Overview / <name>: Overview goes back
     $("#crumbs").innerHTML = '<ol><li class="root"><a href="#" id="crumbHome">Social Autopilot</a></li>' + chev + (sub ? '<li><a href="#" id="crumbUp">Overview</a></li>' + chev : "") + '<li><span aria-current="page">' + esc(name) + "</span></li></ol>";
@@ -43,7 +43,7 @@
     $("#crumbHome").onclick = home; if ($("#crumbUp")) $("#crumbUp").onclick = home;
     closeDrawer();
   };
-  new MutationObserver(crumbs).observe($("#tabs"), { attributes: true, attributeFilter: ["aria-pressed"], subtree: true });
+  new MutationObserver(crumbs).observe($("#tabs"), { attributes: true, attributeFilter: ["aria-current"], subtree: true });
   window.saCrumbs = crumbs;
   crumbs();
 

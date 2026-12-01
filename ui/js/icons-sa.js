@@ -39,6 +39,8 @@
     globe: '<circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" />',
     square: '<rect width="18" height="18" x="3" y="3" rx="2" />',
     check: '<path d="M20 6 9 17l-5-5" />',
+    chevronUp: '<path d="m18 15-6-6-6 6" />',
+    chevronDown: '<path d="m6 9 6 6 6-6" />',
     minus: '<path d="M5 12h14" />',
   };
   window.SA_ICONS = ICONS;

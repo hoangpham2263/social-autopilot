@@ -17,6 +17,7 @@
 <script src="/vendor/basecoat-all-1.3.0.min.js" defer></script>
 <script src="/js/shell.js" defer></script>
 <script src="/js/pw-toggle.js" defer></script>
+<script src="/js/numbox.js" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -24,16 +25,16 @@
     <div class="brandwrap"><a class="brand" href="#" id="home" title="Overview"><span class="brand-tile" aria-hidden="true"><img src="/icon.svg" alt="" width="40" height="40"></span><span class="brand-text"><strong class="brand-name">Social Autopilot</strong><small class="brand-sub">Vani Auto Socials</small></span></a></div>
     <nav id="tabs" aria-label="Pages">
       <div><p class="nav-label">Workspace</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="overview" title="Overview"><svg data-icon="layoutDashboard" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Overview</span></button>
-        <button type="button" class="nav-link" data-page="store" title="Library"><svg data-icon="images" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Library</span></button>
-        <button type="button" class="nav-link" data-page="posts" title="Posts"><svg data-icon="fileText" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Posts</span></button>
+        <a href="#" class="nav-link" data-page="overview" title="Overview"><svg data-icon="layoutDashboard" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Overview</span></a>
+        <a href="#" class="nav-link" data-page="store" title="Library"><svg data-icon="images" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Library</span></a>
+        <a href="#" class="nav-link" data-page="posts" title="Posts"><svg data-icon="fileText" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Posts</span></a>
       </div></div>
       <div><p class="nav-label">Run</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="run" title="Run"><svg data-icon="play" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Run</span></button>
-        <button type="button" class="nav-link" data-page="log" title="Log"><svg data-icon="history" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Log</span></button>
+        <a href="#" class="nav-link" data-page="run" title="Run"><svg data-icon="play" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Run</span></a>
+        <a href="#" class="nav-link" data-page="log" title="Log"><svg data-icon="history" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Log</span></a>
       </div></div>
       <div><p class="nav-label">System</p><div class="nav-list">
-        <button type="button" class="nav-link" data-page="settings" title="Settings"><svg data-icon="settings" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Settings</span></button>
+        <a href="#" class="nav-link" data-page="settings" title="Settings"><svg data-icon="settings" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Settings</span></a>
       </div></div>
     </nav>
   </aside>
@@ -44,7 +45,7 @@
       <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg data-icon="panelLeftClose" aria-hidden="true"></svg></button>
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
-        <button type="button" class="run-chip" id="runLockPill" data-page-go="run" hidden><span class="run-dot" aria-hidden="true"></span><span class="run-chip-t"></span></button>
+        <button type="button" class="hc run-chip" id="runLockPill" data-page-go="run" hidden><span class="run-dot" aria-hidden="true"></span><span class="run-chip-t"></span></button>
         <button class="hc has-text" id="ovSync" type="button" data-runlock-head title="Read the brand list from Metricool"><svg data-icon="refresh" aria-hidden="true"></svg><span class="lbl">Sync Metricool</span></button>
         <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg data-icon="sun" aria-hidden="true"></svg></button>
         <div class="dropdown-menu" id="usermenu">
@@ -75,7 +76,7 @@
     <section class="page-header"><div><h1>Library</h1></div></section>
     <div class="fields">
       <div class="field"><label for="resBrand">Brand</label><select id="resBrand"></select></div>
-      <div class="field auto"><span class="label">Show</span><span class="seg" id="resStatus" role="group" aria-label="Show"></span></div>
+      <div class="field auto"><span class="label">Show</span><span class="segmented" id="resStatus" role="group" aria-label="Show"></span></div>
       <div class="field"><label for="resSource">Source</label><select id="resSource"></select></div>
       <div class="field"><label for="resPlatform">Platform</label><select id="resPlatform"></select></div>
     </div>
@@ -86,7 +87,7 @@
     <section class="page-header"><div><h1>Posts</h1></div></section>
     <div class="fields">
       <div class="field"><label for="drBrand">Brand</label><select id="drBrand"><option value="">All</option></select></div>
-      <div class="field auto"><span class="label">Show</span><span class="seg" id="drState" role="group" aria-label="Show"></span></div>
+      <div class="field auto"><span class="label">Show</span><span class="segmented" id="drState" role="group" aria-label="Show"></span></div>
       <div class="field auto"><span class="label">&nbsp;</span><span class="meta inline-control" id="drExtra"></span></div>
     </div>
     <div class="meta" id="drHostBar" hidden></div>
@@ -98,7 +99,7 @@
     <section class="page-header"><div><h1>Log</h1></div></section>
     <div class="fields">
       <div class="field"><label for="lgBrand">Brand</label><select id="lgBrand"><option value="">All</option></select></div>
-      <div class="field auto"><span class="label">Mode</span><span class="seg" id="lgMode" role="group" aria-label="Mode"></span></div>
+      <div class="field auto"><span class="label">Mode</span><span class="segmented" id="lgMode" role="group" aria-label="Mode"></span></div>
     </div>
     <div id="lgList"><div class="meta">Loading…</div></div>
   </section>
@@ -112,7 +113,7 @@
     </div></section>
     <!-- Row 1: Mode. Row 2: Agent, Brand, then the options of the chosen mode (same-width fields). Row 3: Run, Continue, Stop and the hint. Then the live run panel. -->
     <div class="fields">
-      <div class="field auto"><span class="label">Mode</span><span class="seg" id="prMode" role="group" aria-label="Mode"></span></div>
+      <div class="field auto"><span class="label">Mode</span><span class="segmented" id="prMode" role="group" aria-label="Mode"></span></div>
       <div class="field auto" id="prMcField" hidden><span class="label">&nbsp;</span><span class="meta inline-control" id="prMcNote" hidden></span></div>
     </div>
     <div class="fields" id="prForm">
@@ -256,7 +257,7 @@
     if (!pages.includes(page)) page = "overview";
     for (const p of pages) $(`#page-${p}`).hidden = p !== page;
     $(`#page-${page}`).append($("#appFoot")); // footer sits after the page content, not pinned to the window
-    for (const b of $$("#tabs button")) b.setAttribute("aria-pressed", String(b.dataset.page === (page === "brand" ? "overview" : page)));
+    for (const b of $$("#tabs .nav-link")) { if (b.dataset.page === (page === "brand" ? "overview" : page)) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     store.set("page", page === "brand" ? "overview" : page);
     if (page === "brand") document.body.dataset.crumb = $("#brandTitle").textContent || curBrandId; else delete document.body.dataset.crumb;
     try { window.saCrumbs(); } catch {}
@@ -264,7 +265,7 @@
     { const q = new URLSearchParams(); q.set("page", page); if (page === "brand" && curBrandId) q.set("brand", curBrandId); history.replaceState(null, "", location.pathname + "?" + q); }
     ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
   }
-  for (const b of $$("#tabs button")) b.onclick = () => show(b.dataset.page);
+  for (const b of $$("#tabs .nav-link")) b.onclick = (e) => { e.preventDefault(); show(b.dataset.page); };
   // core/assets/hub.js opens Settings when the setup is incomplete (its banner's button too).
   window.saOpenSettings = () => show("settings");
 
@@ -557,7 +558,7 @@
     const k = c.counts || {};
     resRemoveSuggest = arr(k.remove_suggested);
     const SHOW = [["new", "Available", k.new, `Can still be used for posts (${k.used || 0} of them used before: each can inspire another post from a new angle, after a ${k.cooldown_days ?? 7}-day cooldown)`], ["rejected", "Removed", k.removed ?? k.rejected, "Not used anymore (filtered out, not suitable or used enough); Restore brings one back"], ["", "All", k.total, ""]];
-    $("#resStatus").innerHTML = SHOW.map(([v, t, n, tip]) => `<button class="btn" type="button" data-show="${v}" aria-pressed="${v === resStatus}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(withCount(t, n))}</button>`).join("");
+    $("#resStatus").innerHTML = SHOW.map(([v, t, n, tip]) => `<button type="button" data-show="${v}" aria-pressed="${v === resStatus}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(withCount(t, n))}</button>`).join("");
     for (const b of $$("#resStatus button")) b.onclick = () => { resStatus = b.dataset.show; store.set("resStatus", resStatus); resShown = 60; loadResearch(); };
     const items = arr(c.items);
     const list = items.slice(0, resShown), more = Math.max(0, (c.items_total ?? items.length) - list.length);
@@ -847,7 +848,7 @@
     const brands = arr(runData.brands);
     const modes = RUN_MODES;
     prMode = modes.includes(prMode) ? prMode : modes.includes(store.get("prMode")) ? store.get("prMode") : modes[0] || "";
-    $("#prMode").innerHTML = modes.map((m) => `<button class="btn" type="button" data-mode="${esc(m)}" aria-pressed="${m === prMode}" title="${esc(MODE_TIP[modeKey(m)] || "")}">${esc(m)}</button>`).join("");
+    $("#prMode").innerHTML = modes.map((m) => `<button type="button" data-mode="${esc(m)}" aria-pressed="${m === prMode}" title="${esc(MODE_TIP[modeKey(m)] || "")}">${esc(m)}</button>`).join("");
     showModeCounts();
     for (const b of $$("#prMode button")) b.onclick = () => { prMode = b.dataset.mode; store.set("prMode", prMode); drawRun(); };
     // Antigravity is not offered for Publish (Publish and Sync always run with Claude).
@@ -1750,7 +1751,7 @@
     const runs = (id) => allLogs.filter((l) => (!lgMode || l.mode === lgMode) && hasBrand(l, id)).length;
     $("#lgBrand").innerHTML = `<option value="">${esc(withCount("All", allLogs.filter((l) => !lgMode || l.mode === lgMode).length))}</option>` + az(brandData.brands, (b) => b.brand || b.id).map((b) => `<option value="${esc(b.id)}"${b.id === brand ? " selected" : ""}>${esc(withCount(b.brand || b.id, runs(b.id)))}</option>`).join("");
     setDisabled($("#lgBrand"), arr(brandData.brands).length < 2, "Only one brand");
-    $("#lgMode").innerHTML = [["", "All"], ["research", "Research"], ["create", "Create & publish"], ["publish", "Publish"]].map(([v, t]) => `<button class="btn" type="button" data-mode="${v}" aria-pressed="${v === lgMode}">${esc(withCount(t, allLogs.filter((l) => (!brand || hasBrand(l, brand)) && (!v || l.mode === v)).length))}</button>`).join("");
+    $("#lgMode").innerHTML = [["", "All"], ["research", "Research"], ["create", "Create & publish"], ["publish", "Publish"]].map(([v, t]) => `<button type="button" data-mode="${v}" aria-pressed="${v === lgMode}">${esc(withCount(t, allLogs.filter((l) => (!brand || hasBrand(l, brand)) && (!v || l.mode === v)).length))}</button>`).join("");
     for (const b of $$("#lgMode button")) b.onclick = () => { lgMode = b.dataset.mode; store.set("lgMode", lgMode); loadLogs(); };
     const logs = allLogs.filter((l) => (!lgMode || l.mode === lgMode) && (!brand || hasBrand(l, brand)));
     $("#lgList").innerHTML = logs.map((l, i) => `<div class="log-row" data-i="${i}" tabindex="0">
@@ -1875,7 +1876,7 @@
     const inState = (id) => everyDraft.filter((d) => (!id || d.brand === id) && stateOf(d) === drState).length;
     $("#drBrand").innerHTML = `<option value="">${esc(withCount("All", inState("")))}</option>` + az(brandData.brands, (b) => b.brand || b.id).map((b) => `<option value="${esc(b.id)}"${b.id === brand ? " selected" : ""}>${esc(withCount(b.brand || b.id, inState(b.id)))}</option>`).join("");
     setDisabled($("#drBrand"), arr(brandData.brands).length < 2, "Only one brand");
-    $("#drState").innerHTML = STATES.map(([k, t]) => `<button class="btn" type="button" data-state="${k}" aria-pressed="${k === drState}">${esc(withCount(t, count(k)))}</button>`).join("");
+    $("#drState").innerHTML = STATES.map(([k, t]) => `<button type="button" data-state="${k}" aria-pressed="${k === drState}">${esc(withCount(t, count(k)))}</button>`).join("");
     for (const b of $$("#drState button")) b.onclick = () => { drState = b.dataset.state; store.set("drState", drState); loadDrafts(); };
     const making = drafts.filter((d) => !stateOf(d) && d.status !== "rejected").length, failed = drafts.filter((d) => stateOf(d) && failedOf(d)).length;
     const lacking = drafts.filter((d) => ["approved", "scheduled"].includes(stateOf(d)) && unhosted(d));
@@ -2200,7 +2201,7 @@ function draftTags(d) {
       const opts = optionsOf(post);
       const o = opts.find((x) => keyOf(x) === lang) || opts[0] || null;
       if (o) lang = keyOf(o);
-      const chan = posts.length > 1 ? `<nav class="tabs">${posts.map((x, j) => `<button type="button" data-tab="${j}" aria-pressed="${j === k}">${esc(NET[x.network] || x.network)}</button>`).join("")}</nav>` : "";
+      const chan = posts.length > 1 ? `<nav class="segmented" aria-label="Network">${posts.map((x, j) => `<button type="button" data-tab="${j}" aria-pressed="${j === k}">${esc(NET[x.network] || x.network)}</button>`).join("")}</nav>` : "";
       const langBar = opts.length > 1 ? `<nav class="segmented pp-langs" aria-label="Language">${opts.map((x, j) => `<button type="button" data-lang="${j}" aria-pressed="${x === o}">${esc(LANG_NAME(x.lang) || "?")} · ${x.review ? "Review only" : "Posted"}</button>`).join("")}</nav>` : "";
       openView({ title, extra: chan, nav: nav ? { i: nav.i, n: nav.list.length, go } : null, keys: posts.length > 1 ? (step) => draw((k + step + posts.length) % posts.length) : null,
         media: `${langBar}${post && o ? card(post, o) : `<div class="meta">No channel enabled.</div>`}`, details: side(post, o), actions, onClose: nav ? () => focusCard("#draftList .media-tile", d.id) : null });

@@ -2,11 +2,7 @@
    no shadows). hp.css is copied from regen-image; THIS file only adds what the app's own markup needs (cards, tiles, run panel,
    overlay, forms). Every component is defined once, with tokens; no override chains. Loaded AFTER hp.css. */
 
-/* ---- shell additions: sidebar items are buttons here (the page switch stays in the app script) ---- */
-button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-size: var(--fs); line-height: var(--lh); font-weight: 500; text-align: left; }
-/* active page = the kit's aria-current look (sidebar-primary row, no ring); this app marks it with aria-pressed */
-.nav-link[aria-pressed="true"] { background-color: var(--sidebar-primary); color: var(--sidebar-primary-foreground); }
-.nav-link[aria-pressed="true"]::before { opacity: 1; }
+/* ---- shell additions: the sidebar items are kit links (a.nav-link, aria-current="page"); the page switch stays in the app script ---- */
 #menu, #collapse { margin-right: 0.75rem; }
 #collapse { color: var(--muted-foreground); }
 
@@ -27,7 +23,7 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .meta { color: var(--muted-foreground); font-size: var(--fs-s); }
 .ok-text { color: var(--emerald-700); } .bad-text { color: var(--destructive); } .warn-text { color: var(--amber-700); }
 .dry { color: var(--amber-700); }
-.main-col a:not(.btn):not(.nav-link):not(.brand) { color: var(--primary); }
+.main-col a:not(.btn, .nav-link, .brand, .crumbs a) { color: var(--primary); }
 
 /* ---- filter rows: label above every field, one gap ---- */
 .fields { display: flex; flex-wrap: wrap; gap: 1rem 0.75rem; align-items: flex-start; }
@@ -39,7 +35,7 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 /* Basecoat's .field makes every child 100% wide: here the children size themselves; controls fill the field */
 .field > * { width: auto; }
 /* a role=group child (the segmented buttons) would be a column in a container-query box */
-.field > .seg[role=group] { container-type: normal; display: inline-flex; flex-direction: row; width: auto; }
+.field > .segmented[role=group] { container-type: normal; display: inline-flex; flex-direction: row; width: auto; }
 .field > details, .field > .inline-control, .field > .checks { width: 100%; }
 .field > label, .field > .label, .fld > label, .f > label, .redo > .label, .ar-logbox > .label, .ar-postsbox > .label { display: block; margin: 0; font-size: var(--fs-s); font-weight: 400; color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field .checks { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; min-height: 2.25rem; }
@@ -51,7 +47,7 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 /* Run form: one grid, equal cells, labels above, 36px controls; wide pieces span the row */
 #prForm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 1rem 0.75rem; align-items: start; }
 #prForm > .field { width: auto; }
-#prForm select, #prForm input[type="number"], #prForm summary { height: 2.25rem; box-sizing: border-box; }
+#prForm select, #prForm summary { height: 2.25rem; box-sizing: border-box; }
 #prForm > #prItemField { grid-column: 1 / -1; }
 #prBrandField { position: relative; }
 .ar-ai { min-width: 0; } .ar-ai dl { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0; }
@@ -60,13 +56,12 @@ button.nav-link { width: 100%; border: 0; background: none; font: inherit; font-
 .ready-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; } .ready-line[hidden] { display: none; }
 .ready-line .status-text { white-space: normal; }
 #prSrcField, #prPlatField, #prAlbField { position: relative; }
-#prMode { flex-wrap: wrap; max-width: 100%; } #prMode .btn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: center; }
 #page-run .imgrow, #page-run .pair { display: flex; gap: 0.375rem; align-items: center; }
-#page-run .pair input { width: 4.5rem; flex: 0 0 4.5rem; text-align: center; }
+#page-run .pair .numbox { flex: none; }
 
 /* ---- controls (input.tsx / select.tsx look) ---- */
 .main-col :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { width: 100%; min-width: 0; border: 1px solid var(--input); border-radius: var(--radius); background-color: var(--background); color: var(--foreground); font: inherit; font-size: var(--fs); }
-.main-col :is(input:not([type=checkbox]):not([type=radio]), select) { height: 2.25rem; padding: 0 0.75rem; }
+.main-col :is(input:not([type=checkbox]):not([type=radio]), select):not(.pw-wrap > input, .numbox > input) { height: 2.25rem; padding: 0 0.75rem; }
 .main-col textarea { padding: 0.5rem 0.625rem; min-height: 5rem; line-height: 1.5; resize: vertical; }
 .main-col select { appearance: none; padding-right: 1.75rem; background-image: var(--chevron-down-icon); background-repeat: no-repeat; background-position: right 0.5rem center; background-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
 .main-col :is(input, select, textarea)::placeholder { color: var(--muted-foreground); }
@@ -124,15 +119,7 @@ details.select.disabled > summary { background-color: var(--muted); color: var(-
 a.ext { display: inline-flex; align-items: center; gap: var(--gap-sm, 0.375rem); }
 .media-tile .tile-foot .btn, .redo-post .btn, .ar-resbar .btn { padding: 0 0.625rem; }
 .ar-posts .btn { height: 1.25rem; padding: 0 0.375rem; border-radius: calc(var(--radius) * 0.8); }
-.seg { display: inline-flex; align-items: center; gap: 0.125rem; height: var(--ctl-h); padding: 0.125rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--muted) 40%, transparent); max-width: 100%; flex-wrap: wrap; }
-.seg .btn:not([data-variant]) { height: 100%; border-color: transparent; background: none; color: var(--muted-foreground); }
-.seg .btn:not([data-variant]):hover:not(:disabled) { border-color: var(--border); background: var(--background); color: var(--foreground); }
-.seg .btn[aria-pressed="true"]:not([data-variant]) { border-color: color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
-nav.tabs { display: inline-flex; flex-wrap: wrap; gap: 0.125rem; padding: 0.125rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--muted) 40%, transparent); }
-nav.tabs button { height: var(--ctl-h); padding: 0 0.5rem; border: 1px solid transparent; border-radius: calc(var(--radius) * 0.8); background: none; font: inherit; font-size: var(--fs-s); color: var(--muted-foreground); }
-nav.tabs button:hover { border-color: var(--border); background: var(--background); color: var(--foreground); }
-nav.tabs button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
-button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textarea.run-locked, details.run-locked { opacity: 0.55; }
+button.run-locked, .btn.run-locked, select.run-locked, input.run-locked, textarea.run-locked, details.run-locked { opacity: 0.5; }
 
 /* ---- cards (card.tsx): header row + body; the overview's brand cards are plain boxes in a grid ---- */
 .card > header h2 .meta { margin-left: 0.5rem; }
@@ -188,12 +175,7 @@ h3 .dot.after { margin: 0 0 0 0.5rem; }
 .kv dt { color: var(--muted-foreground); } .kv dd { margin: 0; }
 #page-settings .kv { grid-template-columns: 10rem minmax(0, 1fr); align-items: center; }
 #page-settings .kv dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#saNetwork .srow, #saPassword .srow { display: grid; grid-template-columns: 10rem minmax(0, 1fr); align-items: center; gap: 0.5rem 0.75rem; margin: 0; padding: 0.5rem 1.25rem; border-top: 0; }
-#saNetwork .srow:first-child, #saPassword .srow:first-child { margin-top: 0; } #saNetwork .srow:last-child, #saPassword .srow:last-child { margin-bottom: 0; }
-#saNetwork .srow .lab b, #saPassword .srow .lab b { font-size: var(--fs); font-weight: 400; color: var(--muted-foreground); }
-#saNetwork .srow .ctl, #saPassword .srow .ctl { justify-content: flex-start; min-height: var(--ctl-h); }
 #saPassword .srow .ctl > .input, #saPassword .srow .ctl > .pw-wrap { max-width: 22rem; }
-@media (max-width: 600px) { #saNetwork .srow, #saPassword .srow { grid-template-columns: 1fr; padding-inline: 1rem; } }
 #page-settings .kv dd { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-height: 2.25rem; }
 /* one value style in Settings: normal size, foreground; labels (dt) stay muted */
 #page-settings .kv dd, #page-settings .kv dd .meta, #page-settings .kv dd summary { font-size: var(--fs); color: var(--foreground); }
@@ -290,8 +272,7 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0 0; max-he
 .redo-bar[hidden] { display: none; } .redo-bar .grow { flex: 1 1 auto; min-width: 0; }
 
 /* Library, Posts and Log: the filter bar stays at the top while the list scrolls */
-#page-store > .fields, #page-posts > .fields, #page-log > .fields { position: sticky; top: 60px; z-index: 5; padding: 0.5rem 0; margin: -0.5rem 0 0; background: color-mix(in srgb, var(--background) 90%, transparent); backdrop-filter: blur(12px); }
-@media (width < 64rem) { #page-store > .fields, #page-posts > .fields, #page-log > .fields { top: 68px; } }
+#page-store > .fields, #page-posts > .fields, #page-log > .fields { position: sticky; top: var(--topbar-h); z-index: 5; padding: 0.5rem 0; margin: -0.5rem 0 0; background: color-mix(in srgb, var(--background) 90%, transparent); backdrop-filter: blur(12px); }
 
 /* Log: one compact row per run */
 .log-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem; margin-bottom: 0.375rem; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.2); cursor: pointer; min-width: 0; }
@@ -307,7 +288,7 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0 0; max-he
 .preview-panel[hidden] { display: none; }
 .pp-head { flex: 0 0 auto; display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; padding: 0.625rem 1rem; border-bottom: 1px solid var(--border); background: var(--card); }
 .pp-title { flex: 1 1 7.5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: var(--fs-title); }
-.pp-extra { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; } .pp-extra:empty, .pp-nav:empty { display: none; } .pp-extra nav.tabs { flex-flow: row nowrap; }
+.pp-extra { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; } .pp-extra:empty, .pp-nav:empty { display: none; }
 .item-nav { display: flex; align-items: center; gap: 0.375rem; }
 .pp-nav { display: flex; align-items: center; gap: 0.375rem; flex: 0 0 auto; white-space: nowrap; }
 .pp-close { margin-left: auto; }
@@ -397,8 +378,12 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 }
 
 /* Page header: title (left) + the page's own actions (right), centred on one line; sticky under the topbar when the page has actions. */
-:root { --bar-h: 68px; }
-@media (min-width: 64rem) and (max-width: 95.99rem) { :root { --bar-h: 60px; } }
+/* top bar = 48px at every width (36px controls centred); every sticky offset and viewport calc reads --topbar-h (the kit's own variable too).
+   Phones with the run chip shown: the kit wraps the chip to a second row (hp.css max-width 26rem), so the bar is taller there. */
+:root { --topbar-h: 48px; --bar-h: var(--topbar-h); }
+.topbar { min-height: var(--topbar-h); box-sizing: border-box; }
+.page { min-height: calc(100vh - var(--topbar-h)); }
+@media (max-width: 26rem) { :root:has(.run-chip:not([hidden])) { --topbar-h: 85px; } }
 .page-header { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; min-height: var(--ctl-h); }
 .page-header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-header > div { min-width: 0; }
@@ -430,11 +415,6 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 /* ---- QA pass: small screens, rows and spacing ---- */
 .btn[hidden] { display: none; }
 .nw { white-space: nowrap; }
-/* segmented bars never leave the page: they scroll sideways inside their own box */
-.field > .seg[role=group]:not(#prMode) { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.field > .seg[role=group]:not(#prMode)::-webkit-scrollbar { display: none; }
-.seg .btn { flex: none; white-space: nowrap; }
-#prMode .btn { white-space: normal; }
 .field.auto { max-width: 100%; }
 /* breadcrumb: only the last item shrinks (with an ellipsis); the levels before it stay whole */
 .crumbs li:not(.sep):not(:last-child) { flex: none; overflow: visible; }
@@ -514,3 +494,15 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 #ovPub .plat .meta { line-height: 1.1; }
 .checks .cfg { display: inline-flex; gap: 0.375rem; align-items: center; }
 .checks .cfg select, .checks .cfg input { height: 1.75rem; }
+
+/* ---- number stepper (ui/js/numbox.js wraps every input[type=number]); same box as Product Review's .numbox ---- */
+.numbox { display: inline-flex; align-items: stretch; height: 2.25rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.8); background: var(--card); overflow: hidden; width: 6rem; max-width: 100%; }
+.numbox:focus-within { border-color: var(--ring); box-shadow: none; }
+.numbox input, .main-col .numbox > input[type="number"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { width: 100%; min-width: 0; height: 100%; min-height: 0; border: 0; border-radius: 0; background: transparent; background-clip: border-box; color: var(--foreground); font: inherit; font-size: var(--fs); text-align: center; padding: 0; appearance: textfield; -moz-appearance: textfield; }
+.numbox input::-webkit-outer-spin-button, .numbox input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.numbox input:focus, .numbox input:focus-visible { border: 0; outline: 0; box-shadow: none; }
+.numbox .nbspin { display: grid; grid-template-rows: 1fr 1fr; width: 1.25rem; border-left: 1px solid var(--border); }
+.numbox .nbspin button { display: grid; place-items: center; height: auto; min-height: 0; border: 0; padding: 0; background: transparent; color: var(--muted-foreground); }
+.numbox .nbspin button svg { width: 0.75rem; height: 0.75rem; }
+.numbox .nbspin button:hover:not(:disabled) { background: var(--accent); color: var(--foreground); }
+.numbox.disabled { opacity: 0.5; }
