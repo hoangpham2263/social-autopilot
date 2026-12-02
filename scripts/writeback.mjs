@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { cleanDraftImage } from './image-clean.mjs';
 import { hostAfterWriteback } from './host-image.mjs';
 import { postsDir, postsCatalogFile, nextPostId, checkPost } from './posts.mjs';
-import { publishPairs, draftImages, extraShotOf, albumModeOf } from './draft-lib.mjs';
+import { publishPairs, draftImages, extraShotOf, albumModeOf, isVideoDraft } from './draft-lib.mjs';
 import { draftSignMode } from './signtext.mjs';
 import { main, out, parseArgs, need, isMain, inside, withLock, loadBrand, readJson, writeJson, today, findDraft, setStatus, cleanText, aiLabelHits, skillScript } from './lib.mjs';
 
@@ -46,12 +46,46 @@ export function writeBack(id) {
   return withLock(postsCatalogFile(brand.id), () => writeBackInner(id));
 }
 
+// A Reelfast video post (draft.kind "video", made by scripts/video-post.mjs): the same register entry as an image post, with the mp4 in
+// the post folder (entry.video; host-image.mjs hosts it as video_url) and facebook_post_type REEL (instagram: REEL, set by metricool-csv for a video).
+function writeBackVideo({ dir, draft, brand, by, note }) {
+  const catalogFile = postsCatalogFile(brand.id);
+  const catalog = readJson(catalogFile, { updated: '', posts: [] });
+  const postId = nextPostId(brand.id);
+  const folder = path.join(postsDir(brand.id), postId);
+  if (fs.existsSync(folder)) throw new Error(`Post folder already exists: ${folder}`);
+  const name = draft.video || 'video.mp4';
+  if (!fs.existsSync(path.join(dir, name))) throw new Error('The draft has no video.mp4.');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.copyFileSync(path.join(dir, name), path.join(folder, 'video.mp4'));
+  const captionFiles = fs.readdirSync(dir).filter((f) => /^content-[a-z]{2}(-[a-z]+)?.txt$/.test(f));
+  for (const f of captionFiles) fs.copyFileSync(path.join(dir, f), path.join(folder, f));
+  const date = today(brand.timezone);
+  const entry = {
+    id: postId, draft: draft.id, folder: postId, status: 'approved', created: date,
+    video: 'video.mp4', facebook_post_type: 'REEL', post_type: 'video',
+    captions: Object.fromEntries(brand.languages.map((l) => [l, `content-${l}.txt`])),
+    caption_status: Object.fromEntries(brand.languages.map((l) => [l, 'approved'])),
+    channels: draft.networks.map((n) => n.network), language_mode: draft.language_mode,
+    source: draft.source || { kind: 'reelfast' },
+    approval: { by, date, note }, media_alt: [],
+  };
+  catalog.posts.push(entry);
+  catalog.updated = date;
+  writeJson(catalogFile, catalog);
+  const check = checkPost(brand, entry);
+  const brandPost = { id: postId, folder: postId, catalog: catalogFile };
+  setStatus(dir, 'approved', { brand_post: brandPost, problems: [], error: '' });
+  return { id: draft.id, status: 'approved', brand_post: brandPost, check_post: check, warnings: [], next: `node scripts/metricool-mcp.mjs payload --brand ${draft.brand} --posts ${postId}` };
+}
+
 function writeBackInner(id) {
   const { dir, draft, status } = findDraft(id);
   if (status.brand_post) return { id, status: 'approved', brand_post: status.brand_post, reused: true };
   if (status.status !== 'approved') throw new Error(`Draft ${id} has not been through finalize.mjs (status "${status.status}"); not written to the post ledger.`);
   const brand = loadBrand(draft.brand);
   const { by = 'user', note = '' } = status;
+  if (isVideoDraft(draft)) return writeBackVideo({ dir, draft, brand, by, note });
   if (!fs.existsSync(path.join(dir, 'image.png'))) throw new Error('The draft has no image.png.');
   // The tool's register (workspace/posts/<brand>/): catalog.json + one folder per post, named by its id.
   const catalogFile = postsCatalogFile(brand.id);

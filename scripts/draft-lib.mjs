@@ -104,13 +104,15 @@ export function checkDraft(dir, draft, status = {}) {
   const warnings = logoWarnings(fs.existsSync(promptFile) ? fs.readFileSync(promptFile, 'utf8') : '');
   try {
     const social = brandSocial(draft.brand_dir);
-    if (social.product_images?.watermark?.enabled && !status.watermark) problems.push('the brand enables the watermark but it is not added yet (draft.mjs watermark)');
+    if (!isVideoDraft(draft) && social.product_images?.watermark?.enabled && !status.watermark) problems.push('the brand enables the watermark but it is not added yet (draft.mjs watermark)');
   } catch {}
   const ctx = captionContext(draft);
-  if (!fs.existsSync(path.join(dir, 'image.png'))) problems.push('image.png is missing');
+  const video = isVideoDraft(draft); // a Reelfast video post: no image, so no image/watermark/mark checks, only the video file and the captions
+  if (video) { if (!fs.existsSync(path.join(dir, draft.video || 'video.mp4'))) problems.push('video.mp4 is missing'); }
+  else if (!fs.existsSync(path.join(dir, 'image.png'))) problems.push('image.png is missing');
   // image.png must be the remove-watermark skill's clean copy: no metadata chunks, pixels identical to the original.
   else problems.push(...cleanProblems(dir, status));
-  { const m = markProblems(dir, status); problems.push(...m.problems); warnings.push(...m.warnings); }
+  if (!video) { const m = markProblems(dir, status); problems.push(...m.problems); warnings.push(...m.warnings); }
   // Posted languages and reviewer-only languages are checked alike.
   const files = captionFiles(dir, draft);
   const captions = {};
@@ -121,6 +123,7 @@ export function checkDraft(dir, draft, status = {}) {
     captions[f] = text;
     problems.push(...captionTextProblems(draft, f, text, ctx));
   }
+  if (video) return { problems, warnings, captions };
   // Scene-swap: the source shop's name/logo/watermark must be gone from the image. A program cannot read that reliably,
   // so a person or the agent looks and confirms (draft.mjs confirm-clean); a new image needs a new confirmation.
   const mode = refModeOf(draft);
@@ -195,6 +198,7 @@ export function summary({ dir, draft, status }) {
     product_size: draft.product_size || '', size_compare: draft.size_compare || '', size_check: refModeOf(draft) === 'keep-scene' ? null : sizeShown(dir, status.size_check),
     ...(refModeOf(draft) === 'keep-scene' ? { framing: 'kept original framing' } : {}),
     image_mode: draft.image_mode || 'brand-image',
+    ...(isVideoDraft(draft) ? { kind: 'video', video: path.join(dir, draft.video || 'video.mp4'), rf_id: draft.source?.rf_id || '' } : {}),
     // Scene-swap: the approver sees the shop's original photo next to the result.
     ...(draft.image_mode === 'scene-swap' ? { reference_image: draft.reference_image, ref_mode: refModeOf(draft), ref_has_face: draft.ref_has_face ?? null, ref_text: draft.ref_text || '', source_shop: draft.inspiration.source_shop || '', source_url: draft.inspiration.source_url || '', logo_check: status.logo_check || null } : {}) };
 }
@@ -224,7 +228,8 @@ export const imageFiles = (n) => (n <= 1 ? ['image.png'] : Array.from({ length: 
 // extras are image-02.png, image-03.png, ...; write-back copies them under the published names (imageFiles: image-01..).
 export const draftImageFiles = (n) => imageFiles(n).map((f, i) => (i === 0 ? 'image.png' : f));
 // The images of a draft in post order (cover first). Old drafts (no image_count) keep only image.png.
-export const draftImages = (draft = {}) => draftImageFiles(Math.max(1, Number(draft.image_count) || 1));
+export const isVideoDraft = (draft = {}) => draft.kind === 'video';
+export const draftImages = (draft = {}) => isVideoDraft(draft) ? [] : draftImageFiles(Math.max(1, Number(draft.image_count) || 1));
 // Published name of each draft image (same order): image.png alone, or image-01.png (cover), image-02.png, ...
 export const publishPairs = (draft = {}) => { const d = draftImages(draft), p = imageFiles(d.length); return d.map((f, i) => ({ from: f, to: p[i] })); };
 // One hash over every image of the post (confirm-clean covers them all). One image: its own sha1, as before.

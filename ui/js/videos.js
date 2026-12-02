@@ -8,6 +8,7 @@ window.createVideosPage = function (ctx) {
   let data = { items: [], brands: [], styles: [], concurrency: 3, running: 0, queued: 0 };
   let products = [], picked = new Set(), productBrand = null, timer = null, playing = "", busy = false, pageOn = false;
   const STATUS = { queued: ["waiting", "dot-amber", "Waiting"], running: ["", "dot-amber", "Running"], done: ["ok", "dot-green", "Done"], failed: ["error", "dot-red", "Failed"] };
+  const POST_STATUS = { needs_caption: "needs caption", ready: "to review", approved: "approved", scheduled: "scheduled", published: "posted", check_failed: "failed checks", rejected: "dropped" };
   const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
   const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
 
@@ -72,11 +73,12 @@ window.createVideosPage = function (ctx) {
     if (it.status === "done" && it.local) acts.push(`<button class="btn" type="button" data-vd="play" data-id="${esc(it.id)}">${icon("play", "ico")}${playing === it.id ? "Hide" : "Play"}</button><a class="btn" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">${icon("download", "ico")}Download</a>`);
     if (it.status === "done" && !it.local) acts.push(`<button class="btn" type="button" data-vd="fetch" data-id="${esc(it.id)}">${icon("download", "ico")}Download to this computer</button>`);
     if (it.status === "failed") acts.push(`<button class="btn" type="button" data-vd="retry" data-id="${esc(it.id)}">${icon("refresh", "ico")}Retry</button>`);
+    if (it.status === "done" && it.local && !it.post) acts.push(`<button class="btn" type="button" data-vd="topost" data-id="${esc(it.id)}" title="Create ONE post for this video on the Posts page (caption, approve, Metricool Reel)">${icon("fileText", "ico")}Create post</button>`);
     acts.push(`<button class="btn" type="button" data-vd="del" data-id="${esc(it.id)}" title="Removes this row and the local copy; Reelfast keeps its own">${icon("trash2", "ico")}Delete local</button>`);
     const title = it.product_title || it.product_url.replace(/^https?:\/\/(www\.)?/, "");
     return `<div class="vd-row" data-id="${esc(it.id)}">
       <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
-        <div class="meta"${it.events?.length ? ` title="${esc(it.events.map((e) => (e.at || "").slice(11, 16) + " " + e.text).join("\n"))}"` : ""}>${esc(it.rf_id || "not started")}${it.retries ? ` (retried ${it.retries}x)` : ""} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
+        <div class="meta"${it.events?.length ? ` title="${esc(it.events.map((e) => (e.at || "").slice(11, 16) + " " + e.text).join("\n"))}"` : ""}>${esc(it.rf_id || "not started")}${it.retries ? ` (retried ${it.retries}x)` : ""}${it.post ? ` · <a href="#" data-vd="gopost" data-id="${esc(it.post.id)}" title="Open on the Posts page">Post: ${esc(it.post.post || it.post.id)} (${esc(POST_STATUS[it.post.status] || it.post.status)})</a>` : ""} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
       <div class="vd-prog">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%${it.stage ? " · " + esc(it.stage) : ""}${eta}` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
       <div class="vd-acts">${acts.join("")}</div>
       ${playing === it.id ? `<video class="vd-video" controls autoplay playsinline preload="metadata" src="/api/videos/file?id=${encodeURIComponent(it.id)}"></video>` : ""}
@@ -104,14 +106,16 @@ window.createVideosPage = function (ctx) {
 
   async function act(btn) {
     const id = btn.dataset.id, kind = btn.dataset.vd;
+    if (kind === "gopost") return ctx.openPost?.(id);
     if (kind === "play") { playing = playing === id ? "" : id; return render(); }
     if (kind === "del" && !confirm("Delete this video from this computer? Reelfast keeps its own copy.")) return;
     btn.disabled = true;
-    const path = { retry: "/api/videos/retry", del: "/api/videos/delete", fetch: "/api/videos/download" }[kind];
+    const path = { retry: "/api/videos/retry", del: "/api/videos/delete", fetch: "/api/videos/download", topost: "/api/videos/to-post" }[kind];
     const r = await postJson(path, { id }).catch(() => ({ error: "Lost connection to the app." }));
     if (r.error) { btn.disabled = false; return ctx.toast(r.error, "error"); }
     if (kind === "del" && playing === id) playing = "";
     apply(r);
+    if (kind === "topost") ctx.toast(r.created === false ? `Already a post: ${r.id}` : `Post ${r.id} created: add the caption and approve it on the Posts page.`, "ok");
   }
 
   // Reelfast connection: Save and Test login are separate; an empty password means "keep current".
@@ -141,7 +145,7 @@ window.createVideosPage = function (ctx) {
   // wiring
   $("#vdFind").addEventListener("input", render);
   $("#vdFilter").addEventListener("change", () => { store.set("vdFilter", $("#vdFilter").value); render(); });
-  $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) act(b); });
+  $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) { e.preventDefault(); act(b); } });
   $("#vdProducts").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; c.checked ? picked.add(c.value) : picked.delete(c.value); pickText(); });
   $("#vdSearch").addEventListener("input", renderProducts);
   $("#vdLinks").addEventListener("input", pickText);

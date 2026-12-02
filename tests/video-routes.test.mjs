@@ -79,3 +79,7 @@ test('Reelfast connection: save, never echo the password, reset the session, tes
   c.reset(); assert.ok(!existsSync(sess));
   const t = await c.testLogin(); assert.equal(t.ok, false); assert.ok(!JSON.stringify(t).includes('"pw"'));
 });
+
+test('to-post: an unknown video is refused (the hand-off itself is tested in video-post.test.mjs)', async () => {
+  await assert.rejects(() => call('POST', '/api/videos/to-post', { id: 'nope' }), /Unknown video/);
+});

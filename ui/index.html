@@ -275,7 +275,7 @@
   const thumb = (p, w = 256) => `/thumb?path=${encodeURIComponent(p)}&w=${w}`; // small cached copy for cards and lists (server falls back to the original)
   const thumbImg = (p, cls, w = 256, alt = "") => `<img class="${cls}" loading="lazy" decoding="async" width="${w}" height="${w}" src="${thumb(p, w)}" srcset="${thumb(p, w)} ${w}w, ${thumb(p, w * 2)} ${w * 2}w" sizes="(max-width: 640px) 50vw, ${w}px" alt="${alt}">`;
   const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-  const VD = window.createVideosPage({ esc, getJson, postJson, icon: (n, c) => icon(n, c), toast: (t, k) => toast(t, k), store, az, go: () => show("videos") }); // Videos page + header chip (ui/js/videos.js)
+  const VD = window.createVideosPage({ esc, getJson, postJson, icon: (n, c) => icon(n, c), toast: (t, k) => toast(t, k), store, az, go: () => show("videos"), openPost: () => show("posts") }); // Videos page + header chip (ui/js/videos.js)
   const offline = { error: "Lost connection to the app." };
   const RESTART = "Restart the app to load the update (Reload, top right).";
   // A short error in the page, the long one in its tooltip.
@@ -564,7 +564,7 @@
   if (!["new", "rejected", ""].includes(resStatus)) resStatus = "new";
   // The one card template: { id, img, title, status (html), sub (one meta line, e.g. the Metricool time), who (brand/page name), actions (html), hint }.
   const tile = (x) => `<div class="media-tile" data-id="${esc(x.id)}" tabindex="0">
-    ${x.img ? thumbImg(x.img, "tile-img") : `<div class="tile-img none">No image</div>`}
+    ${x.video ? `<video class="tile-img" muted preload="metadata" playsinline src="${img(x.video)}#t=0.5"></video>` : x.img ? thumbImg(x.img, "tile-img") : `<div class="tile-img none">No image</div>`}
     <div class="tile-title"><span class="t" title="${esc(x.title)}">${esc(x.title)}</span>${x.status || ""}</div>
     ${x.idHtml || ""}
     ${x.sub || x.subRight ? `<div class="tile-sub"><span class="ts-l" title="${esc(x.sub || "")}">${esc(x.sub || "")}</span>${x.subRight ? `<span class="ts-r" title="${esc(x.subRightTip || "")}">${esc(x.subRight)}</span>` : ""}</div>` : ""}
@@ -1958,8 +1958,8 @@
       const badge = hostTag + (drState === "scheduled" ? `<span class="status-text" data-state="ok" title="Scheduled on Metricool (id ${esc(live?.id || "—")}); never sent again">On Metricool</span>` : drState === "approved" ? `<span class="status-text" data-state="waiting" title="Approved, not on Metricool yet: the next Publish approved sends it">Waiting to send</span>` : "");
       const posted = drState === "posted" && liveIds(d.brand_post)[0];
       const when = live && drState === "scheduled" ? vnEt(live.publication, live.timezone) : posted ? `Posted ${vnEt(posted.publication, posted.timezone)}` : drState === "approved" ? "Not on Metricool yet" : "";
-      return tile({ id: d.id, img: draftThumb(d), title: titleOf(d), idHtml: idRow(d.id),
-        status: redoTag(d) + (fail ?`<span class="dot ${["approved", "scheduled"].includes(drState) && !bad ? "dot-amber" : "dot-red"}" title="${esc(fail)}"></span>` : "") + badge,
+      return tile({ id: d.id, img: draftThumb(d), video: d.kind === "video" ? d.video : "", title: titleOf(d), idHtml: idRow(d.id),
+        status: (d.kind === "video" ? `<span class="chip" title="Reelfast video ${esc(d.rf_id)}">Video · ${esc(d.rf_id)}</span>` : "") + redoTag(d) + (fail ?`<span class="dot ${["approved", "scheduled"].includes(drState) && !bad ? "dot-amber" : "dot-red"}" title="${esc(fail)}"></span>` : "") + badge,
         sub: bad ? d.brand_post.host_error : when, subRight: String(d.created || "").slice(0, 10), subRightTip: d.created ? `Created ${String(d.created).slice(0, 16).replace("T", " ")}` : "", who: d.preview?.page_name || d.brand, whoTip: [d.brand, fail || (drState === "approved" ? "the next Publish approved sends it" : "")].filter(Boolean).join(" · "),
         actions: review ? `<button class="btn" type="button" data-act="approve">Approve</button><button class="btn" type="button" data-act="drop">Drop</button>` : ["approved", "scheduled"].includes(drState) && d.brand_post && MC(d) !== "published" ? `${bad ? '<button class="btn" type="button" data-act="rehost">Resend images</button>' : ""}<button class="btn" type="button" data-act="unreview">Back to review</button>` : "" });
     }).join("")}</div>${list.length > drShown ? `<div class="actions"><button class="btn" type="button" id="drMore">Show more (${list.length - drShown})</button></div>` : ""}` : `<div class="meta">Nothing here.</div>`;
@@ -2011,7 +2011,7 @@
   function redoRunName(x) { const n = Number(x?.posts) || arr(x?.items).length; return `Redo ${n} posts${x?.images ? ` (${x.images} images)` : ""}`; }
   const redoLeft = (r) => (r.partial ? ` (${arr(r.images).length} images left)` : "");
   const redoTag = (d) => (d.redo && canRedo(d) ? `<span class="status-text" data-state="waiting" title="Waiting for whole-post redo${redoLeft(d.redo)}${d.redo.note ? " · " + esc(d.redo.note) : ""}">Whole-post redo</span>` : "");
-  const canRedo = (d) => !d.brand_post && d.status !== "rejected";
+  const canRedo = (d) => !d.brand_post && d.status !== "rejected" && d.kind !== "video"; // a video post has no image to redo
   function redoBarDraw(all) {
     const bar = $("#drRedoBar"), items = arr(all).filter((d) => d.redo && canRedo(d)), n = items.length, imgs = items.reduce((a, d) => a + arr(d.redo.images).length, 0);
     bar.hidden = !n;
@@ -2189,7 +2189,7 @@ function draftTags(d) {
     const media = () => {
       const m = arr(p.media).slice(0, 4);
       if (!m.length) return `<div class="placeholder-media"></div>`;
-      return `<div class="media n${m.length}">${m.map((x, i) => (x.type === "video" ? `<div class="video" data-pv="${i}"></div>` : `<img src="${img(x.path)}" alt="" data-pv="${i}">`)).join("")}</div>`;
+      return `<div class="media n${m.length}">${m.map((x, i) => (x.type === "video" ? `<video class="video" controls preload="metadata" playsinline src="${img(x.path)}"></video>` : `<img src="${img(x.path)}" alt="" data-pv="${i}">`)).join("")}</div>`;
     };
     const NET = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", pinterest: "Pinterest", youtube: "YouTube" };
     const tag = (post, o) => `<div class="pv-tag">${esc(NET[post.network] || post.network)}${o.lang ? ` · ${esc(LANG_NAME(o.lang))}` : ""}${o.review ? ` · <span class="pv-ro">Review only, not posted</span>` : ""}</div>`;

@@ -846,7 +846,7 @@ export function check(args) {
   const { dir, draft, status } = findDraft(need(args, 'id'));
   if (['approved', 'rejected'].includes(status.status)) return ({ id: draft.id, status: status.status, note: 'Already handled, not checked again.' });
   const { problems, warnings } = checkDraft(dir, draft, status);
-  const next = problems.length ? (fs.existsSync(path.join(dir, 'image.png')) ? 'needs_caption' : status.status) : 'ready';
+  const next = problems.length ? (fs.existsSync(path.join(dir, 'image.png')) || draft.kind === 'video' ? 'needs_caption' : status.status) : 'ready';
   const st = setStatus(dir, next, { problems });
   return ({ id: draft.id, status: st.status, problems, warnings });
 }

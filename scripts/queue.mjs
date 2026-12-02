@@ -93,7 +93,7 @@ export function queueReport(args = {}) {
       // Passed every automatic check, not yet written into the brand (finalize.mjs run).
       ready: drafts.filter((d) => d.status.status === 'ready' && !d.status.brand_post).map(summary),
       failed: drafts.filter((d) => ['check_failed', 'image_failed'].includes(d.status.status)).map((d) => ({ id: d.id, status: d.status.status, dir: d.dir, error: d.status.error || '', problems: d.status.problems || [] })),
-      in_progress: drafts.filter((d) => ['needs_prompt', 'generating', 'needs_caption'].includes(d.status.status)).map((d) => ({ id: d.id, status: d.status.status, dir: d.dir, error: d.status.error || '', problems: d.status.problems || [] })),
+      in_progress: drafts.filter((d) => d.draft.kind !== 'video' && ['needs_prompt', 'generating', 'needs_caption'].includes(d.status.status)).map((d) => ({ id: d.id, status: d.status.status, dir: d.dir, error: d.status.error || '', problems: d.status.problems || [] })),
       written,
       metricool: count(written, (w) => w.metricool),
       // The tool's approved posts Publish approved would send (metricool-mcp.mjs payload).

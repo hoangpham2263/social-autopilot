@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as lib from './lib.mjs';
 import { findPost, postFolder } from './posts.mjs';
-import { draftImages } from './draft-lib.mjs';
+import { draftImages, isVideoDraft } from './draft-lib.mjs';
 
 const { readJson, cleanText } = lib;
 // The brand's posted and reviewer-only languages: lib.mjs's own rule when it has one, else the same rule here.
@@ -24,11 +24,11 @@ export function previewOf(d) {
   // An approved post (Approved / Scheduled / Posted) shows what goes out: the tool register's folder (final image + captions,
   // workspace/posts/<brand>/<POST-xx>/); a draft shows its own folder.
   // Album: every image, cover first (draft: image.png, image-02.png, ...; register: entry.images = image-01.png, ...).
-  let base = d.dir, files = draftImages(d.draft);
+  let base = d.dir, files = isVideoDraft(d.draft) ? [d.draft.video || 'video.mp4'] : draftImages(d.draft);
   if (d.status?.brand_post?.id) {
     try {
       const entry = findPost(d.draft.brand, d.status.brand_post.id), f = postFolder(d.draft.brand, entry);
-      const list = [...new Set([].concat(entry?.images || [], entry?.image || []))];
+      const list = [...new Set([].concat(entry?.images || [], entry?.image || [], entry?.video || []))];
       if (f && list.length && existsSync(join(f, list[0]))) { base = f; files = list; }
     } catch {}
   }
