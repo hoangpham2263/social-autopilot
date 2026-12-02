@@ -1,0 +1,125 @@
+// The Videos page (Reelfast product videos, by script: scripts/reelfast.mjs). NOT a Run: no run lock, no agent, nothing in the post catalog, the register or Metricool.
+//   GET  /api/videos/list | status     items (newest first), queue size, running count, concurrency, styles, brands
+//   GET  /api/videos/products?brand=   the brand's products (the page searches them)
+//   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
+//   POST /api/videos/retry|delete|download {id}      retry on Reelfast / delete the LOCAL copy and row / fetch the mp4 now
+//   POST /api/videos/settings {concurrency}
+//   GET  /api/videos/file?id=[&dl=1]   the local mp4 (Range supported) for the player / download
+// A poller (every 30 s, only while something runs or waits) updates progress, downloads finished videos and starts queued ones.
+import { createReadStream, statSync } from "node:fs";
+import { reelfast as shared } from "../scripts/reelfast.mjs";
+import { STYLE_LABELS, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts } from "../scripts/videos.mjs";
+
+export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30000 }) {
+  let timer = null, ticking = false, lastError = "";
+  const active = (it) => it.status === "running";
+  const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
+  const find = (id) => readIndex().items.find((x) => x.id === id);
+  const clampN = (n) => Math.min(24, Math.max(1, Math.round(Number(n)) || 3));
+
+  async function startOne(it) {
+    try {
+      const r = await rf.createVideo({ url: it.product_url, style: it.style, notes: it.notes });
+      it.status = "running"; it.rf_id = r.rfId || ""; it.created = new Date().toISOString(); it.error = "";
+      if (r.video) { it.progress = r.video.progress; it.stage = r.video.stage; it.eta_min = r.video.eta_min; }
+    } catch (e) { it.status = "failed"; it.error = e.message; }
+    saveItem(it);
+  }
+  async function download(it) {
+    if (!it.rf_id) throw new Error("This video has no Reelfast id yet.");
+    const r = await rf.downloadVideo(it.rf_id, videoFile(it));
+    it.file = "video.mp4"; saveItem(it); return r;
+  }
+  // One pass: refresh running items, download finished ones, start queued ones up to the concurrency.
+  async function tick() {
+    if (ticking) return; ticking = true;
+    try {
+      const idx = readIndex();
+      const claimed = new Set(idx.items.map((x) => x.rf_id).filter(Boolean));
+      let recent = null;
+      for (const it of idx.items.filter(active)) {
+        let row = null;
+        if (it.rf_id) row = await rf.getVideo(it.rf_id);
+        else { // created, row not seen yet: match by link among rows nobody claimed
+          recent ||= (await rf.listVideos()).rows;
+          row = recent.find((r) => !claimed.has(r.rf_id) && r.url === it.product_url) || null;
+          if (row) { it.rf_id = row.rf_id; claimed.add(row.rf_id); }
+        }
+        if (!row) continue;
+        Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
+        if (row.status === "done") { it.status = "done"; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
+        else if (row.status === "failed") { it.status = "failed"; it.eta_min = null; it.error = row.error || "Reelfast stopped this video."; it.finished = row.finished || ""; }
+        saveItem(it);
+      }
+      const after = readIndex();
+      let free = after.settings.concurrency - after.items.filter(active).length;
+      for (const it of after.items.slice().reverse().filter((x) => x.status === "queued")) { if (free-- <= 0) break; await startOne(it); }
+      lastError = "";
+    } catch (e) { lastError = e.message; } finally { ticking = false; }
+    if (!pending()) stop();
+  }
+  const start = () => { if (!timer) { timer = setInterval(() => { tick(); }, pollMs); timer.unref?.(); } };
+  const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+  const view = () => {
+    const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
+    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: !!timer, error: lastError };
+  };
+  if (pending()) { start(); setTimeout(() => tick(), 2000).unref?.(); } // after a restart the unfinished videos are picked up again
+
+  function serve(req, res, it) {
+    const f = videoFile(it); let size;
+    try { size = statSync(f).size; } catch { res.writeHead(404, { "content-type": "application/json" }); return res.end('{"error":"The video is not downloaded yet."}'); }
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ""); let s = 0, e = size - 1, code = 200;
+    if (m && (m[1] || m[2])) {
+      if (m[1]) { s = +m[1]; if (m[2]) e = Math.min(+m[2], size - 1); } else s = Math.max(0, size - +m[2]);
+      if (s > e || s >= size) { res.writeHead(416, { "content-range": `bytes */${size}` }); return res.end(); }
+      code = 206;
+    }
+    const h = { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": e - s + 1, "cache-control": "private, max-age=60", "content-disposition": /[?&]dl=1/.test(req.url) ? `attachment; filename="${it.rf_id || it.id}.mp4"` : "inline" };
+    if (code === 206) h["content-range"] = `bytes ${s}-${e}/${size}`;
+    res.writeHead(code, h); if (req.method === "HEAD") return res.end();
+    createReadStream(f, { start: s, end: e }).pipe(res);
+  }
+
+  return {
+    tick, stop, view,
+    async handle(path, req, res, { api, body, send, get }) {
+      const m = req.method;
+      if ((path === "/api/videos/list" || path === "/api/videos/status") && m === "GET") return api(res, () => view()), true;
+      if (path === "/api/videos/products" && m === "GET") return api(res, () => ({ products: brandProducts(root, get("brand")) })), true;
+      if (path === "/api/videos/file" && (m === "GET" || m === "HEAD")) { const it = find(get("id")); if (!it) send(res, 404, { error: "Unknown video." }); else serve(req, res, it); return true; }
+      if (path === "/api/videos/create" && m === "POST") return api(res, async () => {
+        const b = await body(req); const style = String(b.style || "");
+        if (!STYLE_LABELS.some(([v]) => v === style)) throw new Error("Unknown style.");
+        const list = (Array.isArray(b.items) && b.items.length ? b.items : b.url ? [{ url: b.url, title: b.title }] : []).slice(0, 50);
+        const seen = new Set(); const made = [];
+        for (const x of list) {
+          const url = String(x.url || "").trim();
+          if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error(`"${url.slice(0, 60)}" is not a product link (https://...).`);
+          if (seen.has(url)) continue; seen.add(url);
+          made.push(newItem({ brand: b.brand, product_url: url, product_title: String(x.title || ""), style, notes: String(b.notes || "").slice(0, 500) }));
+        }
+        if (!made.length) throw new Error("Choose a product or paste a link.");
+        for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
+        start(); await tick();
+        return { ok: true, count: made.length, ...view() };
+      }), true;
+      if (path === "/api/videos/retry" && m === "POST") return api(res, async () => {
+        const it = find(String((await body(req)).id || "")); if (!it) throw new Error("Unknown video.");
+        if (it.status !== "failed") throw new Error("Only a failed video can be retried.");
+        if (it.rf_id) { await rf.retryVideo(it.rf_id); it.status = "running"; it.progress = 0; } else it.status = "queued"; // never reached Reelfast: queue again
+        it.error = ""; saveItem(it);
+        start(); setTimeout(() => tick(), 1500).unref?.();
+        return { ok: true, ...view() };
+      }), true;
+      if (path === "/api/videos/delete" && m === "POST") return api(res, async () => { if (!removeItem(String((await body(req)).id || ""))) throw new Error("Unknown video."); return { ok: true, ...view() }; }), true;
+      if (path === "/api/videos/download" && m === "POST") return api(res, async () => {
+        const it = find(String((await body(req)).id || "")); if (!it) throw new Error("Unknown video.");
+        if (it.status !== "done") throw new Error("The video is not finished yet.");
+        await download(it); return { ok: true, ...view() };
+      }), true;
+      if (path === "/api/videos/settings" && m === "POST") return api(res, async () => { const idx = readIndex(); idx.settings.concurrency = clampN((await body(req)).concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); return { ok: true, ...view() }; }), true;
+      return false;
+    },
+  };
+}

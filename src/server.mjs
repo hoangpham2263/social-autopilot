@@ -36,6 +36,7 @@ import { findClaude } from "../core/setup/claude-cli.mjs";
 import { localChromeProfiles, openExtensionStore, tokenProfiles, saveExtensionToken } from "../core/setup/chrome.mjs";
 import { createAgentRunner } from "../core/setup/agent-run.mjs";
 import { createSkillRoutes } from "./skill-routes.mjs";
+import { createVideoRoutes } from "./video-routes.mjs";
 import { setRedo, pendingRedos, clearDoneRedos, redoPrompt, readRedo } from "../scripts/redo.mjs";
 import { agentFor } from "../scripts/agent-models.mjs";
 import { browserInfo, openLoginBrowser, cachedLoginStatus, profileLocked, profileProblem, browserSettings, PLATFORMS } from "../core/setup/own-browser.mjs";
@@ -70,6 +71,8 @@ const agentRun = createAgentRunner({ toolRoot: root, workspace, unfinished: (st)
 } });
 // Per-brand "Scan latest" (src/skill-routes.mjs): crawl, agent writes a draft, check-skill, diff, Accept / Discard.
 const skillRoutes = createSkillRoutes({ agentRun, discovered: () => discovered(), clearCache: () => cache.clear(), getSettings: () => settings() });
+// Videos page (Reelfast product videos by script): own data under workspace/videos, no Run, no posts (src/video-routes.mjs).
+const videoRoutes = createVideoRoutes({ root, discovered: () => discovered() });
 // Captions in parallel with the images (src/caption-pump.mjs): light caption workers start as soon as a post's cover image is registered.
 const captionPump = createCaptionPump({ agentRun, toolRoot: root, workspace, getSettings: () => settings(), findCli: () => findClaude({ settings: rawSettings() }), findAgy });
 setInterval(() => { try { captionPump.tick(); } catch {} }, 3000).unref();
@@ -449,6 +452,7 @@ async function handle(req, res) {
   });
   if (path === "/api/agent-run" && req.method === "GET") return api(res, () => { const st = agentRun.status(); return { ...st, progress: progressOf(st, discovered().brands.filter((b) => b.usable).map((b) => b.id)), captions: captionPump.status() }; }); // progress {done,total,label}: facts on disk, one function
   if (await skillRoutes.handle(path, req, res, { api, body, send, get })) return;
+  if (path.startsWith("/api/videos/") && await videoRoutes.handle(path, req, res, { api, body, send, get })) return;
   if (path === "/api/agent-run" && req.method === "POST" && skillRoutes.busy()) return send(res, 409, { error: "A skill scan is running: wait for it to finish." });
   if (path === "/api/agent-run" && req.method === "POST") { const b = await body(req).catch(() => ({})); try { if (!agentRun.status().active) rmSync(join(workspace, "pipeline", "publish.json"), { force: true }); } catch {} // a send plan of an earlier run is never reused (it caused duplicate Metricool posts)
     let built = null;
