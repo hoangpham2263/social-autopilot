@@ -1,17 +1,15 @@
 // The Videos page (Reelfast product videos) and its header chip. Everything goes through /api/videos/* (src/video-routes.mjs).
-// Not a Run: no run lock. window.createVideosPage({ esc, getJson, postJson, icon, toast, store, az, go }) -> { load }.
+// Not a Run: no run lock. window.createVideosPage({ esc, getJson, postJson, icon, toast, ask, openPreviewPanel, previewOpen, store, az, go, openPost }) -> { load, leave }.
+// The review tiles live in ui/js/videos-review.js (loaded before this file).
 window.createVideosPage = function (ctx) {
   const { esc, getJson, postJson, store, az } = ctx;
   const icon = ctx.icon || (() => "");
   const $ = (s, el = document) => el.querySelector(s);
   const arr = (x) => (Array.isArray(x) ? x : []);
   let data = { items: [], brands: [], styles: [], concurrency: 3, running: 0, queued: 0 };
-  let timer = null, playing = "", busy = false, pageOn = false;
-  const STATUS = { queued: ["waiting", "dot-amber", "Waiting"], running: ["waiting", "dot-amber", "Running"], done: ["ok", "dot-green", "Done"], failed: ["error", "dot-red", "Failed"] };
-  const POST_STATUS = { needs_caption: "needs caption", ready: "to review", approved: "approved", scheduled: "scheduled", published: "posted", check_failed: "failed checks", rejected: "dropped" };
-  const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
-  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
-
+  let timer = null, busy = false, pageOn = false;
+    const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
+  
   // Header chip: "Videos · N running", on every page, only while something runs or waits.
   function chip() {
     const c = $("#videoChip"); if (!c) return;
@@ -95,62 +93,14 @@ window.createVideosPage = function (ctx) {
   const createLinks = () => { const items = links().map((url) => ({ url, title: "" })); if (!items.length) return ctx.toast("Paste at least one product link.", "error"); create("/api/videos/create", { brand: brand(), items, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }, () => { $("#vdLinks").value = ""; }); };
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
-  function row(it) {
-    const [cls, dot, label] = STATUS[it.status] || ["", "dot-amber", it.status];
-    const pct = Math.max(0, Math.min(100, Math.round(it.progress || 0)));
-    const eta = it.status === "running" ? (it.eta_min != null ? ` · about ${it.eta_min} min left` : "") : "";
-    const bar = it.status === "queued" ? "" : `<div class="progress ${it.status === "done" ? "done" : it.status === "failed" ? "fail" : "warn"}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>`;
-    // The same five buttons on every row, always in the same order: not applicable ones are disabled (with the reason in the tooltip) so the rows line up.
-    const done = it.status === "done", local = done && it.local, id = esc(it.id);
-    const btn = (kind, ic, label, on, why, extra = "") => `<button class="btn" type="button" data-vd="${kind}" data-id="${id}"${on ? "" : " disabled"} title="${esc(on ? extra : why)}">${icon(ic, "ico")}${label}</button>`;
-    const acts = [
-      btn("play", "play", playing === it.id ? "Hide" : "Play", local, "Available when the video is done and downloaded"),
-      local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">${icon("download", "ico")}Download</a>` : btn("fetch", "download", "Download", done, "Available when the video is done", "Download the finished video to this computer"),
-      btn("topost", "fileText", "Create post", local && !it.post, it.post ? "Already created: " + (it.post_id || it.post) : "Available when the video is done and downloaded", "Create ONE post for this video on the Posts page (caption, approve, Metricool Reel)"),
-      btn("retry", "refresh", "Retry", it.status === "failed", "Only for a failed video"),
-      btn("del", "trash2", "Delete local", true, "", "Removes this row and the local copy; Reelfast keeps its own"),
-    ];
-    const title = it.product_title || it.product_url.replace(/^https?:\/\/(www\.)?/, "");
-    return `<div class="vd-row" data-st="${esc(it.status)}" data-id="${esc(it.id)}">
-      <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
-        <div class="meta"${it.events?.length ? ` title="${esc(it.events.map((e) => (e.at || "").slice(11, 16) + " " + e.text).join("\n"))}"` : ""}>${esc(it.rf_id || "not started")}${it.retries ? ` (retried ${it.retries}x)` : ""}${it.post ? ` · <a href="#" data-vd="gopost" data-id="${esc(it.post.id)}" title="Open on the Posts page">Post: ${esc(it.post.post || it.post.id)} (${esc(POST_STATUS[it.post.status] || it.post.status)})</a>` : ""} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
-      <div class="vd-prog" title="${esc(label + (it.status === "running" ? ` ${pct}%${it.stage ? " · " + it.stage : ""}${eta}` : ""))}">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
-      <div class="vd-acts">${acts.join("")}</div>
-      ${playing === it.id ? `<video class="vd-video" controls autoplay playsinline preload="metadata" src="/api/videos/file?id=${encodeURIComponent(it.id)}"></video>` : ""}
-    </div>`;
-  }
-  const errText = (t) => `<span class="bad-text" title="${esc(t)}">${esc(String(t).split(/\r?\n/)[0].slice(0, 160))}</span>`;
-
-  // Find by RF code (the id Reelfast and the data folder use), product, brand or style; filter by status.
-  const matches = (it) => {
-    const f = $("#vdFilter").value, q = $("#vdFind").value.trim().toLowerCase();
-    if (f === "running" && !(it.status === "running" || it.status === "queued")) return false;
-    if (f && f !== "running" && it.status !== f) return false;
-    if (!q) return true;
-    return [it.rf_id, it.id, it.product_title, it.product_url, it.brand_name, it.brand, styleName(it.style), it.status, it.note].filter(Boolean).join(" ").toLowerCase().includes(q);
-  };
+  // The review area (tiles, filters, keyboard, large preview) is ui/js/videos-review.js.
+  const review = window.createVideosReview({ esc, icon, ask: ctx.ask, toast: ctx.toast, postJson, store, openPreviewPanel: ctx.openPreviewPanel, previewOpen: ctx.previewOpen, openPost: ctx.openPost, getData: () => data, styleName, apply: (r) => apply(r) });
   function render() {
-    const all = arr(data.items), items = all.filter(matches);
-    $("#vdCount").textContent = all.length ? (items.length === all.length ? `${all.length} videos` : `${items.length} of ${all.length}`) : "";
-    $("#vdList").innerHTML = items.length ? items.map(row).join("") : `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>No videos yet.</div><div>Choose a brand and how many videos, then press Create: each video takes about 12 minutes.</div></div>`;
+    review.render();
     say(data.error ? data.error : "");
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
     if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
     if (document.activeElement !== $("#vdStall") && data.stall_min !== undefined) $("#vdStall").value = data.stall_min;
-  }
-
-  async function act(btn) {
-    const id = btn.dataset.id, kind = btn.dataset.vd;
-    if (kind === "gopost") return ctx.openPost?.(id);
-    if (kind === "play") { playing = playing === id ? "" : id; return render(); }
-    if (kind === "del" && !confirm("Delete this video from this computer? Reelfast keeps its own copy.")) return;
-    btn.disabled = true;
-    const path = { retry: "/api/videos/retry", del: "/api/videos/delete", fetch: "/api/videos/download", topost: "/api/videos/to-post" }[kind];
-    const r = await postJson(path, { id }).catch(() => ({ error: "Lost connection to the app." }));
-    if (r.error) { btn.disabled = false; return ctx.toast(r.error, "error"); }
-    if (kind === "del" && playing === id) playing = "";
-    apply(r);
-    if (kind === "topost") ctx.toast(r.created === false ? `Already a post: ${r.id}` : `Post ${r.id} created: add the caption and approve it on the Posts page.`, "ok");
   }
 
   // Reelfast connection: Save and Test login are separate; an empty password means "keep current".
@@ -178,9 +128,6 @@ window.createVideosPage = function (ctx) {
   $("#vdRfSave").addEventListener("click", saveConn);
   $("#vdRfTest").addEventListener("click", testConn);
   // wiring
-  $("#vdFind").addEventListener("input", render);
-  $("#vdFilter").addEventListener("change", () => { store.set("vdFilter", $("#vdFilter").value); render(); });
-  $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) { e.preventDefault(); act(b); } });
   $("#vdBrand").addEventListener("change", () => { store.set("vdBrand", brand()); forBrand = brand(); $("#vdCollection").innerHTML = ""; $("#vdNext").innerHTML = ""; scanSay(""); scanStatus(true); });
   $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); planSoon(); });
   $("#vdCount").addEventListener("input", planSoon);

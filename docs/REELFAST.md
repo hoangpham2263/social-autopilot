@@ -28,7 +28,8 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 | `src/video-routes.mjs` | HTTP routes, request validation, settings routes, mp4 serving (Range) | `src/server.mjs` |
 | `scripts/video-post.mjs` | Videos -> Posts hand-off: ONE post (draft kind `video`) per video, `post_id` in the video meta; no hosting, no network | routes |
 | `scripts/reelfast-cli.mjs` | Command line over the client (no UI, no server) | user / AI / scripts |
-| `ui/js/videos.js` | The Videos page | browser |
+| `ui/js/videos.js` | The Videos page: creation card (auto flow, settings, connection, links), polling, header chip | browser |
+| `ui/js/videos-review.js` | Review area, built like Posts: sticky filter bar with counts (All / Running / To review / Approved / Failed) + search, 9:16 tile grid updated in place by id, keyboard, large preview | browser |
 
 ## Auto flow (Videos page)
 1. Pick a brand: its website is scanned once (automatically if never scanned; "Scan products" refreshes). Every product gets its collection(s); products without one go to "Uncollected".
@@ -40,12 +41,12 @@ CLI: `scan --brand B`, `plan --brand B [--collection C] --count N [--json]`, `au
 
 ## Videos -> Posts hand-off
 The video library stays separate; a video enters the posting flow only through ONE explicit step.
-1. Videos page, row "Create post" (done + downloaded, brand video) or `POST /api/videos/to-post {id, caption?}`. Idempotent: a second call returns the same post.
+1. Videos page, tile "Approve" (done + downloaded, brand video; key A) or `POST /api/videos/to-post {id, caption?}`. Idempotent: a second call returns the same post.
 2. It creates a normal draft `workspace/drafts/<brand>/<brand>-<date>-NN` with `kind: "video"`, `source: {kind:"reelfast", rf_id, video_dir}`, a copy of `video.mp4`, the brand's enabled channels that take a video (not Pinterest), `facebook_post_type: REEL`. Status `needs_caption` (no caption) or `ready` (caption passes the brand checks). The video meta gets `post_id`.
 3. Posts page: tile with a Video badge + RF code and a playable preview; the same Approve / Drop / filters / Overview counts. Caption: written in the caption file of the first posted language (the request); other languages and edits go the usual way. Redo (image) is off for videos.
 4. Approve (finalize -> writeback) writes the register entry (`video: video.mp4`, `facebook_post_type: REEL`, no image), then host-image.mjs hosts the mp4 as `video_url` (same repo/rules as images, only after approval; raw links serve mp4 as octet-stream, accepted when there is no Pages base).
 5. Publish approved: metricool-mcp/csv plan it as a Reel (facebook + instagram REEL; YouTube needs a first caption line as title; Pinterest skips itself; never mixed with images), same time slots, queue/status/progress.
-The Videos row then shows "Post: POST-xx (status)". Tests: `tests/video-post.test.mjs` (mocked hosting, dry planning only).
+The tile then shows the chip "Post: POST-xx · status" (links to Posts) and moves to the Approved filter. Tests: `tests/video-post.test.mjs` (mocked hosting, dry planning only).
 
 ## CLI (no UI, no tokens)
 `node scripts/reelfast-cli.mjs <command> [--json]`. Exit 0 ok, 1 error. `--json` = one JSON object per line.
@@ -53,3 +54,7 @@ The Videos row then shows "Post: POST-xx (status)". Tests: `tests/video-post.tes
 - `list [--status failed|running|done] [--find text]`, `get RF-id`
 - `create --url U [--style S] [--notes N]`, `retry RF-id`, `download RF-id [--out file]`
 - `watch [RF-id...] [--every 30] [--retry] [--max-retries 2] [--stall-min 12] [--dir D]`: polls page 1 (watches the RF ids given, else everything running), retries failed/stalled with `--retry`, downloads finished videos into the folder (default `workspace/reelfast-cli`), one line per tick, exits when nothing runs (exit 1 if something failed).
+
+## Videos page: review like Posts
+Creation block on top (one card). Below: sticky bar (filter chips with counts, search), key hints, tile grid. Each tile: 9:16 video (click = play inline, icon = large preview), title + status tag, RF code, brand, style, time, duration; running tiles show a bar over the picture (details in the tooltip). Same four buttons in the same order: Approve (= to-post), Drop (= delete the local copy, asks first), Download, Retry (failed only); inapplicable ones are disabled with the reason as tooltip.
+Keys (focus not in an input): arrows move, A approve, D drop, Space play/pause, Enter open large, Esc close (the panel also takes A/D/Space and Prev/Next). The 8 s refresh patches tiles in place (keyed by id; media and text parts replaced only when their HTML changed), so scroll, focus and a playing video stay.

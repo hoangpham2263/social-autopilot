@@ -231,12 +231,6 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0.25rem 0 0; max-he
 #page-videos .vd-next { margin: 0.5rem 0 1rem; }
 #page-videos .vd-pick { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem; min-height: 2rem; border-bottom: 1px solid var(--border); }
 #page-videos .vd-pick-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#page-videos .vd-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto; gap: 0.5rem 1rem; align-items: center; padding: 0.75rem 1rem; margin-bottom: 0.375rem; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.2); }
-#page-videos .vd-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#page-videos .vd-prog { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-#page-videos .vd-acts { display: flex; flex-wrap: wrap; gap: 0.375rem; justify-content: flex-end; }
-#page-videos .vd-video { grid-column: 1 / -1; width: 100%; max-width: 22rem; max-height: 32rem; background: #000; border-radius: var(--radius); }
-@media (max-width: 800px) { #page-videos .vd-row { grid-template-columns: minmax(0, 1fr); } #page-videos .vd-acts { justify-content: flex-start; } }
 
 /* ---- card grids: Library and Posts (square image, title row, bottom row pinned) ---- */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.75rem, 1fr)); gap: 0.75rem; }
@@ -488,9 +482,6 @@ main.page { padding-top: 0; }
 #page-videos .vd-conn { margin: 0 0 1rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 1rem; }
 #page-videos .vd-conn > summary { cursor: pointer; min-height: 2.25rem; display: flex; align-items: center; }
 #page-videos .vd-conn[open] > summary { margin-bottom: 0.5rem; }
-#page-videos .vd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
-#page-videos .vd-bar #vdFind { flex: 1 1 16rem; min-width: 0; width: auto; }
-#page-videos .vd-bar #vdFilter { width: auto; }
 .pv video.video { display: block; width: 100%; max-height: 28rem; object-fit: contain; }
 
 /* =====================================================================================================================
@@ -542,10 +533,7 @@ main.page { padding-top: 0; }
 .media-tile:hover, .media-tile:focus-visible { border-color: color-mix(in srgb, var(--pg, var(--primary)) 45%, transparent); }
 
 /* ---- 4. component rules ---- */
-/* Videos rows + Run steps + Posts states: state accent on the left edge (constant 3px, so no shift between states) */
-#page-videos .vd-row { border-left: 3px solid var(--sa-st, var(--border)); }
-#page-videos .vd-row[data-st="queued"] { --sa-st: var(--slate-500); } #page-videos .vd-row[data-st="running"] { --sa-st: var(--amber-500); }
-#page-videos .vd-row[data-st="done"] { --sa-st: var(--emerald-500); } #page-videos .vd-row[data-st="failed"] { --sa-st: var(--red-500); }
+/* Run steps + Posts states */
 .run-steps li { background: color-mix(in srgb, var(--st, var(--slate-500)) 10%, transparent); border-color: color-mix(in srgb, var(--st, var(--slate-500)) 22%, transparent); }
 .run-steps li.done { --st: var(--emerald-500); } .run-steps li.failed { --st: var(--red-500); } .run-steps li.stopped { --st: var(--amber-500); }
 .run-steps li.now { --st: var(--sky-500); border-color: color-mix(in srgb, var(--sky-500) 55%, transparent); }
@@ -558,12 +546,37 @@ main.page { padding-top: 0; }
 /* the page's one primary action is a filled button in the page hue; destructive/positive tints live with the button rules above */
 .view .btn.primary:not([data-variant]), .view #prRunNow:not([data-variant]) { background-color: color-mix(in srgb, var(--pg, var(--primary)) 68%, black); background-image: none; color: #fff; }
 .view .btn.primary:not([data-variant]):hover:not(:disabled), .view #prRunNow:hover:not(:disabled) { background-color: color-mix(in srgb, var(--pg, var(--primary)) 58%, black); background-image: none; filter: none; }
-/* Videos: progress bar and its status text on ONE line (error text, when there is one, goes under both) */
-#page-videos .vd-prog { display: grid; grid-template-columns: minmax(6rem, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; }
-#page-videos .vd-prog > .progress { grid-column: 1; }
-#page-videos .vd-prog > .meta { grid-column: 2; white-space: nowrap; min-width: 0; }
-#page-videos .vd-prog > :not(.progress):not(.meta) { grid-column: 1 / -1; }
-#page-videos .vd-prog > .meta:first-child { grid-column: 1 / -1; }
-/* Videos rows: only the bar + a short status ("Running 82%"); stage, retry note and ETA are in the tooltip, so nothing runs into the buttons */
-#page-videos .vd-prog > .meta { overflow: hidden; text-overflow: ellipsis; }
-#page-videos .vd-prog > :not(.progress):not(.meta) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Videos: creation card on top, then the Posts-like review area (sticky bar, tile grid of 9:16 videos). All scoped to #page-videos. ---- */
+#page-videos .vd-create > section { gap: 0.75rem; }
+#page-videos .vd-create .vd-conn { margin: 0; }
+#page-videos .vd-bar { position: sticky; top: calc(var(--topbar-h) + var(--ph-h, 0px)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0; margin: -0.5rem 0 0; background: var(--background); }
+#page-videos .vd-bar #vdFind { flex: 1 1 14rem; min-width: 0; width: auto; max-width: 28rem; }
+#page-videos .vd-bar .segmented { max-width: 100%; overflow-x: auto; }
+#page-videos #vdState button[data-state="running"][aria-pressed="true"] { --t: var(--amber-500); } #page-videos #vdState button[data-state="review"][aria-pressed="true"] { --t: var(--blue-500); }
+#page-videos #vdState button[data-state="approved"][aria-pressed="true"] { --t: var(--emerald-500); } #page-videos #vdState button[data-state="failed"][aria-pressed="true"] { --t: var(--red-500); }
+#page-videos #vdState button[data-state][aria-pressed="true"] { background-image: none; background-color: color-mix(in srgb, var(--t) 14%, transparent); color: color-mix(in srgb, var(--t) 62%, var(--foreground)); }
+#page-videos .vd-keys { margin-top: -0.5rem; }
+#page-videos .vd-keys kbd { display: inline-block; min-width: 1.25rem; padding: 0 0.25rem; text-align: center; font: inherit; border: 1px solid var(--border); border-radius: 0.25rem; background: var(--card); color: var(--foreground); }
+#page-videos .tiles { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); }
+#page-videos .vd-tile { cursor: default; scroll-margin-top: calc(var(--topbar-h) + var(--ph-h, 0px) + 4.5rem); }
+#page-videos .vd-tile:focus-visible, #page-videos .vd-tile.is-sel:focus-within { outline: 2px solid color-mix(in srgb, var(--pg, var(--primary)) 70%, transparent); outline-offset: 1px; }
+#page-videos .vd-tile.is-sel { border-color: color-mix(in srgb, var(--pg, var(--primary)) 55%, transparent); }
+#page-videos .vd-media { position: relative; aspect-ratio: 9 / 16; overflow: hidden; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--muted); }
+#page-videos .vd-vid { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; cursor: pointer; }
+#page-videos .vd-tile.is-playing .vd-vid { object-fit: contain; }
+#page-videos .vd-play { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; }
+#page-videos .vd-play .ico { width: 2.5rem; height: 2.5rem; padding: 0.625rem; border-radius: 999px; background: rgb(0 0 0 / 0.55); }
+#page-videos .vd-tile.is-playing .vd-play { display: none; }
+#page-videos .vd-zoom { position: absolute; top: 0.375rem; right: 0.375rem; width: var(--ctl-h, 2.25rem); padding: 0; background: rgb(0 0 0 / 0.55); color: #fff; border-color: transparent; }
+#page-videos .vd-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem; text-align: center; color: var(--muted-foreground); }
+#page-videos .vd-err { color: var(--destructive); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-s); overflow-wrap: anywhere; }
+#page-videos .vd-media > .progress { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; }
+#page-videos .vd-tile[data-st="failed"] .vd-media { border-color: color-mix(in srgb, var(--red-500) 45%, var(--border)); }
+#page-videos .vd-tile[data-st="running"] .vd-media, #page-videos .vd-tile[data-st="queued"] .vd-media { border-color: color-mix(in srgb, var(--amber-500) 45%, var(--border)); }
+#page-videos .vd-body { display: flex; flex-direction: column; gap: 0.375rem; flex: 1 1 auto; min-width: 0; }
+#page-videos .vd-post { min-width: 0; } #page-videos .vd-post .status-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-videos .vd-acts { flex-wrap: wrap; gap: 0.375rem; } #page-videos .vd-acts .btn { flex: 1 1 auto; justify-content: center; }
+.preview-panel .vd-big { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; background: #000; border-radius: var(--radius); }
+.preview-panel .vd-det { display: grid; gap: 0.5rem; }
+@media (max-width: 600px) { #page-videos .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
