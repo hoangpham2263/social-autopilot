@@ -49,8 +49,9 @@ export function styleRanking(product, collectionTitles = [], rules = {}) {
   return out.sort((a, b) => b[1] - a[1] || STYLE_IDS.indexOf(a[0]) - STYLE_IDS.indexOf(b[0]));
 }
 // The styles of the next n videos, deterministic. Each pick takes the style with the best (keyword score x 1.5 - times already used by this brand or earlier in the batch),
-// never the same as the previous one; ties in list order. ranks[i] = styleRanking of pick i; fixed[i] = a style set by hand for that product (kept, and counted as used).
-export function assignStyles(n, items = [], brand = "", ranks = [], fixed = []) {
+// never the same as the previous one (unless only one style is allowed); ties in list order. ranks[i] = styleRanking of pick i; fixed[i] = a style set by hand for that product (kept, and counted as used).
+export function assignStyles(n, items = [], brand = "", ranks = [], fixed = [], allowed = []) {
+  const pool = STYLE_IDS.filter((s) => !allowed.length || allowed.includes(s)); // only the ticked styles may be picked (a hand-set style in `fixed` still wins)
   const used = new Map(STYLE_IDS.map((s) => [s, 0]));
   for (const it of items) if (it.brand === brand && used.has(it.style)) used.set(it.style, used.get(it.style) + 1);
   const out = []; let prev = "";
@@ -59,7 +60,7 @@ export function assignStyles(n, items = [], brand = "", ranks = [], fixed = []) 
     if (!s) {
       const hit = new Map((ranks[i] || []).map(([k, v]) => [k, v]));
       let best = null, bv = 0;
-      for (const k of STYLE_IDS) { if (k === prev) continue; const v = (hit.get(k) || 0) * 1.5 - used.get(k); if (best === null || v > bv) { best = k; bv = v; } }
+      for (const k of pool) { if (k === prev && pool.length > 1) continue; const v = (hit.get(k) || 0) * 1.5 - used.get(k); if (best === null || v > bv) { best = k; bv = v; } }
       s = best;
     }
     out.push(s); used.set(s, (used.get(s) || 0) + 1); prev = s;

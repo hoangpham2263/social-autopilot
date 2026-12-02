@@ -21,3 +21,11 @@ export function skippedUrls(brand, days = SKIP_DAYS, now = Date.now()) {
   const out = new Set(); for (const [url, v] of Object.entries(readPrefs(brand))) if (v?.skip && now - Date.parse(v.skip.at || 0) < days * 86400000) out.add(url);
   return out;
 }
+
+// Styles the user ticked in the Create tab picker (per brand): workspace/videos/<brand>/style-pref.json { allowed: [style ids] }. Missing / empty = all.
+const styleFile = (brand) => join(workspace, "videos", String(brand).replace(/[^a-zA-Z0-9._-]/g, "_"), "style-pref.json");
+export function readAllowedStyles(brand, all = []) { try { const a = JSON.parse(readFileSync(styleFile(brand), "utf8")).allowed; const ok = Array.isArray(a) ? a.filter((s) => all.includes(s)) : []; return ok.length ? ok : all; } catch { return all; } }
+export function setAllowedStyles(brand, allowed, all = []) {
+  const ok = (Array.isArray(allowed) ? allowed : []).filter((s) => all.includes(s)); if (!ok.length) throw new Error("At least one style must stay ticked.");
+  const f = styleFile(brand); mkdirSync(dirname(f), { recursive: true }); const tmp = f + ".tmp"; writeFileSync(tmp, JSON.stringify({ allowed: ok })); renameSync(tmp, f); return ok;
+}

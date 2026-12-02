@@ -1,13 +1,132 @@
 {
-  "_about": "What the scan chooses for each product so you only press Create. STYLE: every product is scored by keyword hits in its title, type and collection names (style_keywords); each pick then takes the style with the best score minus how often that style was already used (by the brand's videos and earlier in the same batch), never the same style twice in a row; no keyword hit = pure least-used rotation. VOICE: Auto = voice_by_style (both = Voiceover + talking to camera, voiceover = Voiceover only, none = no voice clause); a brand can force one in Brand Edit > Voice; the Create tab Voice select can force one for the run. Edit freely: the prepared data is rebuilt when this file changes.",
+  "_about": "What the scan chooses for each product so you only press Create. STYLE: every product is scored by keyword hits in its title, type and collection names (style_keywords); each pick then takes the style with the best score minus how often that style was already used (by the brand's videos and earlier in the same batch), never the same style twice in a row; no keyword hit = pure least-used rotation. VOICE: Auto = voice_by_style (both = Voiceover + talking to camera, voiceover = Voiceover only, none = no voice clause); a brand can force one in Brand Edit > Voice; the Create tab Voice select can force one for the run. Edit freely: the prepared data is rebuilt when this file changes. STYLE PICKER: the Create tab lets the user tick which styles may be used (saved per brand, workspace/videos/<brand>/style-pref.json); styles_info is the label + English + Vietnamese description shown there (one source for the UI and the docs).",
   "style_keywords": {
-    "gift": ["gift", "personalized", "personalised", "keepsake", "memorial", "wedding", "anniversary", "ornament", "mini"],
-    "problem": ["organizer", "organiser", "rack", "storage", "holder", "tray", "caddy", "hanger", "divider", "cabinet", "shelf", "bookcase"],
-    "ugc": ["accessory", "bag", "tote", "bracelet", "necklace", "hat", "keychain", "wearable"],
-    "unbox": ["set", "kit", "box", "bundle", "pack"],
-    "story": ["handmade", "artisan", "heirloom", "hand carved", "carved", "vintage", "antique", "rustic", "live edge"],
-    "detail": ["solid wood", "walnut", "oak", "teak", "inlay", "engraved", "grain", "premium", "luxury", "epoxy", "river"],
-    "lifestyle": ["table", "desk", "chair", "bench", "sofa", "bed", "console", "dining", "coffee", "decor", "lamp", "stool", "wall"]
+    "gift": [
+      "gift",
+      "personalized",
+      "personalised",
+      "keepsake",
+      "memorial",
+      "wedding",
+      "anniversary",
+      "ornament",
+      "mini"
+    ],
+    "problem": [
+      "organizer",
+      "organiser",
+      "rack",
+      "storage",
+      "holder",
+      "tray",
+      "caddy",
+      "hanger",
+      "divider",
+      "cabinet",
+      "shelf",
+      "bookcase"
+    ],
+    "ugc": [
+      "accessory",
+      "bag",
+      "tote",
+      "bracelet",
+      "necklace",
+      "hat",
+      "keychain",
+      "wearable"
+    ],
+    "unbox": [
+      "set",
+      "kit",
+      "box",
+      "bundle",
+      "pack"
+    ],
+    "story": [
+      "handmade",
+      "artisan",
+      "heirloom",
+      "hand carved",
+      "carved",
+      "vintage",
+      "antique",
+      "rustic",
+      "live edge"
+    ],
+    "detail": [
+      "solid wood",
+      "walnut",
+      "oak",
+      "teak",
+      "inlay",
+      "engraved",
+      "grain",
+      "premium",
+      "luxury",
+      "epoxy",
+      "river"
+    ],
+    "lifestyle": [
+      "table",
+      "desk",
+      "chair",
+      "bench",
+      "sofa",
+      "bed",
+      "console",
+      "dining",
+      "coffee",
+      "decor",
+      "lamp",
+      "stool",
+      "wall"
+    ]
   },
-  "voice_by_style": { "ugc": "both", "problem": "both", "story": "both", "gift": "both", "lifestyle": "voiceover", "detail": "voiceover", "unbox": "voiceover" }
+  "voice_by_style": {
+    "ugc": "both",
+    "problem": "both",
+    "story": "both",
+    "gift": "both",
+    "lifestyle": "voiceover",
+    "detail": "voiceover",
+    "unbox": "voiceover"
+  },
+  "styles_info": {
+    "ugc": {
+      "label": "UGC",
+      "en": "casual handheld review by a real user",
+      "vi": "người dùng tự quay review, cảm giác đời thường"
+    },
+    "unbox": {
+      "label": "Unbox",
+      "en": "unboxing, reveal step by step",
+      "vi": "mở hộp, lộ từng bước"
+    },
+    "lifestyle": {
+      "label": "Lifestyle",
+      "en": "used naturally in daily life",
+      "vi": "dùng tự nhiên trong đời sống"
+    },
+    "problem": {
+      "label": "Problem, then solution",
+      "en": "a small problem, then the product solves it",
+      "vi": "vấn đề nhỏ rồi sản phẩm giải quyết"
+    },
+    "gift": {
+      "label": "Gift moment",
+      "en": "a warm gift-giving moment",
+      "vi": "khoảnh khắc tặng quà ấm áp"
+    },
+    "detail": {
+      "label": "Close-up detail",
+      "en": "slow close-ups of materials and craft",
+      "vi": "cận cảnh chậm chất liệu, tay nghề"
+    },
+    "story": {
+      "label": "Short story",
+      "en": "a short story with beginning, middle, end",
+      "vi": "câu chuyện ngắn có đầu, giữa, cuối"
+    }
+  }
 }

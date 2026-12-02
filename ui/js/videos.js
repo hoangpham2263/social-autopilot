@@ -45,7 +45,26 @@ window.createVideosPage = function (ctx) {
   $("#vdSort").addEventListener("change", () => { sortDir = $("#vdSort").value === "old" ? "old" : "new"; store.set("vdSort", sortDir); review.render(); });
   function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
   // the Voice select starts at the brand's default (Brand Edit > Voice); a change is for this run only
-  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; scanStatus(true); } }
+  // The style picker: which styles may be used (saved per brand on the server). All ticked by default; the last tick cannot be removed.
+  let styleList = [], allowed = [];
+  async function loadStyles() {
+    const id = headBrand, r = await getJson(`/api/videos/style-pref?brand=${encodeURIComponent(id)}`).catch(() => null);
+    if (id !== headBrand || !r || r.error) return; styleList = arr(r.styles); allowed = arr(r.allowed); drawStyles();
+  }
+  function drawStyles() {
+    $("#vdStylesSum").textContent = `Styles (${allowed.length} of ${styleList.length})`;
+    $("#vdStylesBox").innerHTML = styleList.map((s) => `<label class="vd-style-row"><input type="checkbox" value="${esc(s.id)}"${allowed.includes(s.id) ? " checked" : ""}${allowed.length === 1 && allowed.includes(s.id) ? " disabled" : ""}><span><b>${esc(s.label)}</b>: <span class="meta">${esc(s.en)}${s.vi ? ` (${esc(s.vi)})` : ""}</span></span></label>`).join("");
+  }
+  async function saveStyles(list) {
+    if (!list.length) return; const id = headBrand; allowed = list; drawStyles();
+    const r = await postJson("/api/videos/style-pref", { brand: id, allowed: list }).catch(() => ({ error: "Lost connection to the app." }));
+    if (r.error) return ctx.toast(r.error, "error");
+    planSoon(); // the Next tags and the notes follow the ticks
+  }
+  $("#vdStylesBox").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; const on = new Set(allowed); c.checked ? on.add(c.value) : on.delete(c.value); saveStyles(styleList.map((s) => s.id).filter((x) => on.has(x))); });
+  $("#vdStAll").addEventListener("click", () => saveStyles(styleList.map((s) => s.id)));
+  $("#vdStNone").addEventListener("click", () => saveStyles(allowed.slice(0, 1))); // none is not allowed: one stays
+  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; loadStyles(); scanStatus(true); } }
   async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
   // 20 s on any page for the chip, 8 s while the page is open.
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
@@ -166,7 +185,7 @@ window.createVideosPage = function (ctx) {
     sSel.innerHTML = `<option value="">Auto (suggested: ${esc(r.suggested_style ? sug(r.suggested_style) : pick?.style ? sug(pick.style) : "varied")})</option>` + arr(data.styles).filter(([v]) => v).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
     vSel.innerHTML = `<option value="">Auto (suggested: ${esc(voiceName(r.suggested_voice))})</option>` + Object.entries(VOICE_NAMES).map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
     sSel.value = fs_ || own.style || ""; vSel.value = fv || own.voice || ""; sSel.disabled = !!fs_; vSel.disabled = !!fv;
-    $("#vdPvForced").textContent = fs_ || fv ? "Style / Voice set in the form apply to every video." : "";
+    $("#vdPvForced").textContent = own.style && allowed.length && !allowed.includes(own.style) ? "This style is not ticked in the Styles picker; your choice for this product still applies." : "";
     $("#vdPvPlan").textContent = `${p.videos} video${p.videos === 1 ? "" : "s"} so far${idx >= 0 ? ` · Next in queue #${idx + 1}` : ""}`;
     const sk = own.skip || p.skipped; if (sk) $("#vdPvPlan").insertAdjacentHTML("beforeend", ` · Skipped: ${esc(sk.reason || "failed")} (${esc((sk.at || "").slice(0, 10))}) <button class="btn" type="button" data-vdunskip="1" title="Let the picker choose this product again">Clear skip</button>`);
     $("#vdPvReset").hidden = !(own.style || own.voice);

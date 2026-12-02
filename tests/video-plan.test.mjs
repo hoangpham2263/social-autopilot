@@ -85,3 +85,13 @@ test('routes: plan and auto create through the fake client only', async () => {
   const again = await call('GET', '/api/videos/plan?brand=tb&count=1'); assert.equal(again.picks[0].title, 'C'); // B and E are busy now; C (1 video) is lower than A (2)
   routes.stop();
 });
+
+test('assignStyles: only the ticked styles are used (best fit among them, rotation inside them); one ticked = all use it; a hand-set style still wins', async () => {
+  const { assignStyles } = await import('../scripts/video-plan.mjs');
+  const ranks = Array.from({ length: 6 }, () => [['lifestyle', 3], ['story', 1]]); // every product fits lifestyle best
+  const some = assignStyles(6, [], 'b', ranks, [], ['story', 'gift']);
+  assert.ok(some.every((s) => ['story', 'gift'].includes(s)), 'unticked lifestyle is never used even though it fits best: ' + some);
+  assert.ok(some.every((s, i) => i === 0 || s !== some[i - 1]), 'no back to back');
+  assert.deepEqual(assignStyles(3, [], 'b', ranks, [], ['detail']), ['detail', 'detail', 'detail']);
+  assert.equal(assignStyles(2, [], 'b', ranks, ['ugc', ''], ['story'])[0], 'ugc', 'the product\'s own choice wins over the picker');
+});

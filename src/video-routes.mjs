@@ -4,6 +4,7 @@
 //   GET  /api/videos/products?brand=   the brand's products (the page searches them)
 //   POST /api/videos/scan {brand}  GET /api/videos/scan-status?brand=   read all products of the brand's website, by collection (background)
 //   GET  /api/videos/product-list?brand&collection&q&offset&limit[&next]   one page (default 50) of the scanned products + total; next-up first, then fewest videos (the Create tab list)
+//   GET|POST /api/videos/style-pref   the styles the user ticked for a brand (GET ?brand= also returns each style's label + English + Vietnamese description); the plan / auto / suggestion use only these
 //   GET  /api/videos/preview?brand&url[&style&voice&notes]   one product's detail + the exact notes it would get (the product-list click preview)
 //   GET  /api/videos/notes?brand=   the brand's default video notes {default, collections} (saved in Brand Edit, the override file)
 //   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count[&voice&notes]   the next picks with their counts and the composed notes each gets
@@ -21,10 +22,10 @@ import { createVideoWorker, POLICY, stuckAccounts, batchStats, pausedBrands, res
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
-import { readPrefs, setPref, skippedUrls } from "../scripts/video-prefs.mjs";
+import { readPrefs, setPref, skippedUrls, readAllowedStyles, setAllowedStyles } from "../scripts/video-prefs.mjs";
 import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
-import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking } from "../scripts/video-plan.mjs";
+import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking, STYLE_IDS } from "../scripts/video-plan.mjs";
 import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
 
 const arr = (x) => (Array.isArray(x) ? x : []);
@@ -39,7 +40,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   // What the next videos get: per pick the style (form choice > the product's own choice > scan suggestion + rotation) and the voice (form > own > brand > by style).
   function planFor(brand, c, collection, count, formStyle, formVoice) {
     const ps = picksOf(c, collection, count), bn = readBrandOverride(brand).video_notes, prefs = readPrefs(brand), ranks = prepared(brand, c.scan, bn).ranks;
-    const fixed = ps.map(({ product: p }) => formStyle || prefs[p.url]?.style || ""), styles = assignStyles(ps.length, readIndex().items, brand, ps.map(({ product: p }) => ranks[p.key] || []), fixed);
+    const fixed = ps.map(({ product: p }) => formStyle || prefs[p.url]?.style || ""), styles = assignStyles(ps.length, readIndex().items, brand, ps.map(({ product: p }) => ranks[p.key] || []), fixed, readAllowedStyles(brand, STYLE_IDS));
     return ps.map(({ product: p, videos }, i) => {
       const pf = prefs[p.url] || {}, voiceIn = formVoice && formVoice !== "auto" ? formVoice : pf.voice || "";
       return { url: p.url, title: p.title, image: p.image, videos, style: styles[i], voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style: styles[i] }), voice_in: voiceIn, own: { style: !formStyle && !!pf.style, voice: !(formVoice && formVoice !== "auto") && !!pf.voice },
@@ -148,11 +149,13 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         const brand = brandId(get("brand")), c = await context(brand), url = String(get("url") || ""), p = c.scan.products.find((x) => x.url === url); if (!p) throw new Error("Unknown product.");
         const titles = new Map(c.scan.collections.map((x) => [x.handle, x.title])), bn = readBrandOverride(brand).video_notes, rank = prepared(brand, c.scan, bn).ranks[p.key] || [], pf = readPrefs(brand)[url] || {};
         // style = what the page asks for (form / own choice / the pick's style); empty = the scan's suggestion, else none
-        const asked = get("style") || "", sugStyle = rank[0]?.[0] || "", style = asked || sugStyle, voiceIn = get("voice") || "";
+        const asked = get("style") || "", sugStyle = (rank.find(([s]) => readAllowedStyles(brand, STYLE_IDS).includes(s)) || [])[0] || "", style = asked || sugStyle, voiceIn = get("voice") || "";
         const parts = composeParts({ product: p, collections: c.scan.collections, brandNotes: bn, voice: voiceIn, style });
         return { url: p.url, title: p.title, type: p.type || "", image: p.image || "", images: arr(p.images).length ? p.images : p.image ? [p.image] : [], collections: p.collections.filter((h) => h !== "uncollected").map((h) => titles.get(h) || h), videos: c.counts.get(p.key) || 0,
           style, suggested_style: sugStyle, voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style }), suggested_voice: resolveVoice({ brandNotes: bn, style }), own: pf, parts, notes: parts.map((x) => x.text).join(" ") };
       }), true;
+      if (path === "/api/videos/style-pref" && m === "GET") return api(res, () => { const brand = brandId(get("brand")); return { styles: STYLE_IDS.map((id) => ({ id, ...(rules().styles_info?.[id] || { label: id, en: "", vi: "" }) })), allowed: readAllowedStyles(brand, STYLE_IDS) }; }), true;
+      if (path === "/api/videos/style-pref" && m === "POST") return api(res, async () => { const b = await body(req); return { allowed: setAllowedStyles(brandId(b.brand), b.allowed, STYLE_IDS) }; }), true;
       if (path === "/api/videos/product-pref" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand); if (b.style) checkStyle(String(b.style)); const patch = {}; for (const k of ["style", "voice", "reset"]) if (k in b) patch[k] = b[k]; if ("skip" in b && !b.skip) patch.skip = null; /* the user can only clear a skip mark */ return { pref: setPref(brand, String(b.url || ""), patch) }; }), true;
       if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const brand = brandId(get("brand")), c = await context(brand); return { picks: planFor(brand, c, get("collection"), get("count") || 1, get("style") || "", get("voice") || ""), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/auto" && m === "POST") return api(res, async () => {
