@@ -121,6 +121,15 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
         }
         saveItem(it);
       }
+      // A failed video whose Reelfast job runs again (someone pressed "Chạy lại" in Reelfast, or an older SA gave up) is followed again; no attempt is counted.
+      const revived = idx.items.filter((x) => x.status === "failed" && x.rf_id);
+      if (revived.length) {
+        recent ||= (await rf.listVideos()).rows;
+        for (const it of revived) {
+          const row = recent.find((r) => r.rf_id === it.rf_id);
+          if (row?.status === "running") { running(it); it.progress = row.progress; it.stage = row.stage; log(it, `${it.rf_id} runs again in Reelfast: following it`); saveItem(it); }
+        }
+      }
       const after = readIndex();
       let free = after.settings.concurrency - after.items.filter(active).length;
       for (const it of after.items.slice().reverse().filter((x) => x.status === "queued")) { if (free-- <= 0) break; await startOne(it); }
@@ -131,6 +140,6 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
   const start = () => { if (!timer) { timer = setInterval(() => { tick(); }, pollMs); timer.unref?.(); } };
   const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
   // After a restart the unfinished videos are picked up again.
-  const resume = () => { if (pending()) { start(); setTimeout(() => tick(), 2000).unref?.(); } };
+  const resume = () => { start(); setTimeout(() => tick(), 2000).unref?.(); }; // always one pass: it also picks up failed videos that run again in Reelfast, then stops if nothing is pending
   return { tick, start, stop, resume, pending, download, heal, startOne, polling: () => !!timer, error: () => lastError };
 }
