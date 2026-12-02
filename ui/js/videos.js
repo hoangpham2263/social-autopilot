@@ -38,9 +38,11 @@ window.createVideosPage = function (ctx) {
     if (seg.dataset.sig !== sig) { seg.dataset.sig = sig; seg.innerHTML = TABS.map(([k, t, tp]) => `<button type="button" data-state="${k}" aria-pressed="${k === tab}" title="${esc(tp)}">${esc(t + cnt(k))}</button>`).join(""); }
     const run = data.running + data.queued;
     $("#vdTotal").textContent = run ? `${data.running} running${data.queued ? ` · ${data.queued} waiting` : ""}` : "";
-    $("#vdCreatePane").hidden = tab !== "create"; $("#vdReview").hidden = tab === "create"; $("#vdFindBox").hidden = tab === "create";
+    $("#vdCreatePane").hidden = tab !== "create"; $("#vdReview").hidden = tab === "create"; $("#vdFindBox").hidden = tab === "create"; $("#vdSortBox").hidden = tab === "create" || tab === "running";
     const none = !headBrand; $("#vdHint").hidden = !none; $("#vdForm").disabled = none; $("#vdForm").hidden = none; $("#vdRight").hidden = none; $("#vdCreatePane").classList.toggle("no-brand", none);
   }
+  let sortDir = store.get("vdSort") === "old" ? "old" : "new"; $("#vdSort").value = sortDir;
+  $("#vdSort").addEventListener("change", () => { sortDir = $("#vdSort").value === "old" ? "old" : "new"; store.set("vdSort", sortDir); review.render(); });
   function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
   // the Voice select starts at the brand's default (Brand Edit > Voice); a change is for this run only
   function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; scanStatus(true); } }
@@ -218,7 +220,7 @@ window.createVideosPage = function (ctx) {
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
   // The review area (tiles, filters, keyboard, large preview) is ui/js/videos-review.js.
-  const review = window.createVideosReview({ esc, icon, ask: ctx.ask, toast: ctx.toast, postJson, view: () => ({ state: tab, brand: headBrand }), stateOf, active: () => tab !== "create", openPreviewPanel: ctx.openPreviewPanel, previewOpen: ctx.previewOpen, openPost: ctx.openPost, getData: () => data, styleName, apply: (r) => apply(r) });
+  const review = window.createVideosReview({ esc, icon, ask: ctx.ask, toast: ctx.toast, postJson, view: () => ({ state: tab, brand: headBrand, sort: sortDir }), stateOf, active: () => tab !== "create", openPreviewPanel: ctx.openPreviewPanel, previewOpen: ctx.previewOpen, openPost: ctx.openPost, getData: () => data, styleName, apply: (r) => apply(r) });
   function render() {
     head();
     if (tab !== "create") review.render();

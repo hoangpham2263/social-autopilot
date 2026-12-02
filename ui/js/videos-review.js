@@ -41,7 +41,7 @@ window.createVideosReview = function (ctx) {
     const dur = it.duration_s && it.status === "done" ? ` · ${Math.round(it.duration_s)} s` : "";
     return `<div class="tile-title"><span class="t" title="${esc(title + "\n" + (it.product_url || ""))}">${esc(title)}</span><span class="status-text" data-state="${st}"${it.error ? ` title="${esc(it.error)}"` : ""}>${label}</span></div>
       <div class="tile-sub"><span class="ts-l" title="${esc(tip(it))}">${esc(it.rf_id || "not started")} · ${esc(it.brand_name || it.brand)}</span></div>
-      <div class="tile-sub"><span class="ts-l">${esc(ctx.styleName(it.style))}${esc(dur)}</span><span class="ts-r">${esc(when(it.created))}</span></div>
+      <div class="tile-sub"><span class="ts-l">${esc(ctx.styleName(it.style))}${esc(dur)}</span><span class="ts-r">${esc(when(it.finished || it.created))}</span></div>
       ${post}<div class="tile-foot vd-acts">${acts}</div>`;
   };
   const parts = (it) => ({ media: mediaOf(it), body: bodyOf(it) });
@@ -63,10 +63,15 @@ window.createVideosReview = function (ctx) {
   }
 
   // ---- list ----
+  // Order of the tiles: by COMPLETION (finished time, else created), newest first or oldest first; Running = closest to done first, ties by start time.
+  const ts = (it) => Date.parse(String(it.finished || it.downloaded_at || it.created || "").replace(" ", "T")) || 0;
+  const order = (state, dir) => (state === "running"
+    ? (a, b) => (b.progress || 0) - (a.progress || 0) || (Date.parse(a.created) || 0) - (Date.parse(b.created) || 0)
+    : (a, b) => (dir === "old" ? ts(a) - ts(b) : ts(b) - ts(a)) || String(a.id).localeCompare(String(b.id)));
   const visible = () => {
     const q = $("#vdFind").value.trim().toLowerCase(), { state, brand } = ctx.view();
     return arr(ctx.getData().items).filter((it) => ctx.stateOf(it) === state && (!brand || it.brand === brand) && (!q || [it.rf_id, it.id, it.product_title, it.product_url, it.brand_name, it.brand, ctx.styleName(it.style), it.status].filter(Boolean).join(" ").toLowerCase().includes(q)))
-      .sort((a, b) => String(b.created || "").localeCompare(String(a.created || "")));
+      .sort(order(state, ctx.view().sort));
   };
   function render() {
     const all = arr(ctx.getData().items), box = list(), q = $("#vdFind").value.trim();
@@ -158,11 +163,12 @@ window.createVideosReview = function (ctx) {
   // After an action only the details and buttons of the open panel are redrawn: the playing video is left alone.
   function refreshLarge() { if (!large || !largeParts) return; const p = $(".preview-panel"); if (!p) return; const b = $(".pp-details-body", p), a = $(".pp-actions", p); if (b) b.innerHTML = largeParts.details(largeId); if (a) a.innerHTML = largeParts.actions(largeId); }
   function openLarge(id) {
-    const ids = visible().filter((x) => x.status === "done" && x.local || x.id === id).map((x) => x.id), i = Math.max(0, ids.indexOf(id));
+    const liveIds = (keep) => visible().filter((x) => x.status === "done" && x.local || x.id === keep).map((x) => x.id), ids = liveIds(id), i = Math.max(0, ids.indexOf(id));
     const get = (x) => byId(x) || {};
     const o = {
       title: (x) => { const it = get(x); return `${esc(it.rf_id || "Video")} · ${esc(it.product_title || "")}`; },
       items: ids, index: i,
+      onNavigate: (j) => { const live = liveIds(largeId), at = live.indexOf(largeId), target = live[at + (j - large.index)]; if (target) { ids.splice(0, ids.length, ...live); large.go(ids.indexOf(target)); } }, // follows the CURRENT order
       renderMedia: (x) => { largeId = x; select(x); const it = get(x); return it.local ? `<video class="vd-big" controls autoplay playsinline src="/api/videos/file?id=${encodeURIComponent(x)}"></video>` : `<div class="meta">${it.id ? "This video is not downloaded." : "This video was dropped."}</div>`; },
       renderDetails: (x) => { const it = get(x), [st, label] = STATUS[it.status] || ["", ""]; return `<div class="vd-det"><div><span class="status-text" data-state="${st}">${label}</span></div><div class="meta">${esc(it.brand_name || it.brand || "")} · ${esc(ctx.styleName(it.style))} · ${esc(when(it.created))}${it.duration_s ? " · " + Math.round(it.duration_s) + " s" : ""}</div>${it.post ? `<div class="meta">Post: ${esc(it.post.post || it.post.id)} · ${esc(POST_STATUS[it.post.status] || it.post.status)}</div>` : ""}${it.notes ? `<div class="meta" title="Notes sent to Reelfast">Notes: ${esc(it.notes)}</div>` : ""}<div class="meta">${it.product_url ? `<a href="${esc(it.product_url)}" target="_blank" rel="noopener">${esc(it.product_title || it.product_url)}</a>` : ""}</div></div>`; },
       actions: (x) => { const it = get(x), local = it.status === "done" && it.local, b = (k, t, on) => `<button class="btn" type="button" data-vd="${k}" data-vdp="${x}"${on ? "" : " disabled"}>${t}</button>`; return b("approve", "Approve (A)", local && !it.post) + b("drop", "Drop (D)", !!it.id) + (local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(x)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">Download</a>` : ""); },

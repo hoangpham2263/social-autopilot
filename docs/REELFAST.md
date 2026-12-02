@@ -93,3 +93,6 @@ Style and Voice are chosen by the scan so you only pick Brand, Collection (optio
 
 ## Scan products = update
 "Scan products" re-reads the shop and, as its last step, force-rebuilds everything prepared per product with the CURRENT standard (`config/video-notes-standard.json`, `config/video-auto-rules.json`, brand + collection notes), ignoring the fingerprint cache (`rebuild()` in `scripts/video-prepared.mjs`). The scan line shows "Scanning products… / Building notes with the current standard… / … · notes ready (standard updated <date time>)"; its tooltip says when the notes were built and with which standard. The fingerprint rebuild stays only as the fallback for paths that do not scan. Per-product choices (`product-prefs.json`) are never touched.
+
+## Review order
+Tiles are sorted on the client by completion: finished time (else created), Newest first (default) or Oldest first (Sort select, remembered like the tab; hidden on Running). Running is always by progress (closest to done first), ties by start time. A video that finishes while you watch slides to its place in the in-place update; an open preview's Prev/Next follows the current order.
