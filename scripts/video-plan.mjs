@@ -38,3 +38,13 @@ export function collectionStats({ scan, counts, busy = new Set() }) {
   const stat = (title, handle, ps) => ({ handle, title, products: ps.length, without_video: ps.filter((p) => !(counts.get(p.key) || 0) && !busy.has(p.key)).length });
   return [stat("All products", "all", all), ...(scan?.collections || []).map((c) => stat(c.title, c.handle, all.filter((p) => p.collections.includes(c.handle))))];
 }
+
+// "Auto (varied)": the styles of the next n videos, deterministic. The 7 styles are ordered by how often this brand used them (least first, ties in list order)
+// and handed out in that order, round and round: really varied, never the same style twice in a row.
+export const STYLE_IDS = ["ugc", "unbox", "lifestyle", "problem", "gift", "detail", "story"];
+export function assignStyles(n, items = [], brand = "") {
+  const used = new Map(STYLE_IDS.map((s) => [s, 0]));
+  for (const it of items) if (it.brand === brand && used.has(it.style)) used.set(it.style, used.get(it.style) + 1);
+  const order = STYLE_IDS.map((s, i) => ({ s, i })).sort((a, b) => used.get(a.s) - used.get(b.s) || a.i - b.i).map((x) => x.s);
+  return Array.from({ length: Math.max(0, n) }, (_, i) => order[i % order.length]);
+}

@@ -604,3 +604,6 @@ main.page { padding-top: 0; }
 #fVideoNotes .vn-row { align-items: flex-start; margin-bottom: 0.5rem; } #fVideoNotes .vn-row .src-url { flex: 0 0 9rem; padding-top: 0.5rem; } #fVideoNotes .vn-row textarea { flex: 1 1 auto; min-width: 0; }
 #page-videos .vd-form > .fields > .vd-style { flex: 1 1 7rem; } #page-videos .vd-form > .fields > .vd-voice { flex: 1 1 8.5rem; } #page-videos .vd-form > .fields > .vd-howmany { flex: 0 0 6rem; } #page-videos .vd-howmany .input { max-width: none; padding-inline: 0.5rem; }
 @media (max-width: 30rem) { #page-videos .vd-form > .fields > .vd-style { flex-basis: 100%; } }
+#page-videos .vd-prod { cursor: pointer; } #page-videos .vd-prod:hover { background: color-mix(in srgb, var(--pg, var(--primary)) 5%, transparent); }
+.preview-panel .vd-pimg { display: block; max-width: 100%; max-height: calc(100dvh - 10.5rem); margin: 0 auto; object-fit: contain; border-radius: var(--radius); }
+.preview-panel .vd-pvnotes { width: 100%; font-size: var(--fs-s); resize: vertical; }

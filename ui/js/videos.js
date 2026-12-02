@@ -90,7 +90,7 @@ window.createVideosPage = function (ctx) {
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
   }
   // ---- right column: every scanned product of the brand, the next picks highlighted ----
-  let prods = null, picks = [];
+  let prods = null, picks = [], shownProds = [];
   const listSay = (t) => { $("#vdProds").innerHTML = `<div class="meta vd-pempty">${esc(t)}</div>`; $("#vdProdT").textContent = "Products"; };
   async function loadProducts() {
     const id = brand(); if (!id) return;
@@ -102,12 +102,34 @@ window.createVideosPage = function (ctx) {
   function drawProducts() {
     const box = $("#vdProds"); if (!prods) return;
     const col = $("#vdCollection").value || "all", q = $("#vdProdFind").value.trim().toLowerCase(), cname = new Map(arr(prods.collections).map((c) => [c.handle, c.title]));
-    const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "" }; k.n++; next.set(p.url, k); });
+    const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", style: p.style || "" }; k.n++; next.set(p.url, k); });
     const list = arr(prods.products).filter((p) => (col === "all" || p.collections.includes(col)) && (!q || p.title.toLowerCase().includes(q)));
     list.sort((a, b) => (next.has(b.url) - next.has(a.url)) || (next.has(a.url) ? next.get(a.url).first - next.get(b.url).first : 0));
-    $("#vdProdT").textContent = `Products (${list.length})`;
-    box.innerHTML = list.map((p) => { const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean), tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : ""; return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`; }).join("") || `<div class="meta vd-pempty">No products match.</div>`;
+    shownProds = list; $("#vdProdT").textContent = `Products (${list.length})`;
+    box.innerHTML = list.map((p) => { const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean), tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : ""; return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}" data-i="${list.indexOf(p)}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`; }).join("") || `<div class="meta vd-pempty">No products match.</div>`;
   }
+  // Click a product: the shared preview panel with its image, collections, link, videos so far, the style + voice it gets and the exact notes (read-only).
+  function openProduct(i) {
+    const pick = (p) => picks.find((x) => x.url === p.url), chosen = () => $("#vdStyle").value;
+    const styleOf = (p) => (chosen() ? chosen() : pick(p)?.style || "");
+    const handle = ctx.openPreviewPanel({
+      title: (p) => esc(p.title), items: shownProds, index: i,
+      renderMedia: (p) => (p.image ? `<img class="vd-pimg" src="${esc(p.image)}" alt="${esc(p.title)}">` : `<div class="meta">No image in the scan.</div>`),
+      renderDetails: (p) => {
+        const st = styleOf(p), voice = $("#vdVoice").selectedOptions[0]?.textContent || "", cs = arr(p.collections).map((h) => (arr(prods?.collections).find((c) => c.handle === h) || {}).title).filter(Boolean);
+        const q = new URLSearchParams({ brand: brand(), url: p.url, voice: $("#vdVoice").value, style: st, notes: $("#vdNotes").value.trim() });
+        getJson(`/api/videos/preview?${q}`).then((r) => { const t = document.querySelector(`.preview-panel #vdPvNotes[data-url="${CSS.escape(p.url)}"]`); if (t && r && !r.error) { t.value = r.notes; $("#vdPvCount").textContent = `${r.notes.length} characters`; } }).catch(() => {});
+        return `<div class="vd-det"><div class="meta">${esc(cs.join(", ") || "Uncollected")} · ${p.videos} video${p.videos === 1 ? "" : "s"} so far${p.available ? "" : " · unavailable"}</div>
+          <div class="meta"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></div>
+          <div class="meta">Style: <b>${esc(st ? styleName(st) : "Auto (varied): one of the styles, assigned when queued")}</b> · Voice: <b>${esc(voice)}</b></div>
+          <label class="label" for="vdPvNotes">Notes that will be sent <span class="meta" id="vdPvCount"></span></label>
+          <textarea class="textarea vd-pvnotes" id="vdPvNotes" data-url="${esc(p.url)}" rows="14" readonly></textarea></div>`;
+      },
+      actions: "",
+    });
+    return handle;
+  }
+  $("#vdProds").addEventListener("click", (e) => { const r = e.target.closest(".vd-prod"); if (r && r.dataset.i !== "") openProduct(Number(r.dataset.i)); });
   const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(planNow, 400); };
   async function planNow() {
     const id = brand(), n = count(), seq = ++planSeq; if (!id) return;
@@ -120,19 +142,17 @@ window.createVideosPage = function (ctx) {
     $("#vdNextT").textContent = nn ? `Next up: ${nn} video${nn > 1 ? "s" : ""}, fewest videos first${r.library_ok === false ? " · library not reachable" : ""}` : "";
     drawProducts();
   }
-  const links = () => $("#vdLinks").value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
 
   async function create(path, payload, ok) {
     if (busy) return;
-    busy = true; $("#vdCreate").disabled = true; $("#vdLinksGo").disabled = true; say("Creating…");
+    busy = true; $("#vdCreate").disabled = true; say("Creating…");
     const r = await postJson(path, payload).catch(() => ({ error: "Lost connection to the app." }));
-    busy = false; $("#vdCreate").disabled = false; $("#vdLinksGo").disabled = false; say("");
+    busy = false; $("#vdCreate").disabled = false; say("");
     if (r.error) return ctx.toast(r.error, "error");
     ok?.(); apply(r); planNow(); loadCollections(); loadProducts();
     ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
   }
   const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n, style: $("#vdStyle").value, voice: $("#vdVoice").value, notes: $("#vdNotes").value.trim() }); };
-  const createLinks = () => { const items = links().map((url) => ({ url, title: "" })); if (!items.length) return ctx.toast("Paste at least one product link.", "error"); create("/api/videos/create", { brand: brand(), items, style: $("#vdStyle").value, voice: $("#vdVoice").value, notes: $("#vdNotes").value.trim() }, () => { $("#vdLinks").value = ""; }); };
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
   // The review area (tiles, filters, keyboard, large preview) is ui/js/videos-review.js.
@@ -178,9 +198,6 @@ window.createVideosPage = function (ctx) {
   $("#vdProdFind").addEventListener("input", drawProducts);
   $("#vdCount").addEventListener("input", planSoon); $("#vdVoice").addEventListener("change", planSoon); $("#vdStyle").addEventListener("change", planSoon); $("#vdNotes").addEventListener("input", planSoon);
   $("#vdScan").addEventListener("click", startScan);
-  $("#vdLinksGo").addEventListener("click", createLinks);
-  let linkTimer = null, linkSeq = 0; // hint under the links box: which link is a scanned product
-  $("#vdLinks").addEventListener("input", () => { clearTimeout(linkTimer); linkTimer = setTimeout(async () => { const urls = links(), el = $("#vdLinkHint"), seq = ++linkSeq; if (!urls.length || !brand()) { el.textContent = ""; return; } const r = await postJson("/api/videos/link-info", { brand: brand(), urls }).catch(() => null); if (seq !== linkSeq || !r || r.error) return; el.innerHTML = arr(r.links).map((l) => `<div>${l.from === "none" ? "Not in scan, brand notes only" : `Matched: ${esc(l.title)}${l.from === "site" ? " (from the site)" : ""}`}</div>`).join(""); }, 500); });
   $("#vdStyle").addEventListener("change", () => store.set("vdStyle", $("#vdStyle").value));
   $("#vdCreate").addEventListener("click", createAuto);
   const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });

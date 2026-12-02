@@ -117,15 +117,13 @@
           <div class="field vd-style"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
           <div class="field vd-voice"><label for="vdVoice" title="Reelfast has no voice setting: a short voice clause is added to the start of each video's notes">Voice</label><select class="select" id="vdVoice"><option value="both">Voiceover + talking</option><option value="voiceover">Voiceover only</option><option value="none">None</option></select></div>
           <div class="field vd-howmany"><label for="vdCount">How many</label><input class="input" id="vdCount" type="number" min="1" step="1" value="5" inputmode="numeric" title="No upper limit. The products with the fewest videos come first"></div>
-          <div class="field wide"><label for="vdNotes">Extra notes (optional)</label><div><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"><div class="meta">Each video also gets notes from its product + collection + brand defaults.</div></div></div>
         </div>
         <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span></div>
-        <details class="vd-conn" id="vdSpecific">
-          <summary>Add specific links</summary>
-          <div class="fields"><div class="field wide"><label for="vdLinks">Product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea><div class="meta" id="vdLinkHint"></div></div></div>
-          <div class="actions"><button class="btn" type="button" id="vdLinksGo">Create from links</button></div>
-        </details>
       </fieldset>
+      <details class="vd-conn" id="vdExtra">
+        <summary>Extra notes</summary>
+        <div class="fields"><div class="field wide"><label for="vdNotes">Added to every video's notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div></div>
+      </details>
       <details class="vd-conn" id="vdSettings">
         <summary>Settings</summary>
         <div class="fields">
