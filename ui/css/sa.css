@@ -606,3 +606,5 @@ main.page { padding-top: 0; }
 #fVideoNotes { display: contents; }
 #fVideoNotes textarea { width: 100%; resize: vertical; }
 #fVideoNotes .vn-row { align-items: flex-start; margin-bottom: 0.5rem; } #fVideoNotes .vn-row .src-url { flex: 0 0 9rem; padding-top: 0.5rem; } #fVideoNotes .vn-row textarea { flex: 1 1 auto; min-width: 0; }
+#page-videos .vd-form > .fields > .vd-style { flex: 1 1 calc(58.333% - 0.5rem); } #page-videos .vd-form > .fields > .vd-howmany { flex: 1 1 calc(41.667% - 0.5rem); } #page-videos .vd-howmany .input { max-width: 8rem; }
+@media (max-width: 30rem) { #page-videos .vd-form > .fields > .vd-style, #page-videos .vd-form > .fields > .vd-howmany { flex-basis: 100%; } }
