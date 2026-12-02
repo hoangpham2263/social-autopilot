@@ -9,9 +9,9 @@
   },
   "goal": "9:16, about 20 seconds, one clear action in the first second.",
   "wardrobe": "One adult in modest everyday clothing (plain sweater, jeans); no children, no named real people, celebrities or characters; no logos or readable text on clothes.",
-  "fidelity": "Keep the {product} identical to the listing photos (shape, colour, material, size), in focus, no added logo.",
+  "fidelity": "Keep the {product} identical to the listing photos (shape, colour, material, size), in focus, no added logo; it stays fixed in place and keeps the same shape in every scene (no morphing, no extra or missing parts).",
   "scene": "Clean realistic home setting, natural light, stable camera.",
-  "avoid": "Keep hands simple, no close-ups of fine hand detail, no fast action; no price tags, watermarks or text overlays.",
+  "avoid": "Objects stay still unless a person touches them: nothing moves, slides, floats, spins, opens or changes shape on its own. Keep hands simple, no close-ups of fine hand detail, no fast action; no price tags, watermarks or text overlays.",
   "styles": {
     "ugc": "Casual handheld review feel.",
     "unbox": "Unboxing, reveal step by step.",
