@@ -1,4 +1,4 @@
-// src/video-routes.mjs with a fake Reelfast client and a temporary workspace: queue + concurrency, progress, finish + local copy, retry, delete.
+// src/video-routes.mjs (HTTP only; the worker is tested in video-worker.test.mjs) with a fake Reelfast client and a temporary workspace: queue + concurrency, progress, finish + local copy, retry, delete.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, writeFileSync } from 'node:fs';
@@ -53,18 +53,6 @@ test('a failed video can be retried, and delete removes the local copy', async (
   await call('POST', '/api/videos/delete', { id: d.id });
   assert.ok(!existsSync(videoFile(d))); assert.ok(!readIndex().items.some((x) => x.id === d.id));
   await assert.rejects(() => call('POST', '/api/videos/create', { style: 'nope', url: 'https://x.test/z' }), /Unknown style/);
-  routes.stop();
-});
-
-test('a failed video is retried automatically, up to max_retries, then left failed', async () => {
-  const idx = readIndex(); idx.settings.max_retries = 1; saveIndex(idx);
-  const it = readIndex().items.find((x) => x.rf_id === 'RF-102'); assert.ok(it);
-  rows.get('RF-102').status = 'failed'; rows.get('RF-102').error = 'boom';
-  const cur = readIndex(); const x = cur.items.find((y) => y.rf_id === 'RF-102'); x.status = 'running'; x.retries = 0; saveIndex(cur);
-  await routes.tick();
-  let a = readIndex().items.find((y) => y.rf_id === 'RF-102'); assert.equal(a.status, 'running'); assert.equal(a.retries, 1); assert.match(a.note, /Retry 1 of 1|Retry 1[/]1/);
-  rows.get('RF-102').status = 'failed'; await routes.tick();
-  a = readIndex().items.find((y) => y.rf_id === 'RF-102'); assert.equal(a.status, 'failed'); assert.match(a.error, /gave up after 1/);
   routes.stop();
 });
 

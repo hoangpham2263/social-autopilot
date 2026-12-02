@@ -1,5 +1,5 @@
-// Videos (Reelfast product videos): own data, separate from posts. workspace/videos/index.json = every video + the settings;
-// workspace/videos/<brand|adhoc>/<RF-id>/{meta.json, video.mp4}. Nothing here touches workspace/posts, the register or Metricool.
+// The Videos STORE. ONE job: data on disk, no network, no polling. Called by src/video-worker.mjs, src/video-routes.mjs.
+// Reelfast product videos: own data, separate from posts. workspace/videos/<brand|adhoc>/<RF-id>/{meta.json, video.mp4}. Nothing here touches workspace/posts, the register or Metricool.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { workspace } from "./lib.mjs";
@@ -45,3 +45,25 @@ export function brandProducts(root, id) {
     return (j.products || []).filter((p) => p.handle && site).map((p) => ({ title: p.title || p.handle, type: p.type || "", url: `${site}/products/${p.handle}` }));
   } catch { return []; }
 }
+
+// Reelfast connection (workspace/secrets/reelfast.json {base,password}); the password is never returned.
+const RF_BASE = "http://192.168.9.137:8792", RF_PASSWORD = "24682468";
+const rfFile = () => join(workspace, "secrets", "reelfast.json");
+const rfRead = () => { try { return JSON.parse(readFileSync(rfFile(), "utf8")) || {}; } catch { return {}; } };
+export const rfSettings = () => { const c = rfRead(); return { base: String(c.base || RF_BASE).replace(/\/+$/, ""), has_password: !existsSync(rfFile()) || !!c.password }; };
+export function saveRfSettings(b) {
+  const cur = rfRead(), next = { ...cur, base: cur.base || RF_BASE, password: cur.password || RF_PASSWORD };
+  if (b.reelfast_base !== undefined && String(b.reelfast_base).trim() !== "") {
+    const u = String(b.reelfast_base).trim();
+    if (!/^https?:\/\/[^\s/]+[^\s]*$/i.test(u)) throw new Error("The Reelfast address must start with http:// or https://.");
+    next.base = u.replace(/\/+$/, "");
+  }
+  if (b.reelfast_password !== undefined && String(b.reelfast_password) !== "") {
+    const p = String(b.reelfast_password);
+    if (p.length > 200) throw new Error("The password is too long (200 characters at most).");
+    next.password = p;
+  }
+  mkdirSync(dirname(rfFile()), { recursive: true });
+  const tmp = rfFile() + ".tmp"; writeFileSync(tmp, JSON.stringify(next, null, 2)); renameSync(tmp, rfFile());
+}
+
