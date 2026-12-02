@@ -6,7 +6,7 @@ window.createVideosPage = function (ctx) {
   const $ = (s, el = document) => el.querySelector(s);
   const arr = (x) => (Array.isArray(x) ? x : []);
   let data = { items: [], brands: [], styles: [], concurrency: 3, running: 0, queued: 0 };
-  let products = [], picked = new Set(), productBrand = null, timer = null, playing = "", busy = false, pageOn = false;
+  let timer = null, playing = "", busy = false, pageOn = false;
   const STATUS = { queued: ["waiting", "dot-amber", "Waiting"], running: ["waiting", "dot-amber", "Running"], done: ["ok", "dot-green", "Done"], failed: ["error", "dot-red", "Failed"] };
   const POST_STATUS = { needs_caption: "needs caption", ready: "to review", approved: "approved", scheduled: "scheduled", published: "posted", check_failed: "failed checks", rejected: "dropped" };
   const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
@@ -26,42 +26,73 @@ window.createVideosPage = function (ctx) {
 
   function fillForm() {
     const b = $("#vdBrand"), cur = b.value || store.get("vdBrand");
-    b.innerHTML = `<option value="adhoc">Ad hoc (links only)</option>` + az(data.brands, (x) => x.name).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
-    b.value = [...b.options].some((o) => o.value === cur) ? cur : (data.brands[0]?.id || "adhoc");
+    b.innerHTML = `` + az(data.brands, (x) => x.name).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+    b.value = [...b.options].some((o) => o.value === cur) ? cur : (data.brands[0]?.id || "");
     const s = $("#vdStyle"), sc = s.value || store.get("vdStyle");
     s.innerHTML = arr(data.styles).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); s.value = [...s.options].some((o) => o.value === sc) ? sc : "";
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
   }
-  async function loadProducts() {
-    const id = $("#vdBrand").value;
-    if (id === productBrand) return renderProducts();
-    productBrand = id; picked = new Set(); products = [];
-    if (id !== "adhoc") { const r = await getJson(`/api/videos/products?brand=${encodeURIComponent(id)}`).catch(() => null); products = arr(r?.products); }
-    renderProducts();
+  // Auto flow: the brand's website is scanned (all products, by collection); the tool picks the products with the fewest videos.
+  let scanTimer = null, planTimer = null, planSeq = 0, forBrand = "";
+  const brand = () => $("#vdBrand").value, count = () => Math.max(0, Math.floor(Number($("#vdCount").value)) || 0);
+  const scanSay = (t) => { const e = $("#vdScanMsg"); if (e) e.textContent = t || ""; };
+  const dateText = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); };
+  async function scanStatus(auto) {
+    const id = brand(); if (!id) return;
+    const r = await getJson(`/api/videos/scan-status?brand=${encodeURIComponent(id)}`).catch(() => null);
+    if (id !== brand() || !r || r.error) return;
+    const st = r.state || {};
+    $("#vdScan").disabled = !!st.running;
+    if (st.running) {
+      scanSay(st.phase === "collections" ? `Scanning collections ${st.done}/${st.total} · ${st.products} products` : "Scanning products…");
+      clearTimeout(scanTimer); scanTimer = setTimeout(() => scanStatus(false), 1500); return;
+    }
+    if (st.error) scanSay("Scan failed: " + st.error);
+    else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections`); }
+    if (r.scan) { await loadCollections(); return planNow(); }
+    if (auto && !st.error) return startScan();
+    $("#vdNext").innerHTML = `<div class="meta">This brand has not been scanned yet.</div>`;
   }
-  function renderProducts() {
-    const q = $("#vdSearch").value.trim().toLowerCase();
-    const all = products.filter((p) => !q || picked.has(p.url) || (p.title + " " + p.type).toLowerCase().includes(q)), list = all.slice(0, 150);
-    $("#vdProducts").innerHTML = list.map((p) => `<label class="vd-prod"><input type="checkbox" value="${esc(p.url)}"${picked.has(p.url) ? " checked" : ""}><span class="vd-prod-t">${esc(p.title)}</span><span class="meta">${esc(p.type)}</span></label>`).join("")
-      + (all.length > list.length ? `<div class="meta vd-more">Showing ${list.length} of ${all.length} products: type in the search box to narrow.</div>` : "")
-      || `<div class="meta">${productBrand === "adhoc" ? "Ad hoc: paste product links on the right." : products.length ? "No product matches." : "This brand has no product list yet."}</div>`;
-    pickText();
+  async function startScan() {
+    const id = brand(); if (!id) return;
+    scanSay("Scanning products…"); $("#vdScan").disabled = true;
+    const r = await postJson("/api/videos/scan", { brand: id }).catch(() => ({ error: "Lost connection to the app." }));
+    if (r.error) { scanSay(r.error); $("#vdScan").disabled = false; return; }
+    clearTimeout(scanTimer); scanTimer = setTimeout(() => scanStatus(false), 1000);
   }
-  const links = () => $("#vdLinks").value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
-  function pickText() { const n = picked.size + links().length; $("#vdPick").textContent = n ? `${n} selected` : ""; $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video"; }
+  async function loadCollections() {
+    const id = brand(), sel = $("#vdCollection"), cur = sel.value || store.get("vdCollection:" + id) || "all";
+    const r = await getJson(`/api/videos/collections?brand=${encodeURIComponent(id)}`).catch(() => null);
+    if (id !== brand() || !r || r.error) return;
+    sel.innerHTML = arr(r.collections).map((c) => `<option value="${esc(c.handle)}">${esc(c.title)} (${c.products} products · ${c.without_video} without video)</option>`).join("");
+    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
+  }
+  const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(planNow, 400); };
+  async function planNow() {
+    const id = brand(), n = count(), seq = ++planSeq; if (!id) return;
+    $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video";
+    if (!n) { $("#vdNext").innerHTML = ""; return; }
+    const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}`).catch(() => null);
+    if (seq !== planSeq || !r) return;
+    if (r.error) { $("#vdNext").innerHTML = `<div class="meta">${esc(r.error)}</div>`; return; }
+    const list = arr(r.picks), show = list.slice(0, 40);
+    $("#vdNextT").textContent = list.length ? `Next up · ${list.length} video${list.length > 1 ? "s" : ""} (fewest videos first)${r.library_ok === false ? " · Reelfast library not reachable, counts are from this app only" : ""}` : "Next up";
+    $("#vdNext").innerHTML = show.map((p) => `<div class="vd-pick"><span class="vd-pick-t" title="${esc(p.url)}">${esc(p.title)}</span><span class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</span></div>`).join("")
+      + (list.length > show.length ? `<div class="meta">…and ${list.length - show.length} more.</div>` : "") || `<div class="meta">Nothing to pick: every product is waiting, running or unavailable.</div>`;
+  }
+  const links = () => $("#vdLinks").value.split(/s+/).map((x) => x.trim()).filter(Boolean);
 
-  async function create() {
+  async function create(path, payload, ok) {
     if (busy) return;
-    const titles = new Map(products.map((p) => [p.url, p.title]));
-    const items = [...picked].map((url) => ({ url, title: titles.get(url) || "" })).concat(links().map((url) => ({ url, title: "" })));
-    if (!items.length) return ctx.toast("Choose a product or paste a link.", "error");
-    busy = true; const b = $("#vdCreate"); b.disabled = true; say("Creating…");
-    const r = await postJson("/api/videos/create", { brand: $("#vdBrand").value, items, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }).catch(() => ({ error: "Lost connection to the app." }));
-    busy = false; b.disabled = false; say("");
+    busy = true; $("#vdCreate").disabled = true; $("#vdLinksGo").disabled = true; say("Creating…");
+    const r = await postJson(path, payload).catch(() => ({ error: "Lost connection to the app." }));
+    busy = false; $("#vdCreate").disabled = false; $("#vdLinksGo").disabled = false; say("");
     if (r.error) return ctx.toast(r.error, "error");
-    picked = new Set(); $("#vdLinks").value = ""; renderProducts(); apply(r);
+    ok?.(); apply(r); planNow(); loadCollections();
     ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
   }
+  const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }); };
+  const createLinks = () => { const items = links().map((url) => ({ url, title: "" })); if (!items.length) return ctx.toast("Paste at least one product link.", "error"); create("/api/videos/create", { brand: brand(), items, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }, () => { $("#vdLinks").value = ""; }); };
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
   function row(it) {
@@ -101,7 +132,7 @@ window.createVideosPage = function (ctx) {
   function render() {
     const all = arr(data.items), items = all.filter(matches);
     $("#vdCount").textContent = all.length ? (items.length === all.length ? `${all.length} videos` : `${items.length} of ${all.length}`) : "";
-    $("#vdList").innerHTML = items.length ? items.map(row).join("") : `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>No videos yet.</div><div>Choose products above and press Create: each video takes about 12 minutes.</div></div>`;
+    $("#vdList").innerHTML = items.length ? items.map(row).join("") : `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>No videos yet.</div><div>Choose a brand and how many videos, then press Create: each video takes about 12 minutes.</div></div>`;
     say(data.error ? data.error : "");
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
     if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
@@ -150,19 +181,20 @@ window.createVideosPage = function (ctx) {
   $("#vdFind").addEventListener("input", render);
   $("#vdFilter").addEventListener("change", () => { store.set("vdFilter", $("#vdFilter").value); render(); });
   $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) { e.preventDefault(); act(b); } });
-  $("#vdProducts").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; c.checked ? picked.add(c.value) : picked.delete(c.value); pickText(); });
-  $("#vdSearch").addEventListener("input", renderProducts);
-  $("#vdLinks").addEventListener("input", pickText);
-  $("#vdBrand").addEventListener("change", () => { store.set("vdBrand", $("#vdBrand").value); loadProducts(); });
+  $("#vdBrand").addEventListener("change", () => { store.set("vdBrand", brand()); forBrand = brand(); $("#vdCollection").innerHTML = ""; $("#vdNext").innerHTML = ""; scanSay(""); scanStatus(true); });
+  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); planSoon(); });
+  $("#vdCount").addEventListener("input", planSoon);
+  $("#vdScan").addEventListener("click", startScan);
+  $("#vdLinksGo").addEventListener("click", createLinks);
   $("#vdStyle").addEventListener("change", () => store.set("vdStyle", $("#vdStyle").value));
-  $("#vdCreate").addEventListener("click", create);
+  $("#vdCreate").addEventListener("click", createAuto);
   const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
   saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("stall_min", $("#vdStall"));
   { const c = $("#videoChip"); if (c) c.addEventListener("click", () => ctx.go()); }
 
   refresh().then(schedule);
   return {
-    async load() { pageOn = true; await refresh(); fillForm(); loadConn(); await loadProducts(); render(); schedule(); },
+    async load() { pageOn = true; await refresh(); fillForm(); loadConn(); render(); schedule(); if (brand() && forBrand !== brand()) { forBrand = brand(); scanStatus(true); } },
     leave() { pageOn = false; },
   };
 };

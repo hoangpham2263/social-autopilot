@@ -22,11 +22,21 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 |---|---|---|
 | `scripts/reelfast.mjs` | Reelfast client: login, action discovery, list / get / create / retry / download, capacity | worker, routes, CLI |
 | `scripts/videos.mjs` | Store: `workspace/videos` items + index, settings, paths, Reelfast connection file | worker, routes |
+| `scripts/video-products.mjs` | Product scan: ALL products of a brand's website by collection (Shopify /collections + /products.json, sitemap fallback, polite crawler) -> `workspace/videos/<brand>/products.json`; scan state | routes, CLI |
+| `scripts/video-plan.mjs` | Pure: videos per product (library + store, failed ignored), pick the fewest-videos products first, collection stats | routes, CLI |
 | `src/video-worker.mjs` | Background worker: poll, start queued, download, auto-retry + stall healing, event log (no HTTP) | routes |
 | `src/video-routes.mjs` | HTTP routes, request validation, settings routes, mp4 serving (Range) | `src/server.mjs` |
 | `scripts/video-post.mjs` | Videos -> Posts hand-off: ONE post (draft kind `video`) per video, `post_id` in the video meta; no hosting, no network | routes |
 | `scripts/reelfast-cli.mjs` | Command line over the client (no UI, no server) | user / AI / scripts |
 | `ui/js/videos.js` | The Videos page | browser |
+
+## Auto flow (Videos page)
+1. Pick a brand: its website is scanned once (automatically if never scanned; "Scan products" refreshes). Every product gets its collection(s); products without one go to "Uncollected".
+2. Pick Collection (All or one; each shows products and how many have no video), How many (no upper limit), Style, Notes. The tool picks the products: nothing is ticked by hand.
+3. Videos so far per product = Reelfast library rows (done/running/queued, failed NOT counted) + app items the library does not show yet, one RF id counted once. Product identity = lower-case host (no www) + path, no query/hash/slash/collection prefix.
+4. Pick order: fewest videos first (0, then 1, ...), ties by collection order then scan order; products waiting/running in the app and unavailable ones are skipped; a count above the product total goes round again (each pick counts +1).
+5. "Next up" previews the picks (GET /api/videos/plan); Create posts /api/videos/auto into the same queue (concurrency, auto retry, poller unchanged). "Add specific links" (POST /api/videos/create) stays for edge cases.
+CLI: `scan --brand B`, `plan --brand B [--collection C] --count N [--json]`, `auto --brand B [--collection C] --count N [--style S] [--notes T] [--go]` (dry run unless --go; --go creates straight on Reelfast, not in the app queue).
 
 ## Videos -> Posts hand-off
 The video library stays separate; a video enters the posting flow only through ONE explicit step.

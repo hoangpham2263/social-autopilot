@@ -110,17 +110,24 @@
     </details>
     <div class="fields">
       <div class="field"><label for="vdBrand">Brand</label><select class="select" id="vdBrand"></select></div>
+      <div class="field"><label for="vdCollection">Collection</label><select class="select" id="vdCollection"></select></div>
+      <div class="field"><label for="vdCount">How many videos</label><input class="input" id="vdCount" type="number" min="1" step="1" value="5" inputmode="numeric" title="No upper limit. The products with the fewest videos come first"></div>
       <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
-      <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div>
-      <div class="field"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div>
-      <div class="field"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div>
       <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
     </div>
     <div class="fields">
-      <div class="field wide"><label for="vdSearch">Products</label><input class="input" id="vdSearch" type="search" placeholder="Search the brand's products"><div class="vd-products" id="vdProducts"></div></div>
-      <div class="field wide"><label for="vdLinks">Or paste product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea></div>
+      <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div>
+      <div class="field"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div>
+      <div class="field"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div>
     </div>
-    <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create video</span></button><span class="meta" id="vdPick"></span></div>
+    <div class="actions"><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span></div>
+    <div class="vd-next"><div class="meta" id="vdNextT">Next up</div><div id="vdNext"></div></div>
+    <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><span class="meta" id="vdPick"></span></div>
+    <details class="vd-conn" id="vdSpecific">
+      <summary>Add specific links</summary>
+      <div class="fields"><div class="field wide"><label for="vdLinks">Product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea></div></div>
+      <div class="actions"><button class="btn" type="button" id="vdLinksGo">Create from links</button></div>
+    </details>
     <div class="vd-bar">
       <input id="vdFind" class="input" type="search" placeholder="Find by RF code, product, brand or style" aria-label="Find a video">
       <select id="vdFilter" class="select" aria-label="Status filter"><option value="">All</option><option value="running">Running (incl. waiting)</option><option value="done">Done</option><option value="failed">Failed</option></select>
