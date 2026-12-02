@@ -27,7 +27,7 @@ function saveScan(brand, data) { const f = productsFile(brand); mkdirSync(dirnam
 // Product handles of one Shopify collection: /collections/<h>/products.json, 250 per page, patient on 429.
 async function collectionHandles(c, handle, { retryWaits, sleep }) {
   const out = [];
-  for (let page = 1; page <= 40; page++) {
+  for (let page = 1; ; page++) { // no page cap: it stops on a short or empty page
     const url = `/collections/${encodeURIComponent(handle)}/products.json?limit=250&page=${page}`;
     const r = await retryLimited(c, await c.get(url, { count: false }), url, retryWaits, sleep);
     if (!r?.ok) { if (page === 1) return null; break; }
@@ -43,7 +43,7 @@ export async function scanBrandProducts(brand, { site, fetchImpl, delayMs = 800,
   const c = createCrawler({ site, fetchImpl, delayMs, maxPages: 100000, sleep });
   await c.init();
   progress({ phase: "products", done: 0, total: 0, products: 0 });
-  const found = await crawlProducts(c, { maxApiPages: 40, retryWaits, sleep });
+  const found = await crawlProducts(c, { maxApiPages: Number.MAX_SAFE_INTEGER, retryWaits, sleep });
   if (!found.products.length) throw new Error("No products were found on the website (is it a shop, and is it public?).");
   const byHandle = new Map(found.products.map((p) => [p.handle, { key: productKey(p.url), url: p.url, handle: p.handle, title: p.title || p.handle, type: p.type || "", image: p.image || "", available: p.available, collections: [] }]));
   const collections = [], colList = found.collections.filter((x) => x.handle);
