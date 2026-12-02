@@ -70,7 +70,7 @@ test('to-post with a good caption is ready; Approve writes the register entry wi
   const cat = JSON.parse(fs.readFileSync(file, 'utf8'));
   const p = cat.posts.find((x) => x.id === f.brand_post.id);
   assert.equal(p.video, 'video.mp4'); assert.equal(p.facebook_post_type, 'REEL'); assert.equal(p.status, 'approved'); assert.equal(p.image, undefined);
-  assert.equal(p.source.rf_id, it.rf_id);
+  assert.match(p.source, /^social-autopilot /); assert.equal(p.video_source.rf_id, it.rf_id);
   assert.ok(fs.existsSync(path.join(ws, 'posts', 'testbrand', p.folder, 'video.mp4')));
   assert.equal(postOf(row(it)).post, p.id);
   // Hosting is mocked: the host step would write video_url; planning (payload, a dry print) then builds a Reel for facebook + instagram.
