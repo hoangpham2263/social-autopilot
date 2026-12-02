@@ -21,8 +21,7 @@ window.createVideosReview = function (ctx) {
   const tip = (it) => [it.stage && `Stage: ${it.stage}`, it.eta_min != null && it.status === "running" && `About ${it.eta_min} min left`, it.retries && `Retried ${it.retries}x`, ...arr(it.events).map((e) => `${(e.at || "").slice(11, 16)} ${e.text}`), it.error].filter(Boolean).join("\n");
   const mediaOf = (it) => {
     const pct = Math.max(0, Math.min(100, Math.round(it.progress || 0))), local = it.status === "done" && it.local;
-    const zoom = local ? `<button class="btn vd-zoom" type="button" data-vd="zoom" data-id="${esc(it.id)}" title="Open large (Enter)" aria-label="Open large">${icon("maximize", "ico")}</button>` : "";
-    if (local) return `<video class="vd-vid" preload="metadata" muted playsinline src="/api/videos/file?id=${encodeURIComponent(it.id)}#t=0.1"></video><span class="vd-play" aria-hidden="true">${icon("play", "ico")}</span>${zoom}`;
+    if (local) return `<video class="vd-vid" preload="metadata" muted playsinline src="/api/videos/file?id=${encodeURIComponent(it.id)}#t=0.1"></video><span class="vd-play" aria-hidden="true">${icon("play", "ico")}</span>`;
     const text = it.status === "queued" ? "Waiting" : it.status === "running" ? `Running ${pct}%` : it.status === "failed" ? "Failed" : "Not downloaded yet";
     const err = it.status === "failed" && it.error ? `<span class="vd-err">${esc(String(it.error).split(/\r?\n/)[0].slice(0, 120))}</span>` : "";
     const bar = it.status === "running" ? `<div class="progress warn" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : "";
@@ -126,22 +125,17 @@ window.createVideosReview = function (ctx) {
     if (!open && k === "Enter" && !onCtl) { if (sel) { e.preventDefault(); openLarge(sel); } return; }
     if ((k === "a" || k === "A") && id) { e.preventDefault(); return act("approve", id); }
     if ((k === "d" || k === "D") && id) { e.preventDefault(); return act("drop", id); }
-    if (k === " " && !onCtl && id) { e.preventDefault(); return open ? togglePlay($(".preview-panel video")) : togglePlay($(`.vd-tile[data-id="${CSS.escape(id)}"] video`)); }
+    if (k === " " && !onCtl && open && id) { e.preventDefault(); return togglePlay($(".preview-panel video")); }
   });
 
-  // ---- playing: one video at a time; a click on the picture plays it inline with native controls ----
-  function togglePlay(v) {
-    if (!v) return;
-    if (v.paused) { v.controls = true; v.muted = false; v.play().catch(() => {}); } else v.pause();
-  }
-  list().addEventListener("play", (e) => { for (const v of list().querySelectorAll("video")) if (v !== e.target) v.pause(); const c = e.target.closest(".vd-tile"); if (c) { c.classList.add("is-playing"); select(c.dataset.id); } }, true);
-  list().addEventListener("pause", (e) => { e.target.closest(".vd-tile")?.classList.remove("is-playing"); }, true);
+
+  // Space in the open preview plays / pauses its video.
+  function togglePlay(v) { if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause(); }
 
   // ---- actions ----
   async function act(kind, id) {
     const it = byId(id); if (!it) return;
     if (kind === "gopost") return ctx.openPost?.(id);
-    if (kind === "zoom") return openLarge(id);
     const local = it.status === "done" && it.local;
     if (kind === "approve") { if (!local || it.post) return toast(it.post ? "Already approved." : it.status !== "done" ? "The video is not done yet." : "Download the video first.", "error"); }
     if (kind === "retry" && it.status !== "failed") return;
@@ -170,7 +164,7 @@ window.createVideosReview = function (ctx) {
       title: (x) => { const it = get(x); return `${esc(it.rf_id || "Video")} · ${esc(it.product_title || "")}`; },
       items: ids, index: i,
       renderMedia: (x) => { largeId = x; select(x); const it = get(x); return it.local ? `<video class="vd-big" controls autoplay playsinline src="/api/videos/file?id=${encodeURIComponent(x)}"></video>` : `<div class="meta">${it.id ? "This video is not downloaded." : "This video was dropped."}</div>`; },
-      renderDetails: (x) => { const it = get(x), [st, label] = STATUS[it.status] || ["", ""]; return `<div class="vd-det"><div><span class="status-text" data-state="${st}">${label}</span></div><div class="meta">${esc(it.brand_name || it.brand || "")} · ${esc(ctx.styleName(it.style))} · ${esc(when(it.created))}${it.duration_s ? " · " + Math.round(it.duration_s) + " s" : ""}</div>${it.post ? `<div class="meta">Post: ${esc(it.post.post || it.post.id)} · ${esc(POST_STATUS[it.post.status] || it.post.status)}</div>` : ""}<div class="meta">${esc(it.product_url || "")}</div></div>`; },
+      renderDetails: (x) => { const it = get(x), [st, label] = STATUS[it.status] || ["", ""]; return `<div class="vd-det"><div><span class="status-text" data-state="${st}">${label}</span></div><div class="meta">${esc(it.brand_name || it.brand || "")} · ${esc(ctx.styleName(it.style))} · ${esc(when(it.created))}${it.duration_s ? " · " + Math.round(it.duration_s) + " s" : ""}</div>${it.post ? `<div class="meta">Post: ${esc(it.post.post || it.post.id)} · ${esc(POST_STATUS[it.post.status] || it.post.status)}</div>` : ""}${it.notes ? `<div class="meta" title="Notes sent to Reelfast">Notes: ${esc(it.notes)}</div>` : ""}<div class="meta">${it.product_url ? `<a href="${esc(it.product_url)}" target="_blank" rel="noopener">${esc(it.product_title || it.product_url)}</a>` : ""}</div></div>`; },
       actions: (x) => { const it = get(x), local = it.status === "done" && it.local, b = (k, t, on) => `<button class="btn" type="button" data-vd="${k}" data-vdp="${x}"${on ? "" : " disabled"}>${t}</button>`; return b("approve", "Approve (A)", local && !it.post) + b("drop", "Drop (D)", !!it.id) + (local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(x)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">Download</a>` : ""); },
       onClose: () => { large = null; largeParts = null; const c = list().querySelector(`.vd-tile[data-id="${CSS.escape(sel)}"]`); if (c) c.focus({ preventScroll: true }); },
     };
@@ -184,9 +178,8 @@ window.createVideosReview = function (ctx) {
     const card = e.target.closest(".vd-tile"); if (!card) { if (e.target.closest("[data-vd=more]")) { shown += SHOW; render(); } return; }
     const b = e.target.closest("[data-vd]");
     if (b) { if (b.dataset.vd === "download") { select(card.dataset.id); return; } e.preventDefault(); select(card.dataset.id); act(b.dataset.vd, b.dataset.id || card.dataset.id); return; }
-    select(card.dataset.id, !e.target.closest("video"));
-    const v = e.target.closest(".vd-media") && $("video", card);
-    if (v && !(v.controls && e.target === v)) togglePlay(v); // with the native controls on, the video handles its own clicks
+    select(card.dataset.id, true);
+    const it = byId(card.dataset.id); if (it && it.status === "done" && it.local) openLarge(it.id); // like a post card: the click opens the large preview
   });
   $("#vdFind").addEventListener("input", render);
   return { render };
