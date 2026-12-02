@@ -559,3 +559,9 @@ main.page { padding-top: 0; }
 /* the page's one primary action is a filled button in the page hue; destructive/positive tints live with the button rules above */
 .view .btn.primary:not([data-variant]), .view #prRunNow:not([data-variant]) { background-color: color-mix(in srgb, var(--pg, var(--primary)) 68%, black); background-image: none; color: #fff; }
 .view .btn.primary:not([data-variant]):hover:not(:disabled), .view #prRunNow:hover:not(:disabled) { background-color: color-mix(in srgb, var(--pg, var(--primary)) 58%, black); background-image: none; filter: none; }
+/* Videos: progress bar and its status text on ONE line (error text, when there is one, goes under both) */
+#page-videos .vd-prog { display: grid; grid-template-columns: minmax(6rem, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; }
+#page-videos .vd-prog > .progress { grid-column: 1; }
+#page-videos .vd-prog > .meta { grid-column: 2; white-space: nowrap; min-width: 0; }
+#page-videos .vd-prog > :not(.progress):not(.meta) { grid-column: 1 / -1; }
+#page-videos .vd-prog > .meta:first-child { grid-column: 1 / -1; }
