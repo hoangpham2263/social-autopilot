@@ -64,7 +64,7 @@
     <main class="page" id="page">
   <section class="view" id="page-overview" hidden>
     <div class="stack">
-    <section class="page-header"><div><h1>Overview</h1></div><div class="page-actions"><button class="btn" type="button" id="ovScanAll" title="Scan every brand that is Outdated, one after the other"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan all outdated</button><button class="btn primary" type="button" id="ovAddBrand" title="Create a brand from the CORE templates and run its first scan"><svg data-icon="plus" class="ico" aria-hidden="true"></svg>Add brand</button></div></section>
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="layoutDashboard" class="ico"></svg></span>Overview</h1></div><div class="page-actions"><button class="btn" type="button" id="ovScanAll" title="Scan every brand that is Outdated, one after the other"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan all outdated</button><button class="btn primary" type="button" id="ovAddBrand" title="Create a brand from the CORE templates and run its first scan"><svg data-icon="plus" class="ico" aria-hidden="true"></svg>Add brand</button></div></section>
     <div id="ovStats"></div>
     <section class="card plats"><header><h2>Research</h2></header><section><div class="plat-row" id="ovPlat"></div></section></section>
     <section class="card plats"><header><h2>Publish</h2></header><section><div class="plat-row" id="ovPub"></div></section></section>
@@ -76,7 +76,7 @@
   </section>
 
   <section class="view" id="page-store" hidden>
-    <section class="page-header"><div><h1>Library</h1></div></section>
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="images" class="ico"></svg></span>Library</h1></div></section>
     <div class="fields">
       <div class="field"><label for="resBrand">Brand</label><select class="select" id="resBrand"></select></div>
       <div class="field auto"><span class="label">Show</span><span class="segmented" id="resStatus" role="group" aria-label="Show"></span></div>
@@ -87,7 +87,7 @@
   </section>
 
   <section class="view" id="page-posts" hidden>
-    <section class="page-header"><div><h1>Posts</h1></div></section>
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="fileText" class="ico"></svg></span>Posts</h1></div></section>
     <div class="fields">
       <div class="field"><label for="drBrand">Brand</label><select class="select" id="drBrand"><option value="">All</option></select></div>
       <div class="field auto"><span class="label">Show</span><span class="segmented" id="drState" role="group" aria-label="Show"></span></div>
@@ -99,7 +99,7 @@
   </section>
 
   <section class="view" id="page-videos" hidden>
-    <section class="page-header"><div><h1>Videos</h1></div><div class="page-actions"><span class="meta" id="vdMsg" role="status"></span></div></section>
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="clapperboard" class="ico"></svg></span>Videos</h1></div><div class="page-actions"><span class="meta" id="vdMsg" role="status"></span></div></section>
     <details class="vd-conn" id="vdConn">
       <summary>Reelfast connection</summary>
       <div class="fields">
@@ -130,7 +130,7 @@
   </section>
 
   <section class="view" id="page-log" hidden>
-    <section class="page-header"><div><h1>Log</h1></div></section>
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="history" class="ico"></svg></span>Log</h1></div></section>
     <div class="fields">
       <div class="field"><label for="lgBrand">Brand</label><select class="select" id="lgBrand"><option value="">All</option></select></div>
       <div class="field auto"><span class="label">Mode</span><span class="segmented" id="lgMode" role="group" aria-label="Mode"></span></div>
@@ -139,7 +139,7 @@
   </section>
 
   <section class="view" id="page-run" hidden>
-    <section class="page-header"><div><h1>Run</h1></div><div class="page-actions">
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="play" class="ico"></svg></span>Run</h1></div><div class="page-actions">
       <span class="meta" id="prMsg" role="status"></span>
       <button class="btn" type="button" id="prStop" title="Stop the run started from this app" hidden><svg data-icon="square" class="ico" aria-hidden="true"></svg>Stop</button>
       <button class="btn" type="button" id="prResume" disabled><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Continue</button>
@@ -188,7 +188,7 @@
   </section>
 
   <section class="view" id="page-settings" hidden>
-    <section class="page-header"><div><h1>Settings</h1></div></section>
+    <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="settings" class="ico"></svg></span>Settings</h1></div></section>
     <section class="card"><header><h2>Model Claude<span class="meta" id="aiMsg" role="status"></span></h2></header><section>
       <div class="fgrid"><div class="fld"><label for="aiClModel">Model</label><select class="select" id="aiClModel"></select></div><div class="fld"><label for="aiClEffort">Reasoning effort</label><select class="select" id="aiClEffort"></select></div><div class="fld full" id="aiClOtherBox" hidden><label for="aiClOther">Model ID</label><input type="text" id="aiClOther" maxlength="60" placeholder="claude-opus-5-5" spellcheck="false"></div></div>
     </section></section>
@@ -1845,7 +1845,7 @@
 
   // ----- Posts: image(s), automatic checks, hosted image, Metricool; optional "Drop" before written -----
   const STATUS_TEXT = { ready: "To review", approved: "Approved", published: "Posted", scheduled: "Scheduled", check_failed: "Failed checks", rejected: "Dropped", needs_prompt: "Making", needs_caption: "Making", generating: "Making", image_failed: "Image failed", preparing: "Making" };
-  const STATUS_COLOR = { ready: "waiting", approved: "ok", rejected: "", image_failed: "error", check_failed: "error" };
+  const STATUS_COLOR = { ready: "waiting", approved: "info", rejected: "", image_failed: "error", check_failed: "error" };
   const MC = (d) => d.brand_post?.metricool;
   // The live Metricool ids of a post (scheduled/published, not an old draft): on Metricool, never sent again.
   function liveIds(bp) { return arr(bp?.metricool_sent).filter((m) => m.id && !m.draft); }
@@ -1955,7 +1955,7 @@
       const fail = failedOf(d), review = drState === "review" && !fail, live = liveIds(d.brand_post)[0];
       // Scheduled: "On Metricool" + its time (VN first, ET in brackets); Approved: "Waiting to send".
       const bad = unhosted(d), hostTag = bad ? `<span class="status-text" data-state="error" title="${esc(d.brand_post.host_error)}">Image not in repo</span>` : "";
-      const badge = hostTag + (drState === "scheduled" ? `<span class="status-text" data-state="ok" title="Scheduled on Metricool (id ${esc(live?.id || "—")}); never sent again">On Metricool</span>` : drState === "approved" ? `<span class="status-text" data-state="waiting" title="Approved, not on Metricool yet: the next Publish approved sends it">Waiting to send</span>` : "");
+      const badge = hostTag + (drState === "scheduled" ? `<span class="status-text" data-state="sched" title="Scheduled on Metricool (id ${esc(live?.id || "—")}); never sent again">On Metricool</span>` : drState === "approved" ? `<span class="status-text" data-state="info" title="Approved, not on Metricool yet: the next Publish approved sends it">Waiting to send</span>` : drState === "posted" ? `<span class="status-text" data-state="ok">Posted</span>` : review ? `<span class="status-text" data-state="waiting">To review</span>` : "");
       const posted = drState === "posted" && liveIds(d.brand_post)[0];
       const when = live && drState === "scheduled" ? vnEt(live.publication, live.timezone) : posted ? `Posted ${vnEt(posted.publication, posted.timezone)}` : drState === "approved" ? "Not on Metricool yet" : "";
       return tile({ id: d.id, img: draftThumb(d), video: d.kind === "video" ? d.video : "", title: titleOf(d), idHtml: idRow(d.id),

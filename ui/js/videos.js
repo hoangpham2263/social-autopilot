@@ -7,7 +7,7 @@ window.createVideosPage = function (ctx) {
   const arr = (x) => (Array.isArray(x) ? x : []);
   let data = { items: [], brands: [], styles: [], concurrency: 3, running: 0, queued: 0 };
   let products = [], picked = new Set(), productBrand = null, timer = null, playing = "", busy = false, pageOn = false;
-  const STATUS = { queued: ["waiting", "dot-amber", "Waiting"], running: ["", "dot-amber", "Running"], done: ["ok", "dot-green", "Done"], failed: ["error", "dot-red", "Failed"] };
+  const STATUS = { queued: ["waiting", "dot-amber", "Waiting"], running: ["waiting", "dot-amber", "Running"], done: ["ok", "dot-green", "Done"], failed: ["error", "dot-red", "Failed"] };
   const POST_STATUS = { needs_caption: "needs caption", ready: "to review", approved: "approved", scheduled: "scheduled", published: "posted", check_failed: "failed checks", rejected: "dropped" };
   const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
   const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
@@ -68,7 +68,7 @@ window.createVideosPage = function (ctx) {
     const [cls, dot, label] = STATUS[it.status] || ["", "dot-amber", it.status];
     const pct = Math.max(0, Math.min(100, Math.round(it.progress || 0)));
     const eta = it.status === "running" ? (it.eta_min != null ? ` · about ${it.eta_min} min left` : "") : "";
-    const bar = it.status === "queued" ? "" : `<div class="progress ${it.status === "done" ? "done" : it.status === "failed" ? "fail" : ""}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>`;
+    const bar = it.status === "queued" ? "" : `<div class="progress ${it.status === "done" ? "done" : it.status === "failed" ? "fail" : "warn"}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>`;
     const acts = [];
     if (it.status === "done" && it.local) acts.push(`<button class="btn" type="button" data-vd="play" data-id="${esc(it.id)}">${icon("play", "ico")}${playing === it.id ? "Hide" : "Play"}</button><a class="btn" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">${icon("download", "ico")}Download</a>`);
     if (it.status === "done" && !it.local) acts.push(`<button class="btn" type="button" data-vd="fetch" data-id="${esc(it.id)}">${icon("download", "ico")}Download to this computer</button>`);
@@ -76,7 +76,7 @@ window.createVideosPage = function (ctx) {
     if (it.status === "done" && it.local && !it.post) acts.push(`<button class="btn" type="button" data-vd="topost" data-id="${esc(it.id)}" title="Create ONE post for this video on the Posts page (caption, approve, Metricool Reel)">${icon("fileText", "ico")}Create post</button>`);
     acts.push(`<button class="btn" type="button" data-vd="del" data-id="${esc(it.id)}" title="Removes this row and the local copy; Reelfast keeps its own">${icon("trash2", "ico")}Delete local</button>`);
     const title = it.product_title || it.product_url.replace(/^https?:\/\/(www\.)?/, "");
-    return `<div class="vd-row" data-id="${esc(it.id)}">
+    return `<div class="vd-row" data-st="${esc(it.status)}" data-id="${esc(it.id)}">
       <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
         <div class="meta"${it.events?.length ? ` title="${esc(it.events.map((e) => (e.at || "").slice(11, 16) + " " + e.text).join("\n"))}"` : ""}>${esc(it.rf_id || "not started")}${it.retries ? ` (retried ${it.retries}x)` : ""}${it.post ? ` · <a href="#" data-vd="gopost" data-id="${esc(it.post.id)}" title="Open on the Posts page">Post: ${esc(it.post.post || it.post.id)} (${esc(POST_STATUS[it.post.status] || it.post.status)})</a>` : ""} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
       <div class="vd-prog">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%${it.stage ? " · " + esc(it.stage) : ""}${eta}` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
