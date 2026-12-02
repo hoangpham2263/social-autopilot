@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/css/pw-toggle.css">
 <script src="/js/icons-sa.js"></script>
 <script src="/js/skill-scan.js"></script>
+<script src="/js/videos.js"></script>
 <script src="/core/assets/hub.js" defer></script>
 <script src="/vendor/basecoat-all-1.3.0.min.js" defer></script>
 <script src="/js/shell.js" defer></script>
@@ -28,6 +29,7 @@
         <a href="#" class="nav-link" data-page="overview" title="Overview"><svg data-icon="layoutDashboard" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Overview</span></a>
         <a href="#" class="nav-link" data-page="store" title="Library"><svg data-icon="images" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Library</span></a>
         <a href="#" class="nav-link" data-page="posts" title="Posts"><svg data-icon="fileText" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Posts</span></a>
+        <a href="#" class="nav-link" data-page="videos" title="Videos"><svg data-icon="clapperboard" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Videos</span></a>
       </div></div>
       <div><p class="nav-label">Run</p><div class="nav-list">
         <a href="#" class="nav-link" data-page="run" title="Run"><svg data-icon="play" class="nav-icon" aria-hidden="true"></svg><span class="nav-text truncate">Run</span></a>
@@ -45,6 +47,7 @@
       <button class="hc desk-only" id="collapse" type="button" aria-label="Collapse menu" title="Collapse menu"><svg data-icon="panelLeftClose" aria-hidden="true"></svg></button>
       <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="controls">
+        <button type="button" class="hc run-chip" id="videoChip" hidden title="Open Videos"><span class="run-dot" aria-hidden="true"></span><span class="run-chip-t"></span></button>
         <button type="button" class="hc run-chip" id="runLockPill" data-page-go="run" hidden><span class="run-dot" aria-hidden="true"></span><span class="run-chip-t"></span></button>
         <button class="hc has-text" id="ovSync" type="button" data-runlock-head title="Read the brand list from Metricool"><svg data-icon="refresh" aria-hidden="true"></svg><span class="lbl">Sync Metricool</span></button>
         <button class="hc t-theme" id="theme" type="button" title="Theme" aria-label="Theme"><svg data-icon="sun" aria-hidden="true"></svg></button>
@@ -93,6 +96,22 @@
     <div class="meta" id="drHostBar" hidden></div>
     <div class="redo-bar" id="drRedoBar" hidden></div>
     <div id="draftList"></div>
+  </section>
+
+  <section class="view" id="page-videos" hidden>
+    <section class="page-header"><div><h1>Videos</h1></div><div class="page-actions"><span class="meta" id="vdMsg" role="status"></span></div></section>
+    <div class="fields">
+      <div class="field"><label for="vdBrand">Brand</label><select class="select" id="vdBrand"></select></div>
+      <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
+      <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" max="24" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait"></div>
+      <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
+    </div>
+    <div class="fields">
+      <div class="field wide"><label for="vdSearch">Products</label><input class="input" id="vdSearch" type="search" placeholder="Search the brand's products"><div class="vd-products" id="vdProducts"></div></div>
+      <div class="field wide"><label for="vdLinks">Or paste product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea></div>
+    </div>
+    <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create video</span></button><span class="meta" id="vdPick"></span></div>
+    <div id="vdList"></div>
   </section>
 
   <section class="view" id="page-log" hidden>
@@ -232,7 +251,7 @@
   // Run lock: while a run started from the app is active (arState.active), writes except Stop/progress/log are refused here too (setRunLock below).
   const RUN_LOCK_MSG = "A run is active: wait for it to finish or press Stop";
   let runLocked = false;
-  const runBlocked = (url, data) => data !== undefined && runLocked && !/^\/api\/(agent-run\/stop|client-error|progress|setup-login|settings|setup|host-check)/.test(url);
+  const runBlocked = (url, data) => data !== undefined && runLocked && !/^\/api\/(agent-run\/stop|client-error|progress|setup-login|settings|setup|host-check|videos)/.test(url);
   const call = (url, data) => runBlocked(url, data) ? Promise.resolve({ error: RUN_LOCK_MSG }) : fetch(url, data === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json", "x-sa-token": document.querySelector('meta[name="sa-token"]')?.content || "" }, body: JSON.stringify(data) }).then((r) => r.json());
   const getJson = (url) => call(url);
   const postJson = (url, data) => call(url, data);
@@ -241,6 +260,7 @@
   const thumb = (p, w = 256) => `/thumb?path=${encodeURIComponent(p)}&w=${w}`; // small cached copy for cards and lists (server falls back to the original)
   const thumbImg = (p, cls, w = 256, alt = "") => `<img class="${cls}" loading="lazy" decoding="async" width="${w}" height="${w}" src="${thumb(p, w)}" srcset="${thumb(p, w)} ${w}w, ${thumb(p, w * 2)} ${w * 2}w" sizes="(max-width: 640px) 50vw, ${w}px" alt="${alt}">`;
   const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const VD = window.createVideosPage({ esc, getJson, postJson, icon: (n, c) => icon(n, c), toast: (t, k) => toast(t, k), store, az, go: () => show("videos") }); // Videos page + header chip (ui/js/videos.js)
   const offline = { error: "Lost connection to the app." };
   const RESTART = "Restart the app to load the update (Reload, top right).";
   // A short error in the page, the long one in its tooltip.
@@ -250,12 +270,13 @@
   const safely = (where, fn) => async (...a) => { try { return await fn(...a); } catch (e) { postJson("/api/client-error", { message: `${where}: ${e.message}`, stack: e.stack || "" }).catch(() => {}); const box = $(where); if (box) box.innerHTML = `<div class="bad-text" title="${esc(e.message)}">${RESTART}</div>`; } };
 
   // ----- tabs -----
-  const pages = ["overview", "store", "posts", "log", "run", "settings", "brand"];
+  const pages = ["overview", "store", "posts", "videos", "log", "run", "settings", "brand"];
   let curBrandId = "";
   $("#home").onclick = (e) => { e.preventDefault(); show("overview"); };
   function show(page) {
     if (!pages.includes(page)) page = "overview";
     for (const p of pages) $(`#page-${p}`).hidden = p !== page;
+    if (page !== "videos") VD.leave();
     $(`#page-${page}`).append($("#appFoot")); // footer sits after the page content, not pinned to the window
     for (const b of $$("#tabs .nav-link")) { if (b.dataset.page === (page === "brand" ? "overview" : page)) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     store.set("page", page === "brand" ? "overview" : page);
@@ -264,7 +285,7 @@
     try { window.saSetPh?.(); } catch {}
     // The address keeps the place: ?page=<page> (and &brand=<id> on a brand page), so a reload or a shared link comes back to the same view.
     { const q = new URLSearchParams(); q.set("page", page); if (page === "brand" && curBrandId) q.set("brand", curBrandId); history.replaceState(null, "", location.pathname + "?" + q); }
-    ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
+    ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, videos: () => VD.load(), log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
   }
   // --topbar-h = the measured top bar (sticky offsets read it); --ph-h = the sticky page header of the page shown (0 when static), so a
   // sticky filter bar sits right under it (kit: top = --topbar-h + --ph-h).

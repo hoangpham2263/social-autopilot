@@ -1,0 +1,122 @@
+// The Videos page (Reelfast product videos) and its header chip. Everything goes through /api/videos/* (src/video-routes.mjs).
+// Not a Run: no run lock. window.createVideosPage({ esc, getJson, postJson, icon, toast, store, az, go }) -> { load }.
+window.createVideosPage = function (ctx) {
+  const { esc, getJson, postJson, store, az } = ctx;
+  const icon = ctx.icon || (() => "");
+  const $ = (s, el = document) => el.querySelector(s);
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  let data = { items: [], brands: [], styles: [], concurrency: 3, running: 0, queued: 0 };
+  let products = [], picked = new Set(), productBrand = null, timer = null, playing = "", busy = false, pageOn = false;
+  const STATUS = { queued: ["waiting", "dot-amber", "Waiting"], running: ["", "dot-amber", "Running"], done: ["ok", "dot-green", "Done"], failed: ["error", "dot-red", "Failed"] };
+  const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
+  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+
+  // Header chip: "Videos · N running", on every page, only while something runs or waits.
+  function chip() {
+    const c = $("#videoChip"); if (!c) return;
+    const n = data.running + data.queued;
+    c.hidden = !n;
+    $(".run-chip-t", c).textContent = `Videos · ${data.running} running${data.queued ? ` · ${data.queued} waiting` : ""}`;
+  }
+  const apply = (r) => { if (r && !r.error) { data = { ...data, ...r }; chip(); if (pageOn) render(); } return r; };
+  async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
+  // 20 s on any page for the chip, 8 s while the page is open.
+  function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
+
+  function fillForm() {
+    const b = $("#vdBrand"), cur = b.value || store.get("vdBrand");
+    b.innerHTML = `<option value="adhoc">Ad hoc (links only)</option>` + az(data.brands, (x) => x.name).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+    b.value = [...b.options].some((o) => o.value === cur) ? cur : (data.brands[0]?.id || "adhoc");
+    const s = $("#vdStyle"), sc = s.value || store.get("vdStyle");
+    s.innerHTML = arr(data.styles).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); s.value = [...s.options].some((o) => o.value === sc) ? sc : "";
+    if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
+  }
+  async function loadProducts() {
+    const id = $("#vdBrand").value;
+    if (id === productBrand) return renderProducts();
+    productBrand = id; picked = new Set(); products = [];
+    if (id !== "adhoc") { const r = await getJson(`/api/videos/products?brand=${encodeURIComponent(id)}`).catch(() => null); products = arr(r?.products); }
+    renderProducts();
+  }
+  function renderProducts() {
+    const q = $("#vdSearch").value.trim().toLowerCase();
+    const all = products.filter((p) => !q || picked.has(p.url) || (p.title + " " + p.type).toLowerCase().includes(q)), list = all.slice(0, 150);
+    $("#vdProducts").innerHTML = list.map((p) => `<label class="vd-prod"><input type="checkbox" value="${esc(p.url)}"${picked.has(p.url) ? " checked" : ""}><span class="vd-prod-t">${esc(p.title)}</span><span class="meta">${esc(p.type)}</span></label>`).join("")
+      + (all.length > list.length ? `<div class="meta vd-more">Showing ${list.length} of ${all.length} products: type in the search box to narrow.</div>` : "")
+      || `<div class="meta">${productBrand === "adhoc" ? "Ad hoc: paste product links on the right." : products.length ? "No product matches." : "This brand has no product list yet."}</div>`;
+    pickText();
+  }
+  const links = () => $("#vdLinks").value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
+  function pickText() { const n = picked.size + links().length; $("#vdPick").textContent = n ? `${n} selected` : ""; $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video"; }
+
+  async function create() {
+    if (busy) return;
+    const titles = new Map(products.map((p) => [p.url, p.title]));
+    const items = [...picked].map((url) => ({ url, title: titles.get(url) || "" })).concat(links().map((url) => ({ url, title: "" })));
+    if (!items.length) return ctx.toast("Choose a product or paste a link.", "error");
+    busy = true; const b = $("#vdCreate"); b.disabled = true; say("Creating…");
+    const r = await postJson("/api/videos/create", { brand: $("#vdBrand").value, items, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }).catch(() => ({ error: "Lost connection to the app." }));
+    busy = false; b.disabled = false; say("");
+    if (r.error) return ctx.toast(r.error, "error");
+    picked = new Set(); $("#vdLinks").value = ""; renderProducts(); apply(r);
+    ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
+  }
+
+  const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
+  function row(it) {
+    const [cls, dot, label] = STATUS[it.status] || ["", "dot-amber", it.status];
+    const pct = Math.max(0, Math.min(100, Math.round(it.progress || 0)));
+    const eta = it.status === "running" ? (it.eta_min != null ? ` · about ${it.eta_min} min left` : "") : "";
+    const bar = it.status === "queued" ? "" : `<div class="progress ${it.status === "done" ? "done" : it.status === "failed" ? "fail" : ""}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>`;
+    const acts = [];
+    if (it.status === "done" && it.local) acts.push(`<button class="btn" type="button" data-vd="play" data-id="${esc(it.id)}">${icon("play", "ico")}${playing === it.id ? "Hide" : "Play"}</button><a class="btn" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">${icon("download", "ico")}Download</a>`);
+    if (it.status === "done" && !it.local) acts.push(`<button class="btn" type="button" data-vd="fetch" data-id="${esc(it.id)}">${icon("download", "ico")}Download to this computer</button>`);
+    if (it.status === "failed") acts.push(`<button class="btn" type="button" data-vd="retry" data-id="${esc(it.id)}">${icon("refresh", "ico")}Retry</button>`);
+    acts.push(`<button class="btn" type="button" data-vd="del" data-id="${esc(it.id)}" title="Removes this row and the local copy; Reelfast keeps its own">${icon("trash2", "ico")}Delete local</button>`);
+    const title = it.product_title || it.product_url.replace(/^https?:\/\/(www\.)?/, "");
+    return `<div class="vd-row" data-id="${esc(it.id)}">
+      <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
+        <div class="meta">${esc(it.rf_id || "not started")} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
+      <div class="vd-prog">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%${it.stage ? " · " + esc(it.stage) : ""}${eta}` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
+      <div class="vd-acts">${acts.join("")}</div>
+      ${playing === it.id ? `<video class="vd-video" controls autoplay playsinline preload="metadata" src="/api/videos/file?id=${encodeURIComponent(it.id)}"></video>` : ""}
+    </div>`;
+  }
+  const errText = (t) => `<span class="bad-text" title="${esc(t)}">${esc(String(t).split(/\r?\n/)[0].slice(0, 160))}</span>`;
+
+  function render() {
+    const items = arr(data.items);
+    $("#vdList").innerHTML = items.length ? items.map(row).join("") : `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>No videos yet.</div><div>Choose products above and press Create: each video takes about 12 minutes.</div></div>`;
+    say(data.error ? data.error : "");
+    if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
+  }
+
+  async function act(btn) {
+    const id = btn.dataset.id, kind = btn.dataset.vd;
+    if (kind === "play") { playing = playing === id ? "" : id; return render(); }
+    if (kind === "del" && !confirm("Delete this video from this computer? Reelfast keeps its own copy.")) return;
+    btn.disabled = true;
+    const path = { retry: "/api/videos/retry", del: "/api/videos/delete", fetch: "/api/videos/download" }[kind];
+    const r = await postJson(path, { id }).catch(() => ({ error: "Lost connection to the app." }));
+    if (r.error) { btn.disabled = false; return ctx.toast(r.error, "error"); }
+    if (kind === "del" && playing === id) playing = "";
+    apply(r);
+  }
+
+  // wiring
+  $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) act(b); });
+  $("#vdProducts").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; c.checked ? picked.add(c.value) : picked.delete(c.value); pickText(); });
+  $("#vdSearch").addEventListener("input", renderProducts);
+  $("#vdLinks").addEventListener("input", pickText);
+  $("#vdBrand").addEventListener("change", () => { store.set("vdBrand", $("#vdBrand").value); loadProducts(); });
+  $("#vdStyle").addEventListener("change", () => store.set("vdStyle", $("#vdStyle").value));
+  $("#vdCreate").addEventListener("click", create);
+  $("#vdMax").addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { concurrency: Number($("#vdMax").value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
+  { const c = $("#videoChip"); if (c) c.addEventListener("click", () => ctx.go()); }
+
+  refresh().then(schedule);
+  return {
+    async load() { pageOn = true; await refresh(); fillForm(); await loadProducts(); render(); schedule(); },
+    leave() { pageOn = false; },
+  };
+};
