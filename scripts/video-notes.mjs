@@ -1,34 +1,42 @@
-// The notes of ONE video, built when the video is queued (one composer for Create/auto and Add links), so every video of a batch has its own notes.
+// The notes of ONE video, built when the video is queued (one composer for Create/auto/create), so every video of a batch has its own notes.
 // Reelfast has no voice / wardrobe fields: only Notes steers Muse. So every note is a short production brief from ONE editable template,
 // config/video-notes-standard.json (voice, goal, wardrobe, product fidelity, scene, avoid, style tone), followed by what is specific:
 //   [standard sections, order from the template] with the product facts from the scan after the goal, then [brand default notes] + [collection notes].
+// composeParts() returns the labelled parts (the preview shows them one by one); composeNotes() is the same joined into the text that is sent.
 // Too long (template "max")? The template's trim_first sections go first; brand / collection notes are never cut (the very end is cut as a last resort).
+// Voice: "both" (voiceover + talking to camera) | "voiceover" | "none" (no clause) | "auto" (= by style, config/video-auto-rules.json voice_by_style).
 // Brand defaults live in the brand override (workspace/brands/<id>.json video_notes { default, collections, voice, voice_clause }, see lib.mjs).
-// Voice modes: "both" (voiceover + talking to camera, default) | "voiceover" | "none" (no voice clause). voice_clause (brand, optional) replaces the template's voice text.
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-export const VOICE_MODES = ["both", "voiceover", "none"];
-const FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "config", "video-notes-standard.json");
-let cache = null; // re-read when the file changes
-export function standard() { const mt = (() => { try { return statSyncMtime(); } catch { return 0; } })(); if (!cache || cache.mt !== mt) cache = { mt, v: JSON.parse(readFileSync(FILE, "utf8")) }; return cache.v; }
-const statSyncMtime = () => statSync(FILE).mtimeMs;
+export const VOICE_MODES = ["auto", "both", "voiceover", "none"];
+const CFG = join(dirname(fileURLToPath(import.meta.url)), "..", "config");
+const cached = new Map(); // file -> { mt, v }: re-read when the file changes
+const load = (name) => { const f = join(CFG, name); let mt = 0; try { mt = statSync(f).mtimeMs; } catch { /* missing */ } const c = cached.get(name); if (c && c.mt === mt) return c.v; const v = JSON.parse(readFileSync(f, "utf8")); cached.set(name, { mt, v }); return v; };
+export const standard = () => load("video-notes-standard.json");
+export const rules = () => load("video-auto-rules.json");
 const t = (x) => String(x ?? "").trim();
-export const voiceOf = (v, brandNotes) => (VOICE_MODES.includes(v) ? v : VOICE_MODES.includes(brandNotes?.voice) ? brandNotes.voice : "both");
-export function composeNotes({ product = null, collections = [], brandNotes = null, voice = "", style = "" } = {}) {
+// the voice a video really gets: the run's choice, else the brand's, else by style
+export function resolveVoice({ voice = "", brandNotes = null, style = "" } = {}) {
+  const pick = [voice, brandNotes?.voice].find((v) => VOICE_MODES.includes(v) && v !== "auto" && v !== "");
+  return pick || rules().voice_by_style?.[style] || "both";
+}
+const LABELS = { voice: "Voice", goal: "Goal", facts: "Product", fidelity: "Fidelity", wardrobe: "Wardrobe", avoid: "Avoid", scene: "Scene", style: "Style tone", brand: "Brand", collection: "Collection" };
+export function composeParts({ product = null, collections = [], brandNotes = null, voice = "", style = "" } = {}) {
   const std = standard(), titles = new Map(collections.map((c) => [c.handle, c.title]));
   const mine = product ? (product.collections || []).filter((h) => h !== "uncollected") : [];
   const names = mine.map((h) => titles.get(h) || h), name = product && t(product.title) ? t(product.title) : "";
   const short = name.split("|")[0].trim(), fill = (s) => t(s).replaceAll("{product}", short || "product"); // clauses use the short title (before "|")
-  const mode = voiceOf(voice, brandNotes);
+  const mode = resolveVoice({ voice, brandNotes, style });
+  const cn = brandNotes?.collections || {};
   const sec = {
     voice: mode === "none" ? "" : fill(brandNotes?.voice_clause || std.voice[mode]),
     goal: fill(std.goal), wardrobe: fill(std.wardrobe), fidelity: fill(std.fidelity), scene: fill(std.scene), avoid: fill(std.avoid), style: fill(std.styles?.[style]),
-    facts: name ? `Product: ${name}${t(product.type) ? ` (${t(product.type)})` : ""}${names.length ? `, collection: ${names.join(", ")}` : ""}.` : "",
+    facts: name ? `${name}${t(product.type) ? ` (${t(product.type)})` : ""}${names.length ? `, collection: ${names.join(", ")}` : ""}.` : "",
   };
-  const cn = brandNotes?.collections || {};
-  const tail = [t(brandNotes?.default), ...mine.map((h) => t(cn[h]))].filter(Boolean).join(" ");
-  const build = () => [...std.order.map((k) => sec[k]), tail].filter(Boolean).join(" ");
-  for (const k of std.trim_first || []) { if (build().length <= std.max) break; sec[k] = ""; }
-  return build().slice(0, std.max + 100);
+  const tail = { brand: t(brandNotes?.default), collection: mine.map((h) => t(cn[h])).filter(Boolean).join(" ") };
+  const build = () => [...std.order.map((k) => ({ id: k, text: sec[k] })), ...Object.entries(tail).map(([id, text]) => ({ id, text }))].filter((p) => p.text).map((p) => ({ ...p, label: LABELS[p.id] }));
+  for (const k of std.trim_first || []) { if (build().map((p) => p.text).join(" ").length <= std.max) break; sec[k] = ""; }
+  return build();
 }
+export function composeNotes(args = {}) { const parts = composeParts(args), max = standard().max; return parts.map((p) => p.text).join(" ").slice(0, max + 100); }

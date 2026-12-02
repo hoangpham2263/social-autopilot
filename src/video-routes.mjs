@@ -19,12 +19,14 @@ import { reelfast as shared } from "../scripts/reelfast.mjs";
 import { createVideoWorker } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
-import { composeNotes } from "../scripts/video-notes.mjs";
+import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
+import { readPrefs, setPref } from "../scripts/video-prefs.mjs";
 import { prepared } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
-import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles } from "../scripts/video-plan.mjs";
+import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking } from "../scripts/video-plan.mjs";
 import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
 
+const arr = (x) => (Array.isArray(x) ? x : []);
 export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30000, scanOpts = {} }) {
   const worker = createVideoWorker({ rf, pollMs });
   const { tick, start, stop, download } = worker;
@@ -33,8 +35,16 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   const clampN = (n) => Math.max(1, Math.round(Number(n)) || 3); // no upper limit: the user decides
 
   // the notes of every product are prepared with the scan (scripts/video-prepared.mjs): rebuilt here when the scan, the template or the brand notes changed
-  // notes of one product: the prepared text when the voice is the brand default and no style is asked, else composed now (cheap)
-  const storedOr = (brand, scan, p, voice, style) => { const bn = readBrandOverride(brand).video_notes; if (!style && (!voice || voice === (bn?.voice || "both"))) { const t = prepared(brand, scan, bn).notes[p.key]; if (t) return t; } return composeNotes({ product: p, collections: scan.collections, brandNotes: bn, voice, style }); };
+  // What the next videos get: per pick the style (form choice > the product's own choice > scan suggestion + rotation) and the voice (form > own > brand > by style).
+  function planFor(brand, c, collection, count, formStyle, formVoice) {
+    const ps = picksOf(c, collection, count), bn = readBrandOverride(brand).video_notes, prefs = readPrefs(brand), ranks = prepared(brand, c.scan, bn).ranks;
+    const fixed = ps.map(({ product: p }) => formStyle || prefs[p.url]?.style || ""), styles = assignStyles(ps.length, readIndex().items, brand, ps.map(({ product: p }) => ranks[p.key] || []), fixed);
+    return ps.map(({ product: p, videos }, i) => {
+      const pf = prefs[p.url] || {}, voiceIn = formVoice && formVoice !== "auto" ? formVoice : pf.voice || "";
+      return { url: p.url, title: p.title, image: p.image, videos, style: styles[i], voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style: styles[i] }), voice_in: voiceIn, own: { style: !formStyle && !!pf.style, voice: !(formVoice && formVoice !== "auto") && !!pf.voice },
+        notes: composeNotes({ product: p, collections: c.scan.collections, brandNotes: bn, voice: voiceIn, style: styles[i] }) };
+    });
+  }
   const scanInfo = (brand) => { const sc = readScan(brand); let ready = false; if (sc && brand !== "adhoc") { try { prepared(brand, sc, readBrandOverride(brand).video_notes); ready = true; } catch { /* shown as not ready */ } } return { scan: sc ? { updated: sc.updated, products: sc.products.length, collections: sc.collections.length, notes_ready: ready } : null, state: scanState(brand) }; };
   const checkStyle = (style) => { if (!STYLE_LABELS.some(([v]) => v === style)) throw new Error("Unknown style."); };
   // notes per video: product + brand default + collection notes (scripts/video-notes.mjs)
@@ -51,7 +61,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   }
   const queue = async (brand, list, style, voice) => {
     const scan = readScan(brand), brandNotes = brand === "adhoc" ? null : readBrandOverride(brand).video_notes, made = [];
-    for (const x of list) { const { product } = await productFor(brand, x.url, scan); made.push(newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, voice, style: x.style || style }) })); }
+    for (const x of list) { const { product } = await productFor(brand, x.url, scan); made.push(newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, voice: x.voice || voice, style: x.style || style }) })); }
     for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
     start(); await tick();
     return { ok: true, count: made.length, ...view() };
@@ -102,20 +112,24 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       if (path === "/api/videos/scan-status" && m === "GET") return api(res, () => scanInfo(brandId(get("brand")))), true;
       if (path === "/api/videos/notes" && m === "GET") return api(res, () => ({ notes: readBrandOverride(brandId(get("brand"))).video_notes })), true;
       if (path === "/api/videos/collections" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: collectionStats(c), library_ok: c.library_ok }; }), true;
-      if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })), products: c.scan.products.map((p) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: c.counts.get(p.key) || 0 })), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { prefs: readPrefs(brandId(get("brand"))), collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })), products: c.scan.products.map((p) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: c.counts.get(p.key) || 0 })), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/preview" && m === "GET") return api(res, async () => {
         const brand = brandId(get("brand")), c = await context(brand), url = String(get("url") || ""), p = c.scan.products.find((x) => x.url === url); if (!p) throw new Error("Unknown product.");
-        const titles = new Map(c.scan.collections.map((x) => [x.handle, x.title]));
-        return { url: p.url, title: p.title, type: p.type || "", image: p.image || "", collections: p.collections.filter((h) => h !== "uncollected").map((h) => titles.get(h) || h), videos: c.counts.get(p.key) || 0, notes: storedOr(brand, c.scan, p, get("voice"), get("style")) };
+        const titles = new Map(c.scan.collections.map((x) => [x.handle, x.title])), bn = readBrandOverride(brand).video_notes, rank = prepared(brand, c.scan, bn).ranks[p.key] || [], pf = readPrefs(brand)[url] || {};
+        // style = what the page asks for (form / own choice / the pick's style); empty = the scan's suggestion, else none
+        const asked = get("style") || "", sugStyle = rank[0]?.[0] || "", style = asked || sugStyle, voiceIn = get("voice") || "";
+        const parts = composeParts({ product: p, collections: c.scan.collections, brandNotes: bn, voice: voiceIn, style });
+        return { url: p.url, title: p.title, type: p.type || "", image: p.image || "", images: arr(p.images).length ? p.images : p.image ? [p.image] : [], collections: p.collections.filter((h) => h !== "uncollected").map((h) => titles.get(h) || h), videos: c.counts.get(p.key) || 0,
+          style, suggested_style: sugStyle, voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style }), suggested_voice: resolveVoice({ brandNotes: bn, style }), own: pf, parts, notes: parts.map((x) => x.text).join(" ") };
       }), true;
-      if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); const brand = brandId(get("brand")), ps = picksOf(c, get("collection"), get("count") || 1), styles = get("style") ? ps.map(() => get("style")) : assignStyles(ps.length, readIndex().items, brand); return { picks: ps.map(({ product: p, videos }, i) => ({ url: p.url, title: p.title, image: p.image, videos, style: styles[i], notes: composeNotes({ product: p, collections: c.scan.collections, brandNotes: readBrandOverride(brand).video_notes, voice: get("voice"), style: styles[i] }) })), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/product-pref" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand); if (b.style) checkStyle(String(b.style)); const patch = {}; for (const k of ["style", "voice", "reset"]) if (k in b) patch[k] = b[k]; return { pref: setPref(brand, String(b.url || ""), patch) }; }), true;
+      if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const brand = brandId(get("brand")), c = await context(brand); return { picks: planFor(brand, c, get("collection"), get("count") || 1, get("style") || "", get("voice") || ""), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/auto" && m === "POST") return api(res, async () => {
         const b = await body(req), brand = brandId(b.brand), style = String(b.style || ""); checkStyle(style);
         const count = Math.floor(Number(b.count)); if (!(count >= 1)) throw new Error("How many videos? Enter 1 or more.");
-        lib.at = 0; const picks = picksOf(await context(brand), String(b.collection || ""), count);
+        lib.at = 0; const picks = planFor(brand, await context(brand), String(b.collection || ""), count, style, String(b.voice || ""));
         if (!picks.length) throw new Error("No product to make a video for (all are waiting, running or unavailable).");
-        const styles = style ? picks.map(() => style) : assignStyles(picks.length, readIndex().items, brand); // Auto: one style per video, see assignStyles
-        return await queue(brand, picks.map(({ product: p }, i) => ({ url: p.url, title: p.title, style: styles[i] })), style, b.voice);
+        return await queue(brand, picks.map((p) => ({ url: p.url, title: p.title, style: p.style, voice: p.voice_in })), style, b.voice);
       }), true;
       if (path === "/api/videos/file" && (m === "GET" || m === "HEAD")) { const it = find(get("id")); if (!it) send(res, 404, { error: "Unknown video." }); else serve(req, res, it); return true; }
       if (path === "/api/videos/create" && m === "POST") return api(res, async () => {
@@ -127,7 +141,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
           const url = String(x.url || "").trim();
           if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error(`"${url.slice(0, 60)}" is not a product link (https://...).`);
           if (seen.has(url)) continue; seen.add(url);
-          made.push({ url, title: x.title });
+          made.push({ url, title: x.title, style: x.style ? String(x.style) : "", voice: x.voice ? String(x.voice) : "" });
         }
         if (!made.length) throw new Error("Choose a product or paste a link.");
         return await queue(b.brand || "adhoc", made, style, b.voice);

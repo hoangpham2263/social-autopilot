@@ -39,12 +39,29 @@ export function collectionStats({ scan, counts, busy = new Set() }) {
   return [stat("All products", "all", all), ...(scan?.collections || []).map((c) => stat(c.title, c.handle, all.filter((p) => p.collections.includes(c.handle))))];
 }
 
-// "Auto (varied)": the styles of the next n videos, deterministic. The 7 styles are ordered by how often this brand used them (least first, ties in list order)
-// and handed out in that order, round and round: really varied, never the same style twice in a row.
 export const STYLE_IDS = ["ugc", "unbox", "lifestyle", "problem", "gift", "detail", "story"];
-export function assignStyles(n, items = [], brand = "") {
+// Keyword score of every style for one product (title + type + collection names): [[style, hits], ...] best first, only styles with a hit. Rules: config/video-auto-rules.json.
+export function styleRanking(product, collectionTitles = [], rules = {}) {
+  const hay = ` ${[product?.title, product?.type, ...collectionTitles].join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  const out = [];
+  for (const [s, words] of Object.entries(rules.style_keywords || {})) { const n = (words || []).filter((w) => hay.includes(` ${String(w).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}`)).length; if (n) out.push([s, n]); }
+  return out.sort((a, b) => b[1] - a[1] || STYLE_IDS.indexOf(a[0]) - STYLE_IDS.indexOf(b[0]));
+}
+// The styles of the next n videos, deterministic. Each pick takes the style with the best (keyword score x 1.5 - times already used by this brand or earlier in the batch),
+// never the same as the previous one; ties in list order. ranks[i] = styleRanking of pick i; fixed[i] = a style set by hand for that product (kept, and counted as used).
+export function assignStyles(n, items = [], brand = "", ranks = [], fixed = []) {
   const used = new Map(STYLE_IDS.map((s) => [s, 0]));
   for (const it of items) if (it.brand === brand && used.has(it.style)) used.set(it.style, used.get(it.style) + 1);
-  const order = STYLE_IDS.map((s, i) => ({ s, i })).sort((a, b) => used.get(a.s) - used.get(b.s) || a.i - b.i).map((x) => x.s);
-  return Array.from({ length: Math.max(0, n) }, (_, i) => order[i % order.length]);
+  const out = []; let prev = "";
+  for (let i = 0; i < Math.max(0, n); i++) {
+    let s = fixed[i];
+    if (!s) {
+      const hit = new Map((ranks[i] || []).map(([k, v]) => [k, v]));
+      let best = null, bv = 0;
+      for (const k of STYLE_IDS) { if (k === prev) continue; const v = (hit.get(k) || 0) * 1.5 - used.get(k); if (best === null || v > bv) { best = k; bv = v; } }
+      s = best;
+    }
+    out.push(s); used.set(s, (used.get(s) || 0) + 1); prev = s;
+  }
+  return out;
 }
