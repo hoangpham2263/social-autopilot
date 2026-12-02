@@ -120,26 +120,6 @@
         </div>
         <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span></div>
       </fieldset>
-      <details class="vd-conn" id="vdExtra">
-        <summary>Extra notes</summary>
-        <div class="fields"><div class="field wide"><label for="vdNotes">Added to every video's notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div></div>
-      </details>
-      <details class="vd-conn" id="vdSettings">
-        <summary>Settings</summary>
-        <div class="fields">
-          <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div>
-          <div class="field"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div>
-          <div class="field"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div>
-        </div>
-      </details>
-      <details class="vd-conn" id="vdConn">
-        <summary>Reelfast connection</summary>
-        <div class="fields">
-          <div class="field wide"><label for="vdRfBase">Base URL</label><input class="input" id="vdRfBase" type="url" autocomplete="off" placeholder="http://192.168.9.137:8792"></div>
-          <div class="field wide"><label for="vdRfPass">Password</label><input class="input" id="vdRfPass" type="password" autocomplete="new-password" placeholder="Leave empty to keep the current password" maxlength="200"></div>
-        </div>
-        <div class="actions"><button class="btn primary" type="button" id="vdRfSave">Save</button><button class="btn" type="button" id="vdRfTest">Test login</button><span class="meta" id="vdRfMsg" role="status"></span></div>
-      </details>
       </div>
       <section class="vd-right" id="vdRight" aria-label="Products">
         <div class="vd-right-in">
@@ -222,6 +202,12 @@
     </section></section>
     <section class="card"><header><h2>Model Antigravity</h2></header><section>
       <div class="fgrid"><div class="fld"><label for="aiAgModel">Model</label><select class="select" id="aiAgModel"></select></div><div class="fld"><label for="aiAgEffort">Reasoning effort</label><select class="select" id="aiAgEffort"></select></div></div>
+    </section></section>
+    <section class="card" id="setVideos"><header><h2>Videos</h2></header><section>
+      <div class="fgrid"><div class="fld"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div><div class="fld"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div><div class="fld"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div></div>
+      <h3 class="meta" style="margin:1rem 0 0.5rem">Reelfast connection</h3>
+      <div class="fgrid"><div class="fld full"><label for="vdRfBase">Base URL</label><input class="input" id="vdRfBase" type="url" autocomplete="off" placeholder="http://192.168.9.137:8792"></div><div class="fld full"><label for="vdRfPass">Password</label><input class="input" id="vdRfPass" type="password" autocomplete="new-password" placeholder="Leave empty to keep the current password" maxlength="200"></div></div>
+      <div class="actions"><button class="btn primary" type="button" id="vdRfSave">Save</button><button class="btn" type="button" id="vdRfTest">Test login</button><span class="meta" id="vdRfMsg" role="status"></span></div>
     </section></section>
     <section class="card"><header><h2>Accounts</h2></header><section>
       <dl class="kv" id="setAccounts"><dt>Codex (ChatGPT)</dt><dd class="meta">Checking…</dd></dl>
@@ -326,7 +312,7 @@
     try { window.saSetPh?.(); } catch {}
     // The address keeps the place: ?page=<page> (and &brand=<id> on a brand page), so a reload or a shared link comes back to the same view.
     { const q = new URLSearchParams(); q.set("page", page); if (page === "brand" && curBrandId) q.set("brand", curBrandId); history.replaceState(null, "", location.pathname + "?" + q); }
-    ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, videos: () => VD.load(), log: loadLogs, run: loadRun, settings: loadSettings })[page]?.();
+    ({ overview: () => { loadOverview(); loadPlatforms(); }, store: loadResearch, posts: loadDrafts, videos: () => VD.load(), log: loadLogs, run: loadRun, settings: () => { loadSettings(); VD.loadSettings(); } })[page]?.();
   }
   // --topbar-h = the measured top bar (sticky offsets read it); --ph-h = the sticky page header of the page shown (0 when static), so a
   // sticky filter bar sits right under it (kit: top = --topbar-h + --ph-h).
