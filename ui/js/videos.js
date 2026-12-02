@@ -69,12 +69,16 @@ window.createVideosPage = function (ctx) {
     const pct = Math.max(0, Math.min(100, Math.round(it.progress || 0)));
     const eta = it.status === "running" ? (it.eta_min != null ? ` · about ${it.eta_min} min left` : "") : "";
     const bar = it.status === "queued" ? "" : `<div class="progress ${it.status === "done" ? "done" : it.status === "failed" ? "fail" : "warn"}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>`;
-    const acts = [];
-    if (it.status === "done" && it.local) acts.push(`<button class="btn" type="button" data-vd="play" data-id="${esc(it.id)}">${icon("play", "ico")}${playing === it.id ? "Hide" : "Play"}</button><a class="btn" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">${icon("download", "ico")}Download</a>`);
-    if (it.status === "done" && !it.local) acts.push(`<button class="btn" type="button" data-vd="fetch" data-id="${esc(it.id)}">${icon("download", "ico")}Download to this computer</button>`);
-    if (it.status === "failed") acts.push(`<button class="btn" type="button" data-vd="retry" data-id="${esc(it.id)}">${icon("refresh", "ico")}Retry</button>`);
-    if (it.status === "done" && it.local && !it.post) acts.push(`<button class="btn" type="button" data-vd="topost" data-id="${esc(it.id)}" title="Create ONE post for this video on the Posts page (caption, approve, Metricool Reel)">${icon("fileText", "ico")}Create post</button>`);
-    acts.push(`<button class="btn" type="button" data-vd="del" data-id="${esc(it.id)}" title="Removes this row and the local copy; Reelfast keeps its own">${icon("trash2", "ico")}Delete local</button>`);
+    // The same five buttons on every row, always in the same order: not applicable ones are disabled (with the reason in the tooltip) so the rows line up.
+    const done = it.status === "done", local = done && it.local, id = esc(it.id);
+    const btn = (kind, ic, label, on, why, extra = "") => `<button class="btn" type="button" data-vd="${kind}" data-id="${id}"${on ? "" : " disabled"} title="${esc(on ? extra : why)}">${icon(ic, "ico")}${label}</button>`;
+    const acts = [
+      btn("play", "play", playing === it.id ? "Hide" : "Play", local, "Available when the video is done and downloaded"),
+      local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">${icon("download", "ico")}Download</a>` : btn("fetch", "download", "Download", done, "Available when the video is done", "Download the finished video to this computer"),
+      btn("topost", "fileText", "Create post", local && !it.post, it.post ? "Already created: " + (it.post_id || it.post) : "Available when the video is done and downloaded", "Create ONE post for this video on the Posts page (caption, approve, Metricool Reel)"),
+      btn("retry", "refresh", "Retry", it.status === "failed", "Only for a failed video"),
+      btn("del", "trash2", "Delete local", true, "", "Removes this row and the local copy; Reelfast keeps its own"),
+    ];
     const title = it.product_title || it.product_url.replace(/^https?:\/\/(www\.)?/, "");
     return `<div class="vd-row" data-st="${esc(it.status)}" data-id="${esc(it.id)}">
       <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
