@@ -83,7 +83,7 @@ window.createVideosPage = function (ctx) {
     return `<div class="vd-row" data-st="${esc(it.status)}" data-id="${esc(it.id)}">
       <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
         <div class="meta"${it.events?.length ? ` title="${esc(it.events.map((e) => (e.at || "").slice(11, 16) + " " + e.text).join("\n"))}"` : ""}>${esc(it.rf_id || "not started")}${it.retries ? ` (retried ${it.retries}x)` : ""}${it.post ? ` · <a href="#" data-vd="gopost" data-id="${esc(it.post.id)}" title="Open on the Posts page">Post: ${esc(it.post.post || it.post.id)} (${esc(POST_STATUS[it.post.status] || it.post.status)})</a>` : ""} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
-      <div class="vd-prog">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%${it.stage ? " · " + esc(it.stage) : ""}${eta}` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
+      <div class="vd-prog" title="${esc(label + (it.status === "running" ? ` ${pct}%${it.stage ? " · " + it.stage : ""}${eta}` : ""))}">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
       <div class="vd-acts">${acts.join("")}</div>
       ${playing === it.id ? `<video class="vd-video" controls autoplay playsinline preload="metadata" src="/api/videos/file?id=${encodeURIComponent(it.id)}"></video>` : ""}
     </div>`;

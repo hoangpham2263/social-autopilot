@@ -565,3 +565,6 @@ main.page { padding-top: 0; }
 #page-videos .vd-prog > .meta { grid-column: 2; white-space: nowrap; min-width: 0; }
 #page-videos .vd-prog > :not(.progress):not(.meta) { grid-column: 1 / -1; }
 #page-videos .vd-prog > .meta:first-child { grid-column: 1 / -1; }
+/* Videos rows: only the bar + a short status ("Running 82%"); stage, retry note and ETA are in the tooltip, so nothing runs into the buttons */
+#page-videos .vd-prog > .meta { overflow: hidden; text-overflow: ellipsis; }
+#page-videos .vd-prog > :not(.progress):not(.meta) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
