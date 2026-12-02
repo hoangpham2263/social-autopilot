@@ -6,8 +6,8 @@
 //   GET  /api/videos/product-list?brand=   every scanned product with its collections and video count (the Create tab list)
 //   POST /api/videos/link-info {brand, urls[]}   per pasted link: found in the scan / on the site (title) / none, same lookup as create
 //   GET  /api/videos/notes?brand=   the brand's default video notes {default, collections} (saved in Brand Edit, the override file)
-//   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count   the next picks with their counts
-//   POST /api/videos/auto {brand, collection?, count, style, notes}   notes = optional extra; each video gets product + brand + collection notes (scripts/video-notes.mjs)   the tool picks the products with the fewest videos and queues them (same queue as create)
+//   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count[&voice&notes]   the next picks with their counts and the composed notes each gets
+//   POST /api/videos/auto {brand, collection?, count, style, voice?, notes}   notes = optional extra; each video gets product + brand + collection notes (scripts/video-notes.mjs)   the tool picks the products with the fewest videos and queues them (same queue as create)
 //   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
 //   POST /api/videos/retry|delete|download {id}      retry on Reelfast / delete the LOCAL copy and row / fetch the mp4 now
 //   POST /api/videos/to-post {id, caption?}   hand-off: ONE post (Posts page, needs caption/ready) for a done + downloaded video; a second call returns the same post
@@ -45,9 +45,9 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
     const p = await fetched.get(url); if (!p) fetched.delete(url);
     return p ? { product: p, from: "site" } : { product: null, from: "none" };
   }
-  const queue = async (brand, list, style, extra) => {
+  const queue = async (brand, list, style, extra, voice) => {
     const scan = readScan(brand), brandNotes = brand === "adhoc" ? null : readBrandOverride(brand).video_notes, made = [];
-    for (const x of list) { const { product } = await productFor(brand, x.url, scan); made.push(newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, extra }) })); }
+    for (const x of list) { const { product } = await productFor(brand, x.url, scan); made.push(newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, extra, voice, style }) })); }
     for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
     start(); await tick();
     return { ok: true, count: made.length, ...view() };
@@ -100,13 +100,13 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       if (path === "/api/videos/notes" && m === "GET") return api(res, () => ({ notes: readBrandOverride(brandId(get("brand"))).video_notes })), true;
       if (path === "/api/videos/collections" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: collectionStats(c), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })), products: c.scan.products.map((p) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: c.counts.get(p.key) || 0 })), library_ok: c.library_ok }; }), true;
-      if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { picks: picksOf(c, get("collection"), get("count") || 1).map(({ product: p, videos }) => ({ url: p.url, title: p.title, image: p.image, videos })), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { picks: picksOf(c, get("collection"), get("count") || 1).map(({ product: p, videos }) => ({ url: p.url, title: p.title, image: p.image, videos, notes: composeNotes({ product: p, collections: c.scan.collections, brandNotes: readBrandOverride(brandId(get("brand"))).video_notes, extra: get("notes"), voice: get("voice"), style: get("style") }) })), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/auto" && m === "POST") return api(res, async () => {
         const b = await body(req), brand = brandId(b.brand), style = String(b.style || ""); checkStyle(style);
         const count = Math.floor(Number(b.count)); if (!(count >= 1)) throw new Error("How many videos? Enter 1 or more.");
         lib.at = 0; const picks = picksOf(await context(brand), String(b.collection || ""), count);
         if (!picks.length) throw new Error("No product to make a video for (all are waiting, running or unavailable).");
-        return await queue(brand, picks.map(({ product: p }) => ({ url: p.url, title: p.title })), style, b.notes);
+        return await queue(brand, picks.map(({ product: p }) => ({ url: p.url, title: p.title })), style, b.notes, b.voice);
       }), true;
       if (path === "/api/videos/file" && (m === "GET" || m === "HEAD")) { const it = find(get("id")); if (!it) send(res, 404, { error: "Unknown video." }); else serve(req, res, it); return true; }
       if (path === "/api/videos/create" && m === "POST") return api(res, async () => {
@@ -121,7 +121,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
           made.push({ url, title: x.title });
         }
         if (!made.length) throw new Error("Choose a product or paste a link.");
-        return await queue(b.brand || "adhoc", made, style, b.notes);
+        return await queue(b.brand || "adhoc", made, style, b.notes, b.voice);
       }), true;
       if (path === "/api/videos/retry" && m === "POST") return api(res, async () => {
         const it = find(String((await body(req)).id || "")); if (!it) throw new Error("Unknown video.");

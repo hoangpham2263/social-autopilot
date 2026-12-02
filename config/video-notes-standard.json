@@ -1,0 +1,24 @@
+{
+  "_about": "THE standard brief every video gets. Reelfast has no voice / wardrobe fields: only Notes steers Muse. Edit the texts here; scripts/video-notes.mjs fills {product}. Output order = 'order'. Longer than 'max' (hard cap = max + 100)? The 'trim_first' sections are dropped one by one; brand / collection / extra notes are never dropped. EVIDENCE (community info, thin): clips are ~10 s, 720p 9:16; sound and audio/video sync are not guaranteed; fast motion distorts hands and bodies, slow smooth motion is reliable; real public figures and copyrighted logos are blocked; faces drift unless told to stay the same; the reference image may be ignored; English full sentences work best (about 800 characters good). LOCAL failures were NOT moderation (Muse busy with the previous turn, video not seen in chat), so keep the notes short and do not over-restrict. PRECAUTION only (no evidence found): the clothing / minors rules in 'wardrobe'. SPEECH: 'voice' asks for voiceover over slow footage, not strict lip-sync; whether speech comes out is checked on the test video.",
+  "max": 900,
+  "order": ["voice", "goal", "facts", "fidelity", "wardrobe", "avoid", "scene", "style"],
+  "trim_first": ["style", "scene", "goal"],
+  "voice": {
+    "both": "Clear English voiceover in short, simple sentences and a calm pace, over slow smooth footage of a woman in her 30s talking about the {product} to camera; speech clearly audible, not music only.",
+    "voiceover": "Clear English voiceover in short, simple sentences and a calm pace, over slow smooth footage of the {product}; speech clearly audible, not music only."
+  },
+  "goal": "9:16, about 20 seconds, one clear action in the first second.",
+  "wardrobe": "One adult in modest everyday clothing (plain sweater, jeans); no children, no named real people, celebrities or characters; no logos or readable text on clothes.",
+  "fidelity": "Keep the {product} identical to the listing photos (shape, colour, material, size), in focus, no added logo.",
+  "scene": "Clean realistic home setting, natural light, stable camera.",
+  "avoid": "Keep hands simple, no close-ups of fine hand detail, no fast action; no price tags, watermarks or text overlays.",
+  "styles": {
+    "ugc": "Casual handheld review feel.",
+    "unbox": "Unboxing, reveal step by step.",
+    "lifestyle": "Used naturally in daily life.",
+    "problem": "A small problem, then the product as the solution.",
+    "gift": "A warm gift-giving moment.",
+    "detail": "Slow close-ups of materials and craft.",
+    "story": "A short story: beginning, middle, end."
+  }
+}

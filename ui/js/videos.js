@@ -42,7 +42,9 @@ window.createVideosPage = function (ctx) {
     const none = !headBrand; $("#vdHint").hidden = !none; $("#vdForm").disabled = none; $("#vdForm").hidden = none; $("#vdRight").hidden = none; $("#vdCreatePane").classList.toggle("no-brand", none);
   }
   function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
-  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; scanStatus(true); } }
+  // the Voice select starts at the brand's default (Brand Edit > Voice); a change is for this run only
+  async function voiceDefault() { const id = headBrand, r = await getJson(`/api/videos/notes?brand=${encodeURIComponent(id)}`).catch(() => null); if (id === headBrand && r && r.notes) { $("#vdVoice").value = r.notes.voice || "both"; planSoon(); } }
+  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; voiceDefault(); scanStatus(true); } }
   async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
   // 20 s on any page for the chip, 8 s while the page is open.
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
@@ -100,18 +102,18 @@ window.createVideosPage = function (ctx) {
   function drawProducts() {
     const box = $("#vdProds"); if (!prods) return;
     const col = $("#vdCollection").value || "all", q = $("#vdProdFind").value.trim().toLowerCase(), cname = new Map(arr(prods.collections).map((c) => [c.handle, c.title]));
-    const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0 }; k.n++; next.set(p.url, k); });
+    const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "" }; k.n++; next.set(p.url, k); });
     const list = arr(prods.products).filter((p) => (col === "all" || p.collections.includes(col)) && (!q || p.title.toLowerCase().includes(q)));
     list.sort((a, b) => (next.has(b.url) - next.has(a.url)) || (next.has(a.url) ? next.get(a.url).first - next.get(b.url).first : 0));
     $("#vdProdT").textContent = `Products (${list.length})`;
-    box.innerHTML = list.map((p) => { const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean), tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : ""; return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}"><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`; }).join("") || `<div class="meta vd-pempty">No products match.</div>`;
+    box.innerHTML = list.map((p) => { const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean), tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : ""; return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`; }).join("") || `<div class="meta vd-pempty">No products match.</div>`;
   }
   const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(planNow, 400); };
   async function planNow() {
     const id = brand(), n = count(), seq = ++planSeq; if (!id) return;
     $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video";
     if (!n) { picks = []; $("#vdNextT").textContent = ""; drawProducts(); return; }
-    const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}`).catch(() => null);
+    const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}&voice=${encodeURIComponent($("#vdVoice").value)}&style=${encodeURIComponent($("#vdStyle").value)}&notes=${encodeURIComponent($("#vdNotes").value.trim())}`).catch(() => null);
     if (seq !== planSeq || !r) return;
     if (r.error) { picks = []; $("#vdNextT").textContent = ""; return drawProducts(); }
     picks = arr(r.picks); const nn = picks.length;
@@ -129,8 +131,8 @@ window.createVideosPage = function (ctx) {
     ok?.(); apply(r); planNow(); loadCollections(); loadProducts();
     ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
   }
-  const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }); };
-  const createLinks = () => { const items = links().map((url) => ({ url, title: "" })); if (!items.length) return ctx.toast("Paste at least one product link.", "error"); create("/api/videos/create", { brand: brand(), items, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }, () => { $("#vdLinks").value = ""; }); };
+  const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n, style: $("#vdStyle").value, voice: $("#vdVoice").value, notes: $("#vdNotes").value.trim() }); };
+  const createLinks = () => { const items = links().map((url) => ({ url, title: "" })); if (!items.length) return ctx.toast("Paste at least one product link.", "error"); create("/api/videos/create", { brand: brand(), items, style: $("#vdStyle").value, voice: $("#vdVoice").value, notes: $("#vdNotes").value.trim() }, () => { $("#vdLinks").value = ""; }); };
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
   // The review area (tiles, filters, keyboard, large preview) is ui/js/videos-review.js.
@@ -174,7 +176,7 @@ window.createVideosPage = function (ctx) {
   $("#vdFind").addEventListener("input", () => review.render());
   $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); drawProducts(); planSoon(); });
   $("#vdProdFind").addEventListener("input", drawProducts);
-  $("#vdCount").addEventListener("input", planSoon);
+  $("#vdCount").addEventListener("input", planSoon); $("#vdVoice").addEventListener("change", planSoon); $("#vdStyle").addEventListener("change", planSoon); $("#vdNotes").addEventListener("input", planSoon);
   $("#vdScan").addEventListener("click", startScan);
   $("#vdLinksGo").addEventListener("click", createLinks);
   let linkTimer = null, linkSeq = 0; // hint under the links box: which link is a scanned product

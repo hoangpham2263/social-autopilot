@@ -586,11 +586,11 @@ export function normalizeOverride(input = {}) {
   const cs = normalizeChannelSettings(o.channel_settings);
   return { posts_per_day: ppd, paused: o.paused === true, video_notes: normalizeVideoNotes(o.video_notes), channels: chans && chans.length ? chans : null, ...(Object.keys(cs).length ? { channel_settings: cs } : {}), sources_add: add, sources_disabled: disabled, ...album, suggested: normalizeSuggested(o.suggested), dismissed_suggestions: normalizeDismissed(o.dismissed_suggestions) };
 }
-// Default notes of the Videos Create tab: { default, collections: { <collection handle>: note } }, notes trimmed to 500 characters, empty ones dropped.
+// Default notes of the Videos Create tab: { default, collections: { <collection handle>: note }, voice: both|voiceover|none, voice_clause }, notes trimmed to 500 characters, empty ones dropped.
 function normalizeVideoNotes(v) {
   const t = (x) => String(x ?? '').trim().slice(0, 500), cols = {};
   for (const [h, n] of Object.entries(v && typeof v.collections === 'object' && v.collections ? v.collections : {})) if (t(h) && t(n)) cols[t(h).slice(0, 120)] = t(n);
-  return { default: t(v?.default), collections: cols };
+  return { default: t(v?.default), collections: cols, voice: ['both', 'voiceover', 'none'].includes(v?.voice) ? v.voice : 'both', voice_clause: String(v?.voice_clause ?? '').trim().slice(0, 500) };
 }
 export { POST_NETWORKS }; // the networks the Metricool MCP route can send: the capability table scripts/networks.mjs
 export function readBrandOverride(id) {

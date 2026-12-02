@@ -11,6 +11,7 @@
         const row = (h, t) => `<div class="slot vn-row" data-handle="${esc(h)}"><span class="src-url" title="${esc(h)}">${esc(titles.get(h) || h)}</span><textarea class="input vn-note" rows="2" maxlength="500" aria-label="Video notes for ${esc(titles.get(h) || h)}">${esc(t)}</textarea><button class="btn vn-del" type="button">Remove</button></div>`;
         const opts = (collections || []).filter((c) => !(c.handle in cols)).map((c) => `<option value="${esc(c.handle)}">${esc(c.title)}</option>`).join("");
         return `<div id="fVideoNotes" class="vn-block"><div class="field wide"><label for="fVnDefault" title="Filled into the Notes field of Videos > Create for this brand.">Default video notes</label><textarea class="input" id="fVnDefault" rows="2" maxlength="500" placeholder="e.g. Warm, playful tone, outdoors">${esc(n.default || "")}</textarea></div>
+          <div class="field wide"><label for="fVnVoice" title="Reelfast has no voice setting: this clause at the start of the notes steers it.">Voice</label><div><select class="select" id="fVnVoice"><option value="both"${n.voice !== "voiceover" && n.voice !== "none" ? " selected" : ""}>Voiceover + talking to camera</option><option value="voiceover"${n.voice === "voiceover" ? " selected" : ""}>Voiceover only</option><option value="none"${n.voice === "none" ? " selected" : ""}>None (no voice clause)</option></select><textarea class="input" id="fVnClause" rows="2" maxlength="500" placeholder="Standard voice text (empty = built-in). {product} = the product name." style="margin-top:.5rem">${esc(n.voice_clause || "")}</textarea></div></div>
           <div class="field wide"><span class="label" title="Added after the default notes when that collection is chosen in Videos > Create.">Collection notes</span><div><div id="fVnRows">${Object.entries(cols).map(([h, t]) => row(h, t)).join("")}</div>
           <div class="slot"><select class="select" id="fVnPick" aria-label="Collection"${opts ? "" : " disabled"}>${opts || `<option value="">${collections && collections.length ? "All collections have a note" : "Scan the brand's products in Videos to list collections"}</option>`}</select><button class="btn" type="button" id="fVnAdd"${opts ? "" : " disabled"}>Add</button></div></div></div></div>`;
       },
@@ -28,7 +29,7 @@
       read(root) {
         const collections = {};
         root.querySelectorAll(".vn-row").forEach((r) => { const t = clean(r.querySelector(".vn-note").value); if (t) collections[r.dataset.handle] = t; });
-        return { default: clean(root.querySelector("#fVnDefault").value), collections };
+        return { default: clean(root.querySelector("#fVnDefault").value), collections, voice: root.querySelector("#fVnVoice").value, voice_clause: clean(root.querySelector("#fVnClause").value) };
       },
     };
     return { editor };
