@@ -4,9 +4,10 @@
 //   GET  /api/videos/products?brand=   the brand's products (the page searches them)
 //   POST /api/videos/scan {brand}  GET /api/videos/scan-status?brand=   read all products of the brand's website, by collection (background)
 //   GET  /api/videos/product-list?brand=   every scanned product with its collections and video count (the Create tab list)
+//   POST /api/videos/link-info {brand, urls[]}   per pasted link: found in the scan / on the site (title) / none, same lookup as create
 //   GET  /api/videos/notes?brand=   the brand's default video notes {default, collections} (saved in Brand Edit, the override file)
 //   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count   the next picks with their counts
-//   POST /api/videos/auto {brand, collection?, count, style, notes}   the tool picks the products with the fewest videos and queues them (same queue as create)
+//   POST /api/videos/auto {brand, collection?, count, style, notes}   notes = optional extra; each video gets product + brand + collection notes (scripts/video-notes.mjs)   the tool picks the products with the fewest videos and queues them (same queue as create)
 //   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
 //   POST /api/videos/retry|delete|download {id}      retry on Reelfast / delete the LOCAL copy and row / fetch the mp4 now
 //   POST /api/videos/to-post {id, caption?}   hand-off: ONE post (Posts page, needs caption/ready) for a done + downloaded video; a second call returns the same post
@@ -18,6 +19,7 @@ import { reelfast as shared } from "../scripts/reelfast.mjs";
 import { createVideoWorker } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
+import { composeNotes } from "../scripts/video-notes.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
 import { countsByProduct, busyKeys, pickProducts, collectionStats } from "../scripts/video-plan.mjs";
 import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
@@ -31,8 +33,21 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
 
   const scanInfo = (brand) => { const sc = readScan(brand); return { scan: sc ? { updated: sc.updated, products: sc.products.length, collections: sc.collections.length } : null, state: scanState(brand) }; };
   const checkStyle = (style) => { if (!STYLE_LABELS.some(([v]) => v === style)) throw new Error("Unknown style."); };
-  const queue = async (brand, list, style, notes) => {
-    const made = list.map((x) => newItem({ brand, product_url: x.url, product_title: String(x.title || ""), style, notes: String(notes || "").slice(0, 1000) }));
+  // notes per video: product + brand default + collection notes (scripts/video-notes.mjs) + the user's optional extra text
+  // A product of a link: the scan first (same url or same /products/<handle>), else the site's own /products/<handle>.js once (cached), else none.
+  const fetched = new Map();
+  const handleOf = (u) => /\/products\/([^/?#]+)/.exec(String(u))?.[1]?.toLowerCase() || "";
+  async function productFor(brand, url, scan) {
+    const h = handleOf(url), hit = (scan?.products || []).find((p) => p.url === url || (h && p.handle === h));
+    if (hit) return { product: hit, from: "scan" };
+    if (!h) return { product: null, from: "none" };
+    if (!fetched.has(url)) fetched.set(url, (async () => { try { const r = await fetch(new URL(url).origin + "/products/" + h + ".js", { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const j = await r.json(); return j?.title ? { title: j.title, type: j.type || "", collections: [] } : null; } catch { return null; } })());
+    const p = await fetched.get(url); if (!p) fetched.delete(url);
+    return p ? { product: p, from: "site" } : { product: null, from: "none" };
+  }
+  const queue = async (brand, list, style, extra) => {
+    const scan = readScan(brand), brandNotes = brand === "adhoc" ? null : readBrandOverride(brand).video_notes, made = [];
+    for (const x of list) { const { product } = await productFor(brand, x.url, scan); made.push(newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, extra }) })); }
     for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
     start(); await tick();
     return { ok: true, count: made.length, ...view() };
@@ -81,6 +96,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       if (path === "/api/videos/products" && m === "GET") return api(res, () => ({ products: brandProducts(root, get("brand")) })), true;
       if (path === "/api/videos/scan" && m === "POST") return api(res, async () => { const brand = brandId((await body(req)).brand); startScan(brand, { site: siteOf(brand), ...scanOpts }); return { ok: true, ...scanInfo(brand) }; }), true;
       if (path === "/api/videos/scan-status" && m === "GET") return api(res, () => scanInfo(brandId(get("brand")))), true;
+      if (path === "/api/videos/link-info" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand), scan = readScan(brand); return { links: await Promise.all((Array.isArray(b.urls) ? b.urls.slice(0, 50) : []).map(async (u) => { const { product, from } = await productFor(brand, String(u), scan); return { url: u, from, title: product?.title || "" }; })) }; }), true;
       if (path === "/api/videos/notes" && m === "GET") return api(res, () => ({ notes: readBrandOverride(brandId(get("brand"))).video_notes })), true;
       if (path === "/api/videos/collections" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: collectionStats(c), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })), products: c.scan.products.map((p) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: c.counts.get(p.key) || 0 })), library_ok: c.library_ok }; }), true;

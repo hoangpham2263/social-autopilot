@@ -1,29 +1,9 @@
-// Default notes for video creation (Videos > Create > Notes). ONE source: the brand's override file (workspace/brands/<id>.json, key video_notes
-// { default, collections: { <handle>: note } }), edited in Brand Edit ("Default video notes"), read by the Create tab through GET /api/videos/notes.
-// window.createVideoNotes({ getJson, esc }) -> {
-//   join(notes, handle)        brand note + collection note, joined by a space
-//   autofill({ input, brand, collection })  keeps the Notes field filled: brand change -> reset + refill, collection change -> refill unless the user typed
-//   editor: { html(notes, collections), read(root) }   the Brand Edit block
+// Default notes for video creation. ONE source: the brand's override file (workspace/brands/<id>.json, key video_notes { default, collections: { <handle>: note } }),
+// edited in Brand Edit ("Default video notes"). The video's own notes are composed server-side per product when it is queued (scripts/video-notes.mjs); this file is only the Brand Edit block.
+// window.createVideoNotes({ getJson, esc }) -> { editor: { html(notes, collections), bind(root, collections), read(root) } }
 (function () {
   window.createVideoNotes = function ({ getJson, esc }) {
     const clean = (s) => String(s || "").trim();
-    const join = (n, handle) => [clean(n && n.default), clean(n && n.collections && handle ? n.collections[handle] : "")].filter(Boolean).join(" ");
-
-    function autofill({ input, brand, collection }) {
-      let notes = null, dirty = false, seq = 0;
-      input.addEventListener("input", () => { dirty = true; }); // only real typing fires "input"; our own value changes do not
-      const fill = () => { if (!dirty) input.value = join(notes, collection()); };
-      return {
-        isDirty: () => dirty,
-        async brandChanged() { // new brand: the new defaults replace whatever was in the field
-          const id = brand(), mine = ++seq; dirty = false; notes = null; input.value = "";
-          const r = id ? await getJson(`/api/videos/notes?brand=${encodeURIComponent(id)}`).catch(() => null) : null;
-          if (mine !== seq || id !== brand()) return;
-          notes = r && !r.error ? r.notes : null; fill();
-        },
-        collectionChanged: fill,
-      };
-    }
 
     const editor = {
       html(notes, collections) {
@@ -51,6 +31,6 @@
         return { default: clean(root.querySelector("#fVnDefault").value), collections };
       },
     };
-    return { join, autofill, editor };
+    return { editor };
   };
 })();
