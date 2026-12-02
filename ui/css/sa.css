@@ -485,3 +485,7 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 .ar-bar .progress { flex: 1 1 auto; }
 /* The page header sits flush under the top bar at rest (no spare gap above it), so it does not "shrink" when it sticks while scrolling */
 main.page { padding-top: 0; }
+
+#page-videos .vd-conn { margin: 0 0 1rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 1rem; }
+#page-videos .vd-conn > summary { cursor: pointer; min-height: 2.25rem; display: flex; align-items: center; }
+#page-videos .vd-conn[open] > summary { margin-bottom: 0.5rem; }

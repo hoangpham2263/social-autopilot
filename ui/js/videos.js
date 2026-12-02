@@ -103,6 +103,30 @@ window.createVideosPage = function (ctx) {
     apply(r);
   }
 
+  // Reelfast connection: Save and Test login are separate; an empty password means "keep current".
+  const rfSay = (t, bad) => { const e = $("#vdRfMsg"); e.textContent = t || ""; e.classList.toggle("bad-text", !!bad); };
+  const rfBusy = (on) => { $("#vdRfSave").disabled = on; $("#vdRfTest").disabled = on; };
+  async function loadConn() {
+    const r = await getJson("/api/videos/settings").catch(() => null); if (!r?.reelfast) return;
+    if (document.activeElement !== $("#vdRfBase")) $("#vdRfBase").value = r.reelfast.base || "";
+    $("#vdRfPass").placeholder = r.reelfast.has_password ? "•••••••• (set; leave empty to keep)" : "Not set";
+  }
+  async function saveConn() {
+    rfBusy(true); rfSay("Saving…");
+    const body = { reelfast_base: $("#vdRfBase").value.trim() }, pw = $("#vdRfPass").value;
+    if (pw) body.reelfast_password = pw;
+    const r = await postJson("/api/videos/settings", body).catch(() => ({ error: "Lost connection to the app." }));
+    rfBusy(false);
+    if (r.error) return rfSay(r.error, true);
+    $("#vdRfPass").value = ""; rfSay("Saved. The next video logs in again."); loadConn();
+  }
+  async function testConn() {
+    rfBusy(true); rfSay("Testing…");
+    const r = await postJson("/api/videos/reelfast-test", {}).catch(() => ({ ok: false, error: "Lost connection to the app." }));
+    rfBusy(false); r.ok ? rfSay("Login OK.") : rfSay(r.error || "Login failed.", true);
+  }
+  $("#vdRfSave").addEventListener("click", saveConn);
+  $("#vdRfTest").addEventListener("click", testConn);
   // wiring
   $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) act(b); });
   $("#vdProducts").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; c.checked ? picked.add(c.value) : picked.delete(c.value); pickText(); });
@@ -116,7 +140,7 @@ window.createVideosPage = function (ctx) {
 
   refresh().then(schedule);
   return {
-    async load() { pageOn = true; await refresh(); fillForm(); await loadProducts(); render(); schedule(); },
+    async load() { pageOn = true; await refresh(); fillForm(); loadConn(); await loadProducts(); render(); schedule(); },
     leave() { pageOn = false; },
   };
 };

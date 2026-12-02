@@ -100,6 +100,14 @@
 
   <section class="view" id="page-videos" hidden>
     <section class="page-header"><div><h1>Videos</h1></div><div class="page-actions"><span class="meta" id="vdMsg" role="status"></span></div></section>
+    <details class="vd-conn" id="vdConn">
+      <summary>Reelfast connection</summary>
+      <div class="fields">
+        <div class="field wide"><label for="vdRfBase">Base URL</label><input class="input" id="vdRfBase" type="url" autocomplete="off" placeholder="http://192.168.9.137:8792"></div>
+        <div class="field wide"><label for="vdRfPass">Password</label><input class="input" id="vdRfPass" type="password" autocomplete="new-password" placeholder="Leave empty to keep the current password" maxlength="200"></div>
+      </div>
+      <div class="actions"><button class="btn primary" type="button" id="vdRfSave">Save</button><button class="btn" type="button" id="vdRfTest">Test login</button><span class="meta" id="vdRfMsg" role="status"></span></div>
+    </details>
     <div class="fields">
       <div class="field"><label for="vdBrand">Brand</label><select class="select" id="vdBrand"></select></div>
       <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
