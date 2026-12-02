@@ -176,6 +176,11 @@ export function createReelfast({ fetchImpl = (...a) => fetch(...a), loginImpl, c
     try { await pipeline(Readable.fromWeb(r.body), createWriteStream(part)); renameSync(part, outFile); } catch (e) { rmSync(part, { force: true }); throw new ReelfastError(`The video download failed (${e.message}).`); }
     return { ok: true, file: outFile, bytes: statSync(outFile).size, video: v };
   }
+  // Free Muse accounts from the home page ("Muse: N/M"): N = videos that can start now. null when the page does not show it.
+  async function capacity() {
+    const m = decodeEntities(await text("/")).replace(/<[^>]+>/g, " ").match(/Muse\s*:?\s*(\d+)\s*\/\s*(\d+)/i);
+    return m ? { free: Number(m[1]), total: Number(m[2]) } : null;
+  }
   // Forget the cached login (memory + file) so the next call logs in again, e.g. after the password or base URL changed.
   function reset() { cfg = config || null; cookie = ""; ids = null; idsAt = 0; try { rmSync(sess, { force: true }); } catch {} }
   // Log in now with the saved settings: { ok:true } or { ok:false, error } (the password never appears in the message).
@@ -188,7 +193,7 @@ export function createReelfast({ fetchImpl = (...a) => fetch(...a), loginImpl, c
       return { ok: false, error: /not accepted/.test(e.message) ? "Wrong password: Reelfast did not accept it." : e.message };
     }
   }
-  return { login, reset, testLogin, discoverActions, styles, listVideos, getVideo, createVideo, retryVideo, downloadVideo, cookieHeader: () => loadCookie() };
+  return { login, reset, testLogin, discoverActions, capacity, styles, listVideos, getVideo, createVideo, retryVideo, downloadVideo, cookieHeader: () => loadCookie() };
 }
 
 const decodeEntities = (s) => String(s).replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<!-- -->/g, "");
