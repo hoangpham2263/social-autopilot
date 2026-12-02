@@ -1,19 +1,18 @@
-// The review area of the Videos page: built like the Posts page (sticky filter bar with counts, tile grid, large preview, keyboard).
-// window.createVideosReview({ esc, icon, ask, toast, postJson, store, openPreviewPanel, previewOpen, openPost, getData, styleName, apply }) -> { render }.
+// The review grid of the Videos page: tile grid, large preview, keyboard. The header (brand, tabs, counts) is ui/js/videos.js.
+// window.createVideosReview({ esc, icon, ask, toast, postJson, openPreviewPanel, previewOpen, openPost, getData, styleName, apply, view, stateOf, active }) -> { render }.
+// view() = { state, brand } (the active review tab and the header brand); active() = a review tab is showing (keys are ignored on the Create tab).
 // Tiles are updated IN PLACE (keyed by video id, each tile in two parts that are patched only when their HTML changed), so the 8 s refresh
 // never resets the scroll, the focus or a playing video.
 window.createVideosReview = function (ctx) {
-  const { esc, icon, ask, toast, postJson, store } = ctx;
+  const { esc, icon, ask, toast, postJson } = ctx;
   const $ = (s, el = document) => el.querySelector(s);
   const arr = (x) => (Array.isArray(x) ? x : []);
   const STATUS = { queued: ["waiting", "Waiting"], running: ["waiting", "Running"], done: ["ok", "Done"], failed: ["error", "Failed"] };
   const POST_STATUS = { needs_caption: "needs caption", ready: "to review", approved: "approved", scheduled: "scheduled", published: "posted", check_failed: "failed checks", rejected: "dropped" };
-  const FILTERS = [["", "All", "Every video"], ["running", "Running", "Waiting and running"], ["review", "To review", "Done, no post yet"], ["approved", "Approved", "Done, with a post on the Posts page"], ["failed", "Failed", "Failed videos"]];
-  const stateOf = (it) => (it.status === "queued" || it.status === "running" ? "running" : it.status === "failed" ? "failed" : it.post ? "approved" : "review");
   const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
   const withCount = (t, n) => `${t} (${n})`;
   const SHOW = 48;
-  let filter = store.get("vdState") || "", sel = "", shown = SHOW, largeId = "", large = null, lastKey = "";
+  let sel = "", shown = SHOW, largeId = "", large = null, lastKey = "";
   const cache = new Map(); // id -> { el, media, body }
   const list = () => $("#vdList");
   const byId = (id) => arr(ctx.getData().items).find((x) => x.id === id);
@@ -55,7 +54,7 @@ window.createVideosReview = function (ctx) {
   }
   function patch(rec, it) {
     const p = parts(it);
-    rec.el.dataset.st = it.status; rec.el.classList.toggle("is-sel", it.id === sel);
+    rec.el.dataset.st = it.status; rec.el.classList.toggle("is-sel", it.id === sel); rec.el.classList.toggle("is-approved", !!it.post);
     if (rec.media !== p.media) { $(".vd-media", rec.el).innerHTML = p.media; rec.media = p.media; }
     if (rec.body !== p.body) {
       const a = document.activeElement, key = a && a !== rec.el && rec.el.contains(a) ? a.dataset.vd : "";
@@ -66,21 +65,14 @@ window.createVideosReview = function (ctx) {
 
   // ---- list ----
   const visible = () => {
-    const q = $("#vdFind").value.trim().toLowerCase();
-    return arr(ctx.getData().items).filter((it) => (!filter || stateOf(it) === filter) && (!q || [it.rf_id, it.id, it.product_title, it.product_url, it.brand_name, it.brand, ctx.styleName(it.style), it.status].filter(Boolean).join(" ").toLowerCase().includes(q)))
+    const q = $("#vdFind").value.trim().toLowerCase(), { state, brand } = ctx.view();
+    return arr(ctx.getData().items).filter((it) => ctx.stateOf(it) === state && (!brand || it.brand === brand) && (!q || [it.rf_id, it.id, it.product_title, it.product_url, it.brand_name, it.brand, ctx.styleName(it.style), it.status].filter(Boolean).join(" ").toLowerCase().includes(q)))
       .sort((a, b) => String(b.created || "").localeCompare(String(a.created || "")));
   };
   function render() {
     const all = arr(ctx.getData().items), box = list(), q = $("#vdFind").value.trim();
-    const counts = { "": all.length }; for (const it of all) counts[stateOf(it)] = (counts[stateOf(it)] || 0) + 1;
-    const seg = $("#vdState"), sig = FILTERS.map(([k, t]) => `${k}:${counts[k] || 0}:${k === filter}`).join("|");
-    if (seg.dataset.sig !== sig) {
-      seg.dataset.sig = sig;
-      seg.innerHTML = FILTERS.map(([k, t, tp]) => `<button type="button" data-state="${k}" aria-pressed="${k === filter}" title="${esc(tp)}">${esc(withCount(t, counts[k] || 0))}</button>`).join("");
-    }
-    const items = visible(), key = `${filter}|${q}`;
+    const items = visible(), { state, brand } = ctx.view(), key = `${state}|${brand}|${q}`;
     if (key !== lastKey) { lastKey = key; shown = SHOW; }
-    $("#vdTotal").textContent = all.length ? (items.length === all.length ? `${all.length} videos` : `${items.length} of ${all.length}`) : "";
     const hadFocus = box.contains(document.activeElement), shownItems = items.slice(0, shown), ids = new Set(shownItems.map((x) => x.id));
     // the selected tile left (approved / dropped): the next one in the old position takes over
     if (sel && !ids.has(sel)) { const old = [...box.querySelectorAll(".vd-tile")].map((c) => c.dataset.id), i = old.indexOf(sel); sel = old.slice(i + 1).find((x) => ids.has(x)) || old.slice(0, Math.max(0, i)).reverse().find((x) => ids.has(x)) || ""; if (hadFocus) setTimeout(() => select(sel, true), 0); }
@@ -89,7 +81,7 @@ window.createVideosReview = function (ctx) {
     let grid = $(".tiles", box);
     if (!shownItems.length) {
       if (grid) grid.remove();
-      box.insertAdjacentHTML("beforeend", `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>${all.length ? "No videos match." : "No videos yet."}</div>${all.length ? "" : "<div>Choose a brand and how many videos, then press Create: each video takes about 12 minutes.</div>"}</div>`);
+      box.insertAdjacentHTML("beforeend", `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>${all.length ? "No videos here." : "No videos yet."}</div></div>`);
       return;
     }
     if (!grid) { grid = document.createElement("div"); grid.className = "tiles"; box.prepend(grid); }
@@ -123,7 +115,7 @@ window.createVideosReview = function (ctx) {
   }
   const pageOn = () => { const p = $("#page-videos"); return p && !p.hidden; };
   document.addEventListener("keydown", (e) => {
-    if (!pageOn() || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".shade")) return;
+    if (!pageOn() || !ctx.active() || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".shade")) return;
     const t = e.target, open = ctx.previewOpen();
     if (t.closest?.("input, textarea, select, [contenteditable]")) return;
     if (!open && !(t === document.body || list().contains(t))) return;
@@ -196,7 +188,6 @@ window.createVideosReview = function (ctx) {
     const v = e.target.closest(".vd-media") && $("video", card);
     if (v && !(v.controls && e.target === v)) togglePlay(v); // with the native controls on, the video handles its own clicks
   });
-  $("#vdState").addEventListener("click", (e) => { const b = e.target.closest("button[data-state]"); if (b) { filter = b.dataset.state; store.set("vdState", filter); render(); } });
   $("#vdFind").addEventListener("input", render);
   return { render };
 };

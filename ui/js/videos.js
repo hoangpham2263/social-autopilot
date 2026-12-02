@@ -1,5 +1,6 @@
 // The Videos page (Reelfast product videos) and its header chip. Everything goes through /api/videos/* (src/video-routes.mjs).
 // Not a Run: no run lock. window.createVideosPage({ esc, getJson, postJson, icon, toast, ask, openPreviewPanel, previewOpen, store, az, go, openPost }) -> { load, leave }.
+// Header = Posts-style toolbar: Brand select + Show tabs (Create videos | Running | To review | Approved | Failed) + count text; the tab state lives here.
 // The review tiles live in ui/js/videos-review.js (loaded before this file).
 window.createVideosPage = function (ctx) {
   const { esc, getJson, postJson, store, az } = ctx;
@@ -8,7 +9,7 @@ window.createVideosPage = function (ctx) {
   const arr = (x) => (Array.isArray(x) ? x : []);
   let data = { items: [], brands: [], styles: [], concurrency: 3, running: 0, queued: 0 };
   let timer = null, busy = false, pageOn = false;
-    const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
+  const say = (t) => { const e = $("#vdMsg"); if (e) e.textContent = t || ""; };
   
   // Header chip: "Videos · N running", on every page, only while something runs or waits.
   function chip() {
@@ -18,21 +19,42 @@ window.createVideosPage = function (ctx) {
     $(".run-chip-t", c).textContent = `Videos · ${data.running} running${data.queued ? ` · ${data.queued} waiting` : ""}`;
   }
   const apply = (r) => { if (r && !r.error) { data = { ...data, ...r }; chip(); if (pageOn) render(); } return r; };
+  // ---- header: brand + tabs ----
+  const TABS = [["create", "Create videos", "Make new videos"], ["running", "Running", "Waiting and running"], ["review", "To review", "Done, no post yet"], ["approved", "Approved", "Done, with a post on the Posts page"], ["failed", "Failed", "Failed videos"]];
+  const stateOf = (it) => (it.status === "queued" || it.status === "running" ? "running" : it.status === "failed" ? "failed" : it.post ? "approved" : "review");
+  let tab = store.get("vdTab"), headBrand = store.get("vdBrand");
+  const items = () => arr(data.items);
+  const inState = (id, st) => items().filter((it) => (!id || it.brand === id) && stateOf(it) === st).length;
+  function head() {
+    const brands = az(data.brands, (x) => x.name), bs = $("#vdBrand");
+    if (!brands.some((b) => b.id === headBrand)) headBrand = "";
+    if (!TABS.some(([k]) => k === tab)) tab = inState(headBrand, "review") || inState("", "review") ? "review" : "create";
+    const n = (id) => (tab === "create" ? items().filter((it) => !id || it.brand === id).length : inState(id, tab));
+    const bsig = brands.map((b) => `${b.id}:${n(b.id)}`).join("|") + `|${n("")}|${tab === "create"}`;
+    if (bs.dataset.sig !== bsig) { bs.dataset.sig = bsig; bs.innerHTML = `<option value="">All (${n("")})</option>` + brands.map((b) => `<option value="${esc(b.id)}">${esc(b.name)} (${n(b.id)})</option>`).join(""); }
+    bs.value = headBrand;
+    const cnt = (k) => (k === "create" ? "" : ` (${inState(headBrand, k)})`);
+    const seg = $("#vdState"), sig = TABS.map(([k]) => `${k}:${cnt(k)}:${k === tab}`).join("|");
+    if (seg.dataset.sig !== sig) { seg.dataset.sig = sig; seg.innerHTML = TABS.map(([k, t, tp]) => `<button type="button" data-state="${k}" aria-pressed="${k === tab}" title="${esc(tp)}">${esc(t + cnt(k))}</button>`).join(""); }
+    const run = data.running + data.queued;
+    $("#vdTotal").textContent = run ? `${data.running} running${data.queued ? ` · ${data.queued} waiting` : ""}` : "";
+    $("#vdCreatePane").hidden = tab !== "create"; $("#vdReview").hidden = tab === "create"; $("#vdFindBox").hidden = tab === "create";
+    const none = !headBrand; $("#vdHint").hidden = !none; $("#vdForm").disabled = none; $("#vdForm").hidden = none; $("#vdRight").hidden = none; $("#vdCreatePane").classList.toggle("no-brand", none);
+  }
+  function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
+  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; scanStatus(true); } }
   async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
   // 20 s on any page for the chip, 8 s while the page is open.
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
 
   function fillForm() {
-    const b = $("#vdBrand"), cur = b.value || store.get("vdBrand");
-    b.innerHTML = `` + az(data.brands, (x) => x.name).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
-    b.value = [...b.options].some((o) => o.value === cur) ? cur : (data.brands[0]?.id || "");
     const s = $("#vdStyle"), sc = s.value || store.get("vdStyle");
     s.innerHTML = arr(data.styles).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); s.value = [...s.options].some((o) => o.value === sc) ? sc : "";
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
   }
   // Auto flow: the brand's website is scanned (all products, by collection); the tool picks the products with the fewest videos.
   let scanTimer = null, planTimer = null, planSeq = 0, forBrand = "";
-  const brand = () => $("#vdBrand").value, count = () => Math.max(0, Math.floor(Number($("#vdCount").value)) || 0);
+  const brand = () => headBrand, count = () => Math.max(0, Math.floor(Number($("#vdCount").value)) || 0);
   const scanSay = (t) => { const e = $("#vdScanMsg"); if (e) e.textContent = t || ""; };
   const dateText = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); };
   async function scanStatus(auto) {
@@ -47,9 +69,9 @@ window.createVideosPage = function (ctx) {
     }
     if (st.error) scanSay("Scan failed: " + st.error);
     else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections`); }
-    if (r.scan) { await loadCollections(); return planNow(); }
+    if (r.scan) { await loadCollections(); await loadProducts(); return planNow(); }
     if (auto && !st.error) return startScan();
-    $("#vdNext").innerHTML = `<div class="meta">This brand has not been scanned yet.</div>`;
+    prods = null; listSay("This brand has not been scanned yet. Press Scan products.");
   }
   async function startScan() {
     const id = brand(); if (!id) return;
@@ -65,18 +87,36 @@ window.createVideosPage = function (ctx) {
     sel.innerHTML = arr(r.collections).map((c) => `<option value="${esc(c.handle)}">${esc(c.title)} (${c.products} products · ${c.without_video} without video)</option>`).join("");
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
   }
+  // ---- right column: every scanned product of the brand, the next picks highlighted ----
+  let prods = null, picks = [];
+  const listSay = (t) => { $("#vdProds").innerHTML = `<div class="meta vd-pempty">${esc(t)}</div>`; $("#vdProdT").textContent = "Products"; };
+  async function loadProducts() {
+    const id = brand(); if (!id) return;
+    const r = await getJson(`/api/videos/product-list?brand=${encodeURIComponent(id)}`).catch(() => null);
+    if (id !== brand() || !r) return;
+    if (r.error) { prods = null; return listSay(r.error); }
+    prods = r; drawProducts();
+  }
+  function drawProducts() {
+    const box = $("#vdProds"); if (!prods) return;
+    const col = $("#vdCollection").value || "all", q = $("#vdProdFind").value.trim().toLowerCase(), cname = new Map(arr(prods.collections).map((c) => [c.handle, c.title]));
+    const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0 }; k.n++; next.set(p.url, k); });
+    const list = arr(prods.products).filter((p) => (col === "all" || p.collections.includes(col)) && (!q || p.title.toLowerCase().includes(q)));
+    list.sort((a, b) => (next.has(b.url) - next.has(a.url)) || (next.has(a.url) ? next.get(a.url).first - next.get(b.url).first : 0));
+    $("#vdProdT").textContent = `Products (${list.length})`;
+    box.innerHTML = list.map((p) => { const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean), tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : ""; return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}"><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`; }).join("") || `<div class="meta vd-pempty">No products match.</div>`;
+  }
   const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(planNow, 400); };
   async function planNow() {
     const id = brand(), n = count(), seq = ++planSeq; if (!id) return;
     $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video";
-    if (!n) { $("#vdNext").innerHTML = ""; return; }
+    if (!n) { picks = []; $("#vdNextT").textContent = ""; drawProducts(); return; }
     const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}`).catch(() => null);
     if (seq !== planSeq || !r) return;
-    if (r.error) { $("#vdNext").innerHTML = `<div class="meta">${esc(r.error)}</div>`; return; }
-    const list = arr(r.picks), show = list.slice(0, 40);
-    $("#vdNextT").textContent = list.length ? `Next up · ${list.length} video${list.length > 1 ? "s" : ""} (fewest videos first)${r.library_ok === false ? " · Reelfast library not reachable, counts are from this app only" : ""}` : "Next up";
-    $("#vdNext").innerHTML = show.map((p) => `<div class="vd-pick"><span class="vd-pick-t" title="${esc(p.url)}">${esc(p.title)}</span><span class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</span></div>`).join("")
-      + (list.length > show.length ? `<div class="meta">…and ${list.length - show.length} more.</div>` : "") || `<div class="meta">Nothing to pick: every product is waiting, running or unavailable.</div>`;
+    if (r.error) { picks = []; $("#vdNextT").textContent = ""; return drawProducts(); }
+    picks = arr(r.picks); const nn = picks.length;
+    $("#vdNextT").textContent = nn ? `Next up: ${nn} video${nn > 1 ? "s" : ""}, fewest videos first${r.library_ok === false ? " · library not reachable" : ""}` : "";
+    drawProducts();
   }
   const links = () => $("#vdLinks").value.split(/s+/).map((x) => x.trim()).filter(Boolean);
 
@@ -86,7 +126,7 @@ window.createVideosPage = function (ctx) {
     const r = await postJson(path, payload).catch(() => ({ error: "Lost connection to the app." }));
     busy = false; $("#vdCreate").disabled = false; $("#vdLinksGo").disabled = false; say("");
     if (r.error) return ctx.toast(r.error, "error");
-    ok?.(); apply(r); planNow(); loadCollections();
+    ok?.(); apply(r); planNow(); loadCollections(); loadProducts();
     ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
   }
   const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n, style: $("#vdStyle").value, notes: $("#vdNotes").value.trim() }); };
@@ -94,9 +134,10 @@ window.createVideosPage = function (ctx) {
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
   // The review area (tiles, filters, keyboard, large preview) is ui/js/videos-review.js.
-  const review = window.createVideosReview({ esc, icon, ask: ctx.ask, toast: ctx.toast, postJson, store, openPreviewPanel: ctx.openPreviewPanel, previewOpen: ctx.previewOpen, openPost: ctx.openPost, getData: () => data, styleName, apply: (r) => apply(r) });
+  const review = window.createVideosReview({ esc, icon, ask: ctx.ask, toast: ctx.toast, postJson, view: () => ({ state: tab, brand: headBrand }), stateOf, active: () => tab !== "create", openPreviewPanel: ctx.openPreviewPanel, previewOpen: ctx.previewOpen, openPost: ctx.openPost, getData: () => data, styleName, apply: (r) => apply(r) });
   function render() {
-    review.render();
+    head();
+    if (tab !== "create") review.render();
     say(data.error ? data.error : "");
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
     if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
@@ -128,8 +169,11 @@ window.createVideosPage = function (ctx) {
   $("#vdRfSave").addEventListener("click", saveConn);
   $("#vdRfTest").addEventListener("click", testConn);
   // wiring
-  $("#vdBrand").addEventListener("change", () => { store.set("vdBrand", brand()); forBrand = brand(); $("#vdCollection").innerHTML = ""; $("#vdNext").innerHTML = ""; scanSay(""); scanStatus(true); });
-  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); planSoon(); });
+  $("#vdBrand").addEventListener("change", () => { headBrand = $("#vdBrand").value; store.set("vdBrand", headBrand); forBrand = ""; $("#vdCollection").innerHTML = ""; prods = null; picks = []; $("#vdProds").innerHTML = ""; $("#vdNextT").textContent = ""; scanSay(""); head(); if (tab === "create") enterCreate(); else review.render(); });
+  $("#vdState").addEventListener("click", (e) => { const b = e.target.closest("button[data-state]"); if (b && b.dataset.state !== tab) setTab(b.dataset.state); });
+  $("#vdFind").addEventListener("input", () => review.render());
+  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); drawProducts(); planSoon(); });
+  $("#vdProdFind").addEventListener("input", drawProducts);
   $("#vdCount").addEventListener("input", planSoon);
   $("#vdScan").addEventListener("click", startScan);
   $("#vdLinksGo").addEventListener("click", createLinks);
@@ -137,11 +181,11 @@ window.createVideosPage = function (ctx) {
   $("#vdCreate").addEventListener("click", createAuto);
   const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
   saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("stall_min", $("#vdStall"));
-  { const c = $("#videoChip"); if (c) c.addEventListener("click", () => ctx.go()); }
+  { const c = $("#videoChip"); if (c) c.addEventListener("click", () => { tab = "running"; store.set("vdTab", tab); ctx.go(); if (pageOn) render(); }); }
 
   refresh().then(schedule);
   return {
-    async load() { pageOn = true; await refresh(); fillForm(); loadConn(); render(); schedule(); if (brand() && forBrand !== brand()) { forBrand = brand(); scanStatus(true); } },
+    async load() { pageOn = true; await refresh(); fillForm(); loadConn(); render(); schedule(); if (tab === "create") enterCreate(); },
     leave() { pageOn = false; },
   };
 };

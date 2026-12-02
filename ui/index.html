@@ -101,23 +101,36 @@
 
   <section class="view" id="page-videos" hidden>
     <section class="page-header"><div><h1><span class="pg-chip" aria-hidden="true"><svg data-icon="clapperboard" class="ico"></svg></span>Videos</h1></div><div class="page-actions"><span class="meta" id="vdMsg" role="status"></span></div></section>
-    <section class="card vd-create"><header><h2>Create videos</h2></header><section>
-      <div class="fields">
-        <div class="field"><label for="vdBrand">Brand</label><select class="select" id="vdBrand"></select></div>
-        <div class="field"><label for="vdCollection">Collection</label><select class="select" id="vdCollection"></select></div>
-        <div class="field"><label for="vdCount">How many videos</label><input class="input" id="vdCount" type="number" min="1" step="1" value="5" inputmode="numeric" title="No upper limit. The products with the fewest videos come first"></div>
-        <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
-        <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
-        <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div>
-        <div class="field"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div>
-        <div class="field"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div>
-      </div>
-      <div class="vd-next"><div class="meta" id="vdNextT">Next up</div><div id="vdNext"></div></div>
-      <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span><span class="meta" id="vdPick"></span></div>
-      <details class="vd-conn" id="vdSpecific">
-        <summary>Add specific links</summary>
-        <div class="fields"><div class="field wide"><label for="vdLinks">Product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea></div></div>
-        <div class="actions"><button class="btn" type="button" id="vdLinksGo">Create from links</button></div>
+    <div class="fields" id="vdHead">
+      <div class="field"><label for="vdBrand">Brand</label><select class="select" id="vdBrand"><option value="">All</option></select></div>
+      <div class="field auto"><span class="label">Show</span><span class="segmented" id="vdState" role="group" aria-label="Show"></span></div>
+      <div class="field auto"><span class="label">&nbsp;</span><span class="meta inline-control" id="vdTotal"></span></div>
+      <div class="field vd-find" id="vdFindBox" hidden><label for="vdFind">Find</label><input id="vdFind" class="input" type="search" placeholder="RF code, product, brand or style" aria-label="Find a video"></div>
+    </div>
+    <section class="vd-create" id="vdCreatePane" hidden>
+      <div class="vd-left">
+      <div class="meta vd-hint" id="vdHint" hidden>Choose a brand to create videos</div>
+      <fieldset class="vd-form" id="vdForm">
+        <div class="fields">
+          <div class="field wide"><label for="vdCollection">Collection</label><select class="select" id="vdCollection"></select></div>
+          <div class="field"><label for="vdCount">How many videos</label><input class="input" id="vdCount" type="number" min="1" step="1" value="5" inputmode="numeric" title="No upper limit. The products with the fewest videos come first"></div>
+          <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
+          <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
+        </div>
+        <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span></div>
+        <details class="vd-conn" id="vdSpecific">
+          <summary>Add specific links</summary>
+          <div class="fields"><div class="field wide"><label for="vdLinks">Product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea></div></div>
+          <div class="actions"><button class="btn" type="button" id="vdLinksGo">Create from links</button></div>
+        </details>
+      </fieldset>
+      <details class="vd-conn" id="vdSettings">
+        <summary>Settings</summary>
+        <div class="fields">
+          <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div>
+          <div class="field"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div>
+          <div class="field"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div>
+        </div>
       </details>
       <details class="vd-conn" id="vdConn">
         <summary>Reelfast connection</summary>
@@ -127,14 +140,18 @@
         </div>
         <div class="actions"><button class="btn primary" type="button" id="vdRfSave">Save</button><button class="btn" type="button" id="vdRfTest">Test login</button><span class="meta" id="vdRfMsg" role="status"></span></div>
       </details>
-    </section></section>
-    <div class="vd-bar" id="vdBar">
-      <span class="segmented" id="vdState" role="group" aria-label="Show"></span>
-      <input id="vdFind" class="input" type="search" placeholder="Find by RF code, product, brand or style" aria-label="Find a video">
-      <span class="meta" id="vdTotal"></span>
-    </div>
-    <div class="meta vd-keys" id="vdKeys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>A</kbd> approve · <kbd>D</kbd> drop · <kbd>Space</kbd> play / pause · <kbd>Enter</kbd> open large · <kbd>Esc</kbd> close</div>
-    <div id="vdList"></div>
+      </div>
+      <section class="vd-right" id="vdRight" aria-label="Products">
+        <div class="vd-right-in">
+          <div class="vd-rhead"><strong id="vdProdT">Products</strong><span class="meta" id="vdNextT"></span><input id="vdProdFind" class="input" type="search" placeholder="Find a product" aria-label="Find a product"></div>
+          <div class="vd-plist" id="vdProds"></div>
+        </div>
+      </section>
+    </section>
+    <section id="vdReview" hidden>
+      <div class="meta vd-keys" id="vdKeys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>A</kbd> approve · <kbd>D</kbd> drop · <kbd>Space</kbd> play / pause · <kbd>Enter</kbd> open large · <kbd>Esc</kbd> close</div>
+      <div id="vdList"></div>
+    </section>
   </section>
 
   <section class="view" id="page-log" hidden>

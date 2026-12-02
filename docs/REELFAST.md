@@ -28,7 +28,7 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 | `src/video-routes.mjs` | HTTP routes, request validation, settings routes, mp4 serving (Range) | `src/server.mjs` |
 | `scripts/video-post.mjs` | Videos -> Posts hand-off: ONE post (draft kind `video`) per video, `post_id` in the video meta; no hosting, no network | routes |
 | `scripts/reelfast-cli.mjs` | Command line over the client (no UI, no server) | user / AI / scripts |
-| `ui/js/videos.js` | The Videos page: creation card (auto flow, settings, connection, links), polling, header chip | browser |
+| `ui/js/videos.js` | The Videos page: header tabs, Create tab (auto flow, settings, connection, links), polling, header chip | browser |
 | `ui/js/videos-review.js` | Review area, built like Posts: sticky filter bar with counts (All / Running / To review / Approved / Failed) + search, 9:16 tile grid updated in place by id, keyboard, large preview | browser |
 
 ## Auto flow (Videos page)
@@ -56,5 +56,6 @@ The tile then shows the chip "Post: POST-xx · status" (links to Posts) and move
 - `watch [RF-id...] [--every 30] [--retry] [--max-retries 2] [--stall-min 12] [--dir D]`: polls page 1 (watches the RF ids given, else everything running), retries failed/stalled with `--retry`, downloads finished videos into the folder (default `workspace/reelfast-cli`), one line per tick, exits when nothing runs (exit 1 if something failed).
 
 ## Videos page: review like Posts
-Creation block on top (one card). Below: sticky bar (filter chips with counts, search), key hints, tile grid. Each tile: 9:16 video (click = play inline, icon = large preview), title + status tag, RF code, brand, style, time, duration; running tiles show a bar over the picture (details in the tooltip). Same four buttons in the same order: Approve (= to-post), Drop (= delete the local copy, asks first), Download, Retry (failed only); inapplicable ones are disabled with the reason as tooltip.
+Header = the Posts toolbar: Brand select (counts, All = every brand) + Show tabs `Create videos | Running | To review | Approved | Failed` (counts) + a running/waiting text; search shows on review tabs only. Tab and brand are stored (default To review if any, else Create). The sidebar chip opens Running.
+Create tab: two columns (one column under 900px). Left: Collection, How many + Style, Notes, Create / Scan, Add specific links, Settings, Reelfast connection (collapsibles). Right: every scanned product of the chosen brand (`GET /api/videos/product-list`), filtered by the Collection select and a search box, scrolling inside its own box, with video counts and the next picks marked `Next`. With Brand = All the tab only says to choose a brand. Review tabs: tile grid (tinted by status), key hints.
 Keys (focus not in an input): arrows move, A approve, D drop, Space play/pause, Enter open large, Esc close (the panel also takes A/D/Space and Prev/Next). The 8 s refresh patches tiles in place (keyed by id; media and text parts replaced only when their HTML changed), so scroll, focus and a playing video stay.

@@ -3,6 +3,7 @@
 //   GET  /api/videos/list | status     items (newest first), queue size, running count, concurrency, styles, brands
 //   GET  /api/videos/products?brand=   the brand's products (the page searches them)
 //   POST /api/videos/scan {brand}  GET /api/videos/scan-status?brand=   read all products of the brand's website, by collection (background)
+//   GET  /api/videos/product-list?brand=   every scanned product with its collections and video count (the Create tab list)
 //   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count   the next picks with their counts
 //   POST /api/videos/auto {brand, collection?, count, style, notes}   the tool picks the products with the fewest videos and queues them (same queue as create)
 //   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
@@ -79,6 +80,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       if (path === "/api/videos/scan" && m === "POST") return api(res, async () => { const brand = brandId((await body(req)).brand); startScan(brand, { site: siteOf(brand), ...scanOpts }); return { ok: true, ...scanInfo(brand) }; }), true;
       if (path === "/api/videos/scan-status" && m === "GET") return api(res, () => scanInfo(brandId(get("brand")))), true;
       if (path === "/api/videos/collections" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: collectionStats(c), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })), products: c.scan.products.map((p) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: c.counts.get(p.key) || 0 })), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { picks: picksOf(c, get("collection"), get("count") || 1).map(({ product: p, videos }) => ({ url: p.url, title: p.title, image: p.image, videos })), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/auto" && m === "POST") return api(res, async () => {
         const b = await body(req), brand = brandId(b.brand), style = String(b.style || ""); checkStyle(style);
