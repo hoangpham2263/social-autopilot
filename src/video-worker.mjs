@@ -6,11 +6,13 @@ import { readIndex, saveItem, videoFile } from "../scripts/videos.mjs";
 const active = (it) => it.status === "running";
 export const log = (it, text) => { it.events = [...(it.events || []).slice(-19), { at: new Date().toISOString(), text }]; };
 
-export function createVideoWorker({ rf, pollMs = 30000, stallMs = Number(process.env.SA_VIDEO_STALL_MIN || 12) * 60000 }) {
+export function createVideoWorker({ rf, pollMs = 30000, stallMs = null }) {
   let timer = null, ticking = false, lastError = "";
   const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
   // At most max_retries automatic attempts per video (setting, default 2, 0 = off); then it stays failed for the user.
-  const maxRetries = () => { const n = Number(readIndex().settings.max_retries); return Number.isFinite(n) ? Math.max(0, Math.min(5, n)) : 2; };
+  const maxRetries = () => { const n = Number(readIndex().settings.max_retries); return Number.isFinite(n) ? Math.max(0, n) : 2; }; // no upper limit: the user sets it on the Videos page
+  // Stuck after N minutes without a progress change (Videos page; 0 = never). A fixed stallMs (tests) wins.
+  const stallLimit = () => { if (stallMs != null) return stallMs; const m = Number(readIndex().settings.stall_min); return (Number.isFinite(m) ? m : Number(process.env.SA_VIDEO_STALL_MIN || 12)) * 60000; };
 
   async function startOne(it) {
     try {
@@ -57,7 +59,7 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = Number(process
         Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: it.note ? it.note + (row.stage ? " · " + row.stage : "") : row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
         if (row.status === "done") { it.status = "done"; it.note = ""; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
         else if (row.status === "failed") { it.status = "failed"; it.eta_min = null; it.error = row.error || "Reelfast stopped this video."; it.finished = row.finished || ""; await heal(it, "failed at " + (row.progress ?? "?") + "%"); }
-        else if (it.status === "running" && Date.now() - (it.progress_at || Date.now()) > stallMs) await heal(it, "no progress for " + Math.round((Date.now() - it.progress_at) / 60000) + " min");
+        else if (it.status === "running" && stallLimit() > 0 && Date.now() - (it.progress_at || Date.now()) > stallLimit()) await heal(it, "no progress for " + Math.round((Date.now() - it.progress_at) / 60000) + " min");
         saveItem(it);
       }
       const after = readIndex();

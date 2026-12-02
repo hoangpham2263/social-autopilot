@@ -98,6 +98,8 @@ window.createVideosPage = function (ctx) {
     $("#vdList").innerHTML = items.length ? items.map(row).join("") : `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>No videos yet.</div><div>Choose products above and press Create: each video takes about 12 minutes.</div></div>`;
     say(data.error ? data.error : "");
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
+    if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
+    if (document.activeElement !== $("#vdStall") && data.stall_min !== undefined) $("#vdStall").value = data.stall_min;
   }
 
   async function act(btn) {
@@ -146,7 +148,8 @@ window.createVideosPage = function (ctx) {
   $("#vdBrand").addEventListener("change", () => { store.set("vdBrand", $("#vdBrand").value); loadProducts(); });
   $("#vdStyle").addEventListener("change", () => store.set("vdStyle", $("#vdStyle").value));
   $("#vdCreate").addEventListener("click", create);
-  $("#vdMax").addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { concurrency: Number($("#vdMax").value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
+  const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
+  saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("stall_min", $("#vdStall"));
   { const c = $("#videoChip"); if (c) c.addEventListener("click", () => ctx.go()); }
 
   refresh().then(schedule);

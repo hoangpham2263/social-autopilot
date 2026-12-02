@@ -111,7 +111,9 @@
     <div class="fields">
       <div class="field"><label for="vdBrand">Brand</label><select class="select" id="vdBrand"></select></div>
       <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
-      <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" max="24" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait"></div>
+      <div class="field"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"></div>
+      <div class="field"><label for="vdRetries">Auto retries</label><input class="input" id="vdRetries" type="number" min="0" step="1" inputmode="numeric" title="How many times a failed or stuck video is retried automatically (0 = never)"></div>
+      <div class="field"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" title="A running video with no progress for this many minutes is retried (0 = never)"></div>
       <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
     </div>
     <div class="fields">
