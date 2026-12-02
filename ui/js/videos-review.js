@@ -159,6 +159,26 @@ window.createVideosReview = function (ctx) {
   }
 
   // ---- large preview (the shared panel, like Posts) ----
+  // Right column = the same sections as the product preview on the Create tab: Video / Plan / Notes sent to Reelfast / Post.
+  const VOICE_NAMES = { both: "Talking", voiceover: "Voiceover", none: "No voice" };
+  const chip = (t, st = "") => `<span class="status-text"${st ? ` data-state="${st}"` : ""}>${esc(t)}</span>`;
+  const row = (l, v) => `<div class="vd-pv-row"><span class="vd-pv-l">${esc(l)}</span><span>${v}</span></div>`;
+  const when2 = (iso) => (iso ? esc(when(iso)) : "-");
+  function details(it) {
+    if (!it.id) return `<div class="meta">This video was dropped.</div>`;
+    const [st, label] = STATUS[it.status] || ["", it.status], same = it.batch ? arr(ctx.getData().items).filter((x) => x.batch === it.batch).sort((p, q) => String(p.created).localeCompare(String(q.created))) : [];
+    const shop = it.product_url ? `<a href="${esc(it.product_url)}" target="_blank" rel="noopener">${esc(it.product_title || it.product_url)}</a>` : "-";
+    const cols = arr(it.collection_titles).length ? esc(it.collection_titles.join(", ")) : it.collection ? esc(it.collection) : "-";
+    return `<div class="vd-pv">
+      <section class="vd-pv-s"><h4 class="vd-pv-h">Video</h4><div class="vd-pv-parts">
+        ${row("Status", chip(label, st))}${row("RF code", esc(it.rf_id || "not started"))}${row("Brand", esc(it.brand_name || it.brand || "-"))}${row("Product", shop)}${row("Collection", cols)}
+        ${row("Duration", it.duration_s ? Math.round(it.duration_s) + " s" : "-")}${row("Created", when2(it.created))}${row("Finished", when2(it.finished))}${same.length > 1 ? row("Batch", `${same.indexOf(it) + 1}/${same.length}`) : ""}
+      </div></section>
+      <section class="vd-pv-s"><h4 class="vd-pv-h">Plan</h4><div class="vd-pv-parts">${row("Style", it.style ? chip(ctx.styleName(it.style)) : "-")}${row("Voice", it.voice ? chip(VOICE_NAMES[it.voice] || it.voice) : "-")}</div></section>
+      ${window.vdNotesSection(esc, it.notes_parts, it.notes)}
+      <section class="vd-pv-s"><h4 class="vd-pv-h">Post</h4><div class="vd-pv-parts">${it.post ? row("Post", `<a href="#" data-vd="gopost" data-vdp="${esc(it.post.id)}">${esc(it.post.post || it.post.id)}</a> · ${esc(POST_STATUS[it.post.status] || it.post.status)}`) : row("Post", "None yet. Approve (A) creates it on the Posts page.")}</div></section>
+    </div>`;
+  }
   let largeParts = null;
   // After an action only the details and buttons of the open panel are redrawn: the playing video is left alone.
   function refreshLarge() { if (!large || !largeParts) return; const p = $(".preview-panel"); if (!p) return; const b = $(".pp-details-body", p), a = $(".pp-actions", p); if (b) b.innerHTML = largeParts.details(largeId); if (a) a.innerHTML = largeParts.actions(largeId); }
@@ -170,7 +190,7 @@ window.createVideosReview = function (ctx) {
       items: ids, index: i,
       onNavigate: (j) => { const live = liveIds(largeId), at = live.indexOf(largeId), target = live[at + (j - large.index)]; if (target) { ids.splice(0, ids.length, ...live); large.go(ids.indexOf(target)); } }, // follows the CURRENT order
       renderMedia: (x) => { largeId = x; select(x); const it = get(x); return it.local ? `<video class="vd-big" controls autoplay playsinline src="/api/videos/file?id=${encodeURIComponent(x)}"></video>` : `<div class="meta">${it.id ? "This video is not downloaded." : "This video was dropped."}</div>`; },
-      renderDetails: (x) => { const it = get(x), [st, label] = STATUS[it.status] || ["", ""]; return `<div class="vd-det"><div><span class="status-text" data-state="${st}">${label}</span></div><div class="meta">${esc(it.brand_name || it.brand || "")} · ${esc(ctx.styleName(it.style))} · ${esc(when(it.created))}${it.duration_s ? " · " + Math.round(it.duration_s) + " s" : ""}</div>${it.post ? `<div class="meta">Post: ${esc(it.post.post || it.post.id)} · ${esc(POST_STATUS[it.post.status] || it.post.status)}</div>` : ""}${it.notes ? `<div class="meta" title="Notes sent to Reelfast">Notes: ${esc(it.notes)}</div>` : ""}<div class="meta">${it.product_url ? `<a href="${esc(it.product_url)}" target="_blank" rel="noopener">${esc(it.product_title || it.product_url)}</a>` : ""}</div></div>`; },
+      renderDetails: (x) => details(get(x)),
       actions: (x) => { const it = get(x), local = it.status === "done" && it.local, b = (k, t, on) => `<button class="btn" type="button" data-vd="${k}" data-vdp="${x}"${on ? "" : " disabled"}>${t}</button>`; return b("approve", "Approve (A)", local && !it.post) + b("drop", "Drop (D)", !!it.id) + (local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(x)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">Download</a>` : ""); },
       onClose: () => { large = null; largeParts = null; const c = list().querySelector(`.vd-tile[data-id="${CSS.escape(sel)}"]`); if (c) c.focus({ preventScroll: true }); },
     };

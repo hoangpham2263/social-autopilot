@@ -35,3 +35,10 @@
     return { editor };
   };
 })();
+
+// The notes parts, ONE renderer for the product preview (Create tab) and the video preview (review tabs).
+//   vdNotesRows(esc, parts)            -> the label / text rows
+//   vdNotesSection(esc, parts, text)   -> the whole section: title, character count, Copy, rows (text only when there are no parts: older videos)
+window.vdNotesRows = (esc, parts) => (parts || []).map((x) => `<div class="vd-pv-row"><span class="vd-pv-l">${esc(x.label)}</span><span>${esc(x.text)}</span></div>`).join("");
+window.vdNotesSection = (esc, parts, text) => `<section class="vd-pv-s"><h4 class="vd-pv-h">Notes sent to Reelfast <span class="vd-pv-m">${String(text || "").length} characters</span><button class="btn vd-copy" type="button" data-copy="${esc(text || "")}">Copy</button></h4><div class="vd-pv-parts">${(parts || []).length ? window.vdNotesRows(esc, parts) : `<div class="vd-pv-row"><span class="vd-pv-l">Notes</span><span>${esc(text || "-")}</span></div>`}</div></section>`;
+document.addEventListener("click", (e) => { const b = e.target.closest(".vd-copy"); if (!b) return; navigator.clipboard?.writeText(b.dataset.copy || "").then(() => { const t = b.textContent; b.textContent = "Copied"; setTimeout(() => { b.textContent = t; }, 1200); }).catch(() => {}); });

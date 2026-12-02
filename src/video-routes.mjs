@@ -62,7 +62,11 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   }
   const buildItem = async (brand, x, style, voice, scan, brandNotes) => {
     const { product } = await productFor(brand, x.url, scan);
-    const it = newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, voice: x.voice || voice, style: x.style || style }) });
+    const args = { product, collections: scan?.collections || [], brandNotes, voice: x.voice || voice, style: x.style || style };
+    const it = newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes(args) });
+    // kept on the item so the review preview can show how the video was made (same parts as the product preview)
+    const titles = new Map(args.collections.map((c) => [c.handle, c.title]));
+    Object.assign(it, { voice: resolveVoice({ voice: args.voice, brandNotes, style: args.style }), notes_parts: composeParts(args).map(({ label, text }) => ({ label, text })), collection_titles: (product?.collections || []).filter((h) => h !== "uncollected").map((h) => titles.get(h) || h) });
     if (x.collection) it.collection = x.collection; // the batch's collection filter: a replacement is picked from the same one
     return it;
   };

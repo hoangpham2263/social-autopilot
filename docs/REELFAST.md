@@ -96,3 +96,6 @@ Style and Voice are chosen by the scan so you only pick Brand, Collection (optio
 
 ## Review order
 Tiles are sorted on the client by completion: finished time (else created), Newest first (default) or Oldest first (Sort select, remembered like the tab; hidden on Running). Running is always by progress (closest to done first), ties by start time. A video that finishes while you watch slides to its place in the in-place update; an open preview's Prev/Next follows the current order.
+
+## Video preview (review tabs)
+The right column of the video preview mirrors the product preview: Video (status, RF code, brand, product link, collections, duration, created, finished, batch n/m), Plan (style + voice chips as used), Notes sent to Reelfast (the same labelled parts, Copy, character count; one renderer, `vdNotesSection` in `ui/js/video-notes.js`) and Post. New videos keep `voice`, `notes_parts` and `collection_titles` on the item; older ones show style/voice as "-" and the notes as one row. No Reelfast job link (the job URL is not known) and no audio level (not stored).

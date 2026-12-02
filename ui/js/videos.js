@@ -150,7 +150,7 @@ window.createVideosPage = function (ctx) {
           <section class="vd-pv-s"><h4 class="vd-pv-h">Plan</h4>
             <div class="vd-pv-grid"><label class="vd-pv-f"><span>Style</span><select class="select" id="vdPvStyle"></select></label><label class="vd-pv-f"><span>Voice</span><select class="select" id="vdPvVoice"></select></label></div>
             <div class="vd-pv-m" id="vdPvPlan"></div><div class="vd-pv-m" id="vdPvForced"></div><div class="vd-pv-acts"><button class="btn primary" type="button" data-vdmk="1">Make a video for this product</button><button class="btn" type="button" id="vdPvReset" hidden>Reset to auto</button></div></section>
-          <section class="vd-pv-s"><h4 class="vd-pv-h">Notes sent to Reelfast <span class="vd-pv-m" id="vdPvCount"></span><button class="btn" type="button" id="vdPvCopy">Copy</button></h4><div id="vdPvParts" class="vd-pv-parts"></div></section></div>`;
+          <section class="vd-pv-s"><h4 class="vd-pv-h">Notes sent to Reelfast <span class="vd-pv-m" id="vdPvCount"></span><button class="btn vd-copy" type="button" id="vdPvCopy" data-copy="">Copy</button></h4><div id="vdPvParts" class="vd-pv-parts"></div></section></div>`;
       },
       actions: "",
     });
@@ -171,7 +171,7 @@ window.createVideosPage = function (ctx) {
     const sk = own.skip || p.skipped; if (sk) $("#vdPvPlan").insertAdjacentHTML("beforeend", ` · Skipped: ${esc(sk.reason || "failed")} (${esc((sk.at || "").slice(0, 10))}) <button class="btn" type="button" data-vdunskip="1" title="Let the picker choose this product again">Clear skip</button>`);
     $("#vdPvReset").hidden = !(own.style || own.voice);
     $("#vdPvCount").textContent = `${r.notes.length} characters`;
-    $("#vdPvParts").innerHTML = arr(r.parts).map((x) => `<div class="vd-pv-row"><span class="vd-pv-l">${esc(x.label)}</span><span>${esc(x.text)}</span></div>`).join("");
+    $("#vdPvParts").innerHTML = window.vdNotesRows(esc, r.parts); $("#vdPvCopy").dataset.copy = r.notes;
     const th = $("#vdPvThumbs"); th.innerHTML = arr(r.images).length > 1 ? r.images.map((u) => `<button type="button" class="vd-pth" data-src="${esc(u)}"><img src="${esc(u)}" alt=""></button>`).join("") : "";
   }
   // Style and Voice are automatic (scan rules + the product's own choice in its preview): the form has no such fields any more
@@ -189,7 +189,6 @@ window.createVideosPage = function (ctx) {
     if (t.closest("#vdPvReset")) return pvSave({ reset: true });
     if (t.closest("[data-vdunskip]")) return pvSave({ skip: null });
     const rs = t.closest("[data-vdresume]"); if (rs) { postJson("/api/videos/resume", { brand: rs.dataset.vdresume }).then((r) => { if (r.error) ctx.toast(r.error, "error"); else apply(r); }).catch(() => {}); return; }
-    if (t.closest("#vdPvCopy") && pvLast) { navigator.clipboard?.writeText(pvLast.notes).then(() => ctx.toast("Notes copied.", "ok")).catch(() => {}); return; }
     const th = t.closest(".vd-pth"); if (th) { const im = $("#vdPvImg"); if (im) im.src = th.dataset.src; return; }
     if (t.closest("[data-vdmk]") && pvCur && pvLast) create("/api/videos/create", { brand: brand(), items: [{ url: pvCur.url, title: pvCur.title, style: pvLast.style, voice: pvLast.voice_in }] });
   });
