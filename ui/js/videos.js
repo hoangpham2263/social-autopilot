@@ -198,7 +198,15 @@ window.createVideosPage = function (ctx) {
     head();
     if (tab !== "create") review.render();
     say(data.error ? data.error : "");
-    paintLimits();
+    paintLimits(); paintStuck();
+  }
+  // Stuck Muse account warning (src/video-worker.mjs stuckAccounts): shown on every tab until the mark clears.
+  function paintStuck() {
+    const el = $("#vdStuck"); if (!el) return; const st = arr(data.stuck);
+    const hm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const html = st.map((s) => `Muse account ${esc(s.account)} stuck since ${esc(hm(s.since))} (${esc(arr(s.rf_ids).join(", "))}): reset it in <a href="${esc(data.accounts_url || "#")}" target="_blank" rel="noopener">Reelfast (Muse accounts)</a>, then Retry.`).join("<br>");
+    if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+    el.hidden = !st.length;
   }
   function paintLimits() { // never overwrites a field while it is being edited
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;

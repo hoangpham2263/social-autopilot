@@ -16,7 +16,7 @@
 // Called by: src/server.mjs. The worker (poll every 30 s while something runs or waits) is created here.
 import { createReadStream, statSync } from "node:fs";
 import { reelfast as shared } from "../scripts/reelfast.mjs";
-import { createVideoWorker, POLICY } from "./video-worker.mjs";
+import { createVideoWorker, POLICY, stuckAccounts } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
@@ -83,7 +83,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
 
   const view = () => {
     const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
-    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, max_retries: idx.settings.max_retries ?? 1, max_recreates: idx.settings.max_recreates ?? 2, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
+    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, max_retries: idx.settings.max_retries ?? 1, max_recreates: idx.settings.max_recreates ?? 2, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
   };
   worker.resume();
 
@@ -150,7 +150,8 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         const it = find(String((await body(req)).id || "")); if (!it) throw new Error("Unknown video.");
         if (it.status !== "failed") throw new Error("Only a failed video can be retried.");
         if (it.rf_id) { await rf.retryVideo(it.rf_id); it.status = "running"; it.progress = 0; } else it.status = "queued"; // never reached Reelfast: queue again
-        it.error = ""; saveItem(it);
+        // a fresh attempt: counters reset; the stuck-account check still applies to the next failure
+        Object.assign(it, { error: "", retries: 0, recreates: 0, heal_at: 0, retried_at: Date.now(), progress_at: Date.now(), last_progress: -1, note: "" }); saveItem(it);
         start(); setTimeout(() => tick(), 1500).unref?.();
         return { ok: true, ...view() };
       }), true;

@@ -125,3 +125,26 @@ test('a new job (muse_busy) waits only 15 s', async () => {
   fail(it.rf_id, busy('q@x')); await w.tick();
   const a = get(it.id); assert.ok(a.heal_at > Date.now() + 10000 && a.heal_at <= Date.now() + 15000); assert.equal(created, before); assert.match(a.events.at(-1).text, /new job in 15 s/);
 });
+
+test('cross-job early stop: the same Muse account stuck on a 2nd job stops at once (no retry, no new job); a job passing Script clears the mark', async () => {
+  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 2; i.state = {}; saveIndex(i); }
+  const { stuckAccounts } = await import('../src/video-worker.mjs');
+  const a1 = await add('https://x.test/s1'); retries = [];
+  fail(a1.rf_id, busy('bad@x')); await worker.tick(); // first job: marked, new job made
+  let a = get(a1.id); assert.equal(a.recreates, 1); assert.deepEqual(stuckAccounts()['bad@x'].rf_ids, [a1.rf_id]);
+  const before = created; fail(a.rf_id, busy('bad@x')); await worker.tick(); // the new job dies on the same account
+  a = get(a1.id); assert.equal(a.status, 'failed'); assert.equal(created, before); assert.deepEqual(retries, []);
+  assert.match(a.error, /^Muse account bad@x is stuck on Reelfast\. Reset or disable it/); assert.match(a.events.at(-1).text, /stopped early/);
+  const b1 = await add('https://x.test/s2'); const b0 = created; fail(b1.rf_id, busy('bad@x')); await worker.tick(); // another item, same account: early stop too
+  assert.equal(get(b1.id).status, 'failed'); assert.equal(created, b0);
+  const c1 = await add('https://x.test/s3'); await worker.tick(); rows.get(c1.rf_id).stage = 'Scenes · 1/5'; await worker.tick(); // a job passes Script
+  assert.deepEqual(stuckAccounts(), {}); assert.match(get(c1.id).events.at(-1).text, /passed Script: stuck Muse accounts cleared/);
+});
+
+test('a stuck mark older than 60 min is ignored (normal policy again)', async () => {
+  const { STUCK_MS } = await import('../src/video-worker.mjs');
+  { const i = readIndex(); i.state = { stuck_accounts: { 'old@x': { count: 1, since: Date.now() - STUCK_MS - 1, last_at: Date.now() - STUCK_MS - 1, rf_ids: ['RF-1'] } } }; saveIndex(i); }
+  const it = await add('https://x.test/s4'); const before = created;
+  fail(it.rf_id, busy('old@x')); await worker.tick();
+  const a = get(it.id); assert.equal(a.status, 'running'); assert.equal(created, before + 1);
+});

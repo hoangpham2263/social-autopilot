@@ -15,15 +15,18 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 - Muse busy (RF-0088, 2026-12-02): a task carries `error` ("Muse vẫn đang tạo lượt trước...") while the job still says `running`; Reelfast fails it ~10 min later (UI: "LỖI — dừng ở N%"). The parser keeps that text as `task_error` (logged once on the item), and on `failed` with `failedTask: null` uses the task in error as `failed_task`. A failure older than the last retry (`finished_ms < retried_at`) is not retried again. Stall clock `progress_at` is persisted on the item and reset only when the % or the stage changes.
 
 ### Failure classes → action: the standard (`POLICY` + `decide()` in `src/video-worker.mjs`, shown read-only in Settings > Videos)
-Reelfast "Chạy lại" (`retryLinkTaskAction`) re-runs the failed task on the SAME Muse account; a new job (`startLinkVideoAction`) goes to the free account unused the longest ("Video mới đi vào tài khoản đang rảnh và lâu chưa dùng nhất", /settings). Reelfast has no user action to pick, avoid or reset an account for a job (page actions: start, retry, logout; /settings: check/login/save/delete account, not used by SA).
+Reelfast "Chạy lại" (`retryLinkTaskAction`) re-runs the failed task on the SAME Muse account; a new job (`startLinkVideoAction`) is said to go to the free account unused the longest (/settings), BUT RF-0088/89/90 (2026-12-02) all died in Script on the same account: the Script step can land on the same stuck account, so a new job is not a guaranteed escape. Reelfast has no user action to pick, avoid or reset an account for a job (page actions: start, retry, logout; /settings: check/login/save/delete account, not used by SA).
 
 | Class | Evidence (error text) | Action |
 |---|---|---|
 | A `muse_busy` | `Muse "acc": Muse vẫn đang tạo lượt trước, quá thời gian chờ...` (RF-0072/81/83/88; RF-0088 failed 4x on the same account via retry) | new job now (15 s pause); a retry would reuse the stuck account |
+| A2 `muse_stuck` | `muse_busy` naming an account that already failed `muse_busy` on ANOTHER job within 60 min (any item) | stop at once, error "Muse account <acc> is stuck on Reelfast. Reset or disable it in Reelfast (Muse accounts), then press Retry."; Videos page banner links to Reelfast /settings |
 | B `video_timeout` | `Quá thời gian chờ Muse tạo video: không thấy video mới...` (Video stage, RF-0076/79/82) | retry once (keeps finished scenes, 60 s pause), then new job; same account again → new job |
 | C `bad_page` | `Không đọc được trang sản phẩm...` / failed task `photos` (RF-0006) | one new job (15 s), then give up: bad link |
 | D stalled | no % / stage change for `stall_min` while Reelfast says running | log only, never a 2nd live job (Reelfast has no cancel); its own step timeout turns it into A/B |
 | E `unknown` | anything else | retry once (60 s), then new job |
+
+Stuck marks live in `workspace/videos/index.json` `state.stuck_accounts` {acc: {count, since, last_at, rf_ids}}; cleared when any job reaches Scenes/Video after the mark, or after 60 min. Queued items still start meanwhile. The manual Retry is a fresh attempt (counters reset), the stuck check still applies.
 
 Caps: `max_retries` ("Auto retries", default 1), then `max_recreates` ("New jobs", default 2, 0 = never), both in Settings > Videos; then the item stays failed with the reason. Pause before a step: 60 s before a same-account retry, 15 s before a new job (another account: nothing to wait for); the item keeps its slot meanwhile. A new job keeps the SA item id; `rf_id` changes, the old id goes to `replaced` + `history` ("replaced by RF-xxxx after Muse account stuck"); download / auto-post follow the new `rf_id`. Note: `Attempt N · new job RF-xxxx after ...`.
 - Health check = login OK + list page 1 OK + free accounts > 0; show it before a batch.

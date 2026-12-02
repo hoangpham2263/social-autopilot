@@ -1,7 +1,7 @@
 // The Videos background worker. ONE job: move videos through their life (queued -> running -> done | failed) against a Reelfast client:
 // poll progress, start queued items up to the concurrency, download finished mp4s, auto-retry failed / stalled ones (heal). No HTTP code here.
 // Called by: src/video-routes.mjs (the routes start/stop it and read its state). Data: scripts/videos.mjs. Client: scripts/reelfast.mjs.
-import { readIndex, saveItem, videoFile } from "../scripts/videos.mjs";
+import { readIndex, saveIndex, saveItem, videoFile } from "../scripts/videos.mjs";
 
 const active = (it) => it.status === "running";
 export const log = (it, text) => { it.events = [...(it.events || []).slice(-19), { at: new Date().toISOString(), text }]; };
@@ -18,6 +18,7 @@ export const museAccount = (row) => String(row?.error || "").match(/Muse\s*:?\s*
 const REASON = { bad_page: "product page unreadable", muse_busy: "Muse busy", video_timeout: "Muse video timeout", stalled: "no progress", unknown: "Reelfast error" };
 // THE STANDARD per failure class (shown read-only in Settings > Videos, same table in docs/REELFAST.md). decide() below implements it.
 export const POLICY = [
+  { cls: "muse_stuck", error: "Same Muse account stuck on 2 jobs (within 60 min)", action: "Stop, ask to reset the account in Reelfast (Muse accounts), then Retry" },
   { cls: "muse_busy", error: "Muse account stuck (\"vẫn đang tạo lượt trước\")", action: "New job now (Reelfast's retry reuses the same stuck account)" },
   { cls: "video_timeout", error: "Muse video timeout (\"không thấy video mới\")", action: "Retry once (keeps finished scenes), then new job" },
   { cls: "bad_page", error: "Product page unreadable (Photos)", action: "One new job, then stop: bad link" },
@@ -26,6 +27,22 @@ export const POLICY = [
 ];
 
 // pauseMs: wait before a Reelfast retry (same account, give it a moment); newJobPauseMs: wait before a new job (another account, nothing to wait for).
+// Stuck Muse accounts, across jobs and items (index.json state.stuck_accounts {acc: {count, since, last_at, rf_ids}}). A new job does NOT
+// avoid the account for the Script step (RF-0088/89/90 all died on the same account), so a 2nd job failing on a marked account stops early.
+export const STUCK_MS = 60 * 60000;
+const POST_SCRIPT = /^(Scenes|Video)/;
+export function stuckAccounts(now = Date.now()) {
+  const idx = readIndex(), all = idx.state.stuck_accounts || {}, live = Object.fromEntries(Object.entries(all).filter(([, v]) => now - (v.last_at || 0) < STUCK_MS));
+  if (Object.keys(live).length !== Object.keys(all).length) { idx.state.stuck_accounts = live; saveIndex(idx); }
+  return live;
+}
+function markStuck(acc, rfId) {
+  const idx = readIndex(), m = (idx.state.stuck_accounts ||= {}), now = Date.now(), v = m[acc] && now - m[acc].last_at < STUCK_MS ? m[acc] : { count: 0, since: now, rf_ids: [] };
+  if (!v.rf_ids.includes(rfId)) { v.count++; v.rf_ids = [...v.rf_ids, rfId].slice(-10); }
+  v.last_at = now; m[acc] = v; saveIndex(idx); return v;
+}
+function clearStuck(why) { const idx = readIndex(); if (Object.keys(idx.state.stuck_accounts || {}).length) { idx.state.stuck_accounts = {}; saveIndex(idx); return why; } return ""; }
+
 export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs = 60000, newJobPauseMs = Math.min(15000, pauseMs) }) {
   let timer = null, ticking = false, lastError = "";
   const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
@@ -115,12 +132,24 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
         const oldFailure = row.status === "failed" && it.retried_at && row.finished_ms && row.finished_ms < it.retried_at && Date.now() - it.retried_at < 3 * 60000;
         // Stall clock (persisted in the item): reset only when the % or the Reelfast stage really changes (not on ETA text, not on an SA restart).
         if (row.progress !== it.last_progress || (row.stage || "") !== (it.last_stage ?? row.stage ?? "")) { it.last_progress = row.progress; it.progress_at = Date.now(); } else it.progress_at ||= Date.now();
+        // a job reaching Scenes/Video after the mark = Muse writes scripts again: the stuck marks are cleared
+        if (POST_SCRIPT.test(row.stage || "") && !POST_SCRIPT.test(it.last_stage || "") && it.last_stage !== undefined) { const c = clearStuck("x"); if (c) log(it, `${row.rf_id} passed Script: stuck Muse accounts cleared`); }
         it.last_stage = row.stage || "";
         if (row.task_error && !(it.events || []).some((e) => e.text === "Reelfast: " + row.task_error)) log(it, "Reelfast: " + row.task_error);
         Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: it.note ? it.note + (row.stage ? " · " + row.stage : "") : row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
         if (row.status === "done") { it.status = "done"; it.note = ""; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
         else if (row.status === "failed" && !oldFailure) { // short pause (longer before a same-account retry), then one escalation step
           it.eta_min = null; it.error = row.error || "Reelfast stopped this video.";
+          const cls = classify(row), acc = museAccount(row);
+          if (!it.heal_at && cls === "muse_busy" && acc) {
+            const prev = stuckAccounts()[acc], other = prev && prev.rf_ids.some((x) => x !== row.rf_id);
+            const v = markStuck(acc, row.rf_id);
+            if (other) { // the same account already failed on another job within 60 min: retrying or a new job only burns time
+              it.status = "failed"; it.note = ""; it.heal_at = 0; it.stuck_account = acc;
+              it.error = `Muse account ${acc} is stuck on Reelfast. Reset or disable it in Reelfast (Muse accounts), then press Retry.`;
+              log(it, `stopped early: Muse account ${acc} stuck on ${v.rf_ids.join(", ")}`); saveItem(it); continue;
+            }
+          }
           if (!it.heal_at) {
             const [act] = decide(it, classify(row), museAccount(row)), wait = act === "retry" ? pauseMs : act === "recreate" ? newJobPauseMs : 0;
             it.heal_at = Date.now() + wait; log(it, `failed at ${row.progress ?? "?"}% (${REASON[classify(row)]}): ${act === "give_up" ? "stopping" : (act === "retry" ? "retry" : "new job") + " in " + Math.round(wait / 1000) + " s"}`);

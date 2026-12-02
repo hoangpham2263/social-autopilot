@@ -14,7 +14,7 @@ const write = (file, data) => { mkdirSync(dirname(file), { recursive: true }); c
 export function readIndex() {
   let d = {};
   try { d = JSON.parse(readFileSync(indexFile(), "utf8")); } catch {}
-  return { settings: { concurrency: 3, ...(d.settings || {}) }, items: Array.isArray(d.items) ? d.items : [] };
+  return { settings: { concurrency: 3, ...(d.settings || {}) }, state: d.state && typeof d.state === "object" ? d.state : {}, items: Array.isArray(d.items) ? d.items : [] }; // state: worker memory (stuck_accounts)
 }
 export const saveIndex = (idx) => write(indexFile(), idx);
 // item: { id, brand, product_url, product_title, style, notes, rf_id, status: queued|running|done|failed, progress, eta_min, stage, created, finished, duration_s, file, error }
