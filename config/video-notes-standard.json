@@ -3,7 +3,6 @@
   "max": 1000,
   "order": [
     "voice",
-    "goal",
     "facts",
     "fidelity",
     "wardrobe",
@@ -13,14 +12,12 @@
   ],
   "trim_first": [
     "style",
-    "scene",
-    "goal"
+    "scene"
   ],
   "voice": {
-    "both": "Clear English voiceover in short simple sentences, calm pace, over slow smooth footage of a woman in her 30s talking to camera about the {product}; speech clearly audible, not music only.",
-    "voiceover": "Clear English voiceover in short simple sentences, calm pace, over slow smooth footage of the {product}; speech clearly audible, not music only."
+    "both": "A person talks to camera about the {product} with a clear English voiceover, short simple sentences; speech clearly audible.",
+    "voiceover": "Clear English voiceover about the {product}, short simple sentences; speech clearly audible."
   },
-  "goal": "9:16, about 20 seconds.",
   "wardrobe": "One adult in modest everyday clothing; no children, named real people or characters; no logos or text on clothes.",
   "fidelity": "Keep the {product} identical to the listing photos (shape, colour, material, size), in focus, no added logo; fixed in place, same shape in every scene, nothing extra or missing.",
   "scene": "Realistic home, natural light, stable camera.",
