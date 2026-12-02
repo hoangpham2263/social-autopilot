@@ -54,7 +54,7 @@ window.createVideosReview = function (ctx) {
   }
   function patch(rec, it) {
     const p = parts(it);
-    rec.el.dataset.st = it.status; rec.el.classList.toggle("is-sel", it.id === sel); rec.el.classList.toggle("is-approved", !!it.post);
+    rec.el.dataset.st = it.status; rec.el.classList.toggle("is-sel", it.id === sel);
     if (rec.media !== p.media) { $(".vd-media", rec.el).innerHTML = p.media; rec.media = p.media; }
     if (rec.body !== p.body) {
       const a = document.activeElement, key = a && a !== rec.el && rec.el.contains(a) ? a.dataset.vd : "";

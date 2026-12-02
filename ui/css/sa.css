@@ -546,7 +546,6 @@ main.page { padding-top: 0; }
 
 /* ---- Videos: Posts-style toolbar (brand, Show tabs, count, search), then the Create tab or the tile grid of 9:16 videos. All scoped to #page-videos. ---- */
 #page-videos .vd-create { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: stretch; padding-top: 0.5rem; }
-#page-videos > .fields { margin-bottom: 0; }
 #page-videos .vd-create.no-brand { grid-template-columns: minmax(0, 1fr); } #page-videos .vd-right[hidden] { display: none; }
 #page-videos .vd-left { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 #page-videos .vd-create .vd-conn { margin: 0; }
@@ -598,24 +597,6 @@ main.page { padding-top: 0; }
 .preview-panel .vd-det { display: grid; gap: 0.5rem; }
 @media (max-width: 600px) { #page-videos .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* ---- Videos: soft colour so the page is not flat white (flat, no shadows; tints are mixes of the page accent / status colours, so light and dark both work) ---- */
-#page-videos { --vd-tint: color-mix(in srgb, var(--pg, var(--primary)) 5%, var(--background)); }
-#page-videos > .fields { background: color-mix(in srgb, var(--pg, var(--primary)) 8%, var(--background)); border-bottom: 1px solid color-mix(in srgb, var(--pg, var(--primary)) 22%, var(--border)); padding: 0.5rem 0.75rem; margin: -0.5rem 0 0; border-radius: 0 0 var(--radius) var(--radius); }
-#page-videos .vd-left { padding: 1rem; border: 1px solid color-mix(in srgb, var(--pg, var(--primary)) 20%, var(--border)); border-radius: var(--radius); background: var(--vd-tint); }
-#page-videos .vd-right { background: color-mix(in srgb, var(--blue-500) 4%, var(--background)); border-color: color-mix(in srgb, var(--blue-500) 20%, var(--border)); }
-#page-videos .vd-rhead { background: color-mix(in srgb, var(--blue-500) 8%, var(--background)); border-radius: var(--radius) var(--radius) 0 0; border-bottom-color: color-mix(in srgb, var(--blue-500) 20%, var(--border)); }
-#page-videos .vd-prod { border-bottom-color: color-mix(in srgb, var(--blue-500) 14%, var(--border)); }
-#page-videos .vd-prod.is-next { background: color-mix(in srgb, var(--pg, var(--primary)) 14%, transparent); }
-#page-videos .vd-conn { background: color-mix(in srgb, var(--pg, var(--primary)) 9%, var(--background)); border-color: color-mix(in srgb, var(--pg, var(--primary)) 24%, var(--border)); }
-#page-videos .vd-conn > summary { color: color-mix(in srgb, var(--pg, var(--primary)) 55%, var(--foreground)); font-weight: 400; }
-#page-videos .vd-tile { --st: var(--border); background: color-mix(in srgb, var(--st) 7%, var(--card)); border-color: color-mix(in srgb, var(--st) 30%, var(--border)); }
-#page-videos .vd-tile[data-st="running"], #page-videos .vd-tile[data-st="queued"] { --st: var(--blue-500); }
-#page-videos .vd-tile[data-st="failed"] { --st: var(--red-500); }
-#page-videos .vd-tile[data-st="done"] { --st: var(--amber-500); }
-#page-videos .vd-tile.is-approved { --st: var(--emerald-500); }
-#page-videos .vd-tile.is-sel { border-color: color-mix(in srgb, var(--pg, var(--primary)) 55%, transparent); }
-#page-videos .vd-tile .vd-media { border-color: color-mix(in srgb, var(--st) 40%, var(--border)); }
-#page-videos .vd-tile[data-st="running"] .vd-media, #page-videos .vd-tile[data-st="queued"] .vd-media { border-color: color-mix(in srgb, var(--blue-500) 45%, var(--border)); }
 #page-videos .vd-form > .fields { gap: 1rem; }
 #page-videos .vd-form > .fields > .field { flex: 1 1 calc(50% - 0.5rem); min-width: 0; width: auto; }
 #page-videos .vd-form > .fields > .field.wide { flex: 1 1 100%; }
