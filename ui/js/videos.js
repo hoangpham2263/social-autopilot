@@ -115,7 +115,7 @@ window.createVideosPage = function (ctx) {
   const nextMap = () => { const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", style: p.style || "", voice: p.voice || "", own: p.own || {} }; k.n++; next.set(p.url, k); }); return next; };
   function rowHtml(p, i, next, cname) {
     const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean);
-    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.voice ? ` · ${esc(voiceName(nx.voice))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : prefTag(p);
+    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.voice ? ` · ${esc(voiceName(nx.voice))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : p.skipped ? `<span class="status-text" data-state="waiting" title="Given up ${esc((p.skipped.at || "").slice(0, 10))}: not picked for 7 days. Clear it in the preview">Skipped: ${esc(p.skipped.reason || "failed")}</span>` : prefTag(p);
     return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}" data-i="${i}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`;
   }
   const moreRow = () => (prods && prods.products.length < prods.total ? `<div class="meta vd-pempty vd-pmore" id="vdProdMore">Loading…</div>` : "");
@@ -166,6 +166,7 @@ window.createVideosPage = function (ctx) {
     sSel.value = fs_ || own.style || ""; vSel.value = fv || own.voice || ""; sSel.disabled = !!fs_; vSel.disabled = !!fv;
     $("#vdPvForced").textContent = fs_ || fv ? "Style / Voice set in the form apply to every video." : "";
     $("#vdPvPlan").textContent = `${p.videos} video${p.videos === 1 ? "" : "s"} so far${idx >= 0 ? ` · Next in queue #${idx + 1}` : ""}`;
+    const sk = own.skip || p.skipped; if (sk) $("#vdPvPlan").insertAdjacentHTML("beforeend", ` · Skipped: ${esc(sk.reason || "failed")} (${esc((sk.at || "").slice(0, 10))}) <button class="btn" type="button" data-vdunskip="1" title="Let the picker choose this product again">Clear skip</button>`);
     $("#vdPvReset").hidden = !(own.style || own.voice);
     $("#vdPvCount").textContent = `${r.notes.length} characters`;
     $("#vdPvParts").innerHTML = arr(r.parts).map((x) => `<div class="vd-pv-row"><span class="vd-pv-l">${esc(x.label)}</span><span>${esc(x.text)}</span></div>`).join("");
@@ -177,13 +178,15 @@ window.createVideosPage = function (ctx) {
     const p = pvCur; if (!p) return;
     const r = await postJson("/api/videos/product-pref", { brand: brand(), url: p.url, ...patch }).catch(() => ({ error: "Lost connection to the app." }));
     if (r.error) return ctx.toast(r.error, "error");
-    prods.prefs = prods.prefs || {}; if (r.pref && (r.pref.style || r.pref.voice)) prods.prefs[p.url] = r.pref; else delete prods.prefs[p.url];
+    prods.prefs = prods.prefs || {}; if (r.pref && Object.keys(r.pref).length) prods.prefs[p.url] = r.pref; else delete prods.prefs[p.url]; p.skipped = r.pref?.skip || null;
     await pvLoad(p); drawProducts(); planSoon();
   }
   document.addEventListener("change", (e) => { if (e.target.id === "vdPvStyle") pvSave({ style: e.target.value }); else if (e.target.id === "vdPvVoice") pvSave({ voice: e.target.value }); });
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("#vdPvReset")) return pvSave({ reset: true });
+    if (t.closest("[data-vdunskip]")) return pvSave({ skip: null });
+    const rs = t.closest("[data-vdresume]"); if (rs) { postJson("/api/videos/resume", { brand: rs.dataset.vdresume }).then((r) => { if (r.error) ctx.toast(r.error, "error"); else apply(r); }).catch(() => {}); return; }
     if (t.closest("#vdPvCopy") && pvLast) { navigator.clipboard?.writeText(pvLast.notes).then(() => ctx.toast("Notes copied.", "ok")).catch(() => {}); return; }
     const th = t.closest(".vd-pth"); if (th) { const im = $("#vdPvImg"); if (im) im.src = th.dataset.src; return; }
     if (t.closest("[data-vdmk]") && pvCur && pvLast) create("/api/videos/create", { brand: brand(), items: [{ url: pvCur.url, title: pvCur.title, style: pvLast.style, voice: pvLast.voice_in }] });
@@ -226,14 +229,15 @@ window.createVideosPage = function (ctx) {
   function paintStuck() {
     const el = $("#vdStuck"); if (!el) return; const st = arr(data.stuck);
     const hm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    const html = st.map((s) => `Muse account ${esc(s.account)} stuck since ${esc(hm(s.since))} (${esc(arr(s.rf_ids).join(", "))}): reset it in <a href="${esc(data.accounts_url || "#")}" target="_blank" rel="noopener">Reelfast (Muse accounts)</a>, then Retry.`).join("<br>");
+    const paused = arr(data.paused).map((p) => `${esc(p.reason || "Replacements paused")} for ${esc(p.brand)}${p.last_error ? `, last error: ${esc(String(p.last_error).slice(0, 160))}` : ""}; replacements paused. <button class="btn" type="button" data-vdresume="${esc(p.brand)}">Resume</button>`);
+    const html = [...paused, ...st.map((s) => `Muse account ${esc(s.account)} stuck since ${esc(hm(s.since))} (${esc(arr(s.rf_ids).join(", "))}): reset it in <a href="${esc(data.accounts_url || "#")}" target="_blank" rel="noopener">Reelfast (Muse accounts)</a>, then Retry.`)].join("<br>");
     if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
-    el.hidden = !st.length;
+    el.hidden = !html;
+    const bt = $("#vdBatch"); if (bt) { const open = arr(data.batches).filter((b) => !b.closed || b.done < b.target); const t = open.map((b) => `Batch ${b.brand}: ${b.done}/${b.target} done${b.running ? ` · ${b.running} running` : ""}${b.queued ? ` · ${b.queued} queued` : ""}${b.replaced ? ` · ${b.replaced} replaced` : ""}${b.note ? ` · ${b.note}` : ""}`).join("  |  "); bt.textContent = t; bt.hidden = !t || !(tab === "create" || tab === "running"); }
   }
   function paintLimits() { // never overwrites a field while it is being edited
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
-    if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
-    if (document.activeElement !== $("#vdRecreates") && data.max_recreates !== undefined) $("#vdRecreates").value = data.max_recreates;
+    if (document.activeElement !== $("#vdPauseAfter") && data.pause_after !== undefined) $("#vdPauseAfter").value = data.pause_after;
     if (document.activeElement !== $("#vdStall") && data.stall_min !== undefined) $("#vdStall").value = data.stall_min;
     paintPolicy(data.policy);
   }
@@ -274,7 +278,7 @@ window.createVideosPage = function (ctx) {
   $("#vdScan").addEventListener("click", startScan);
   $("#vdCreate").addEventListener("click", createAuto);
   const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
-  saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("max_recreates", $("#vdRecreates")); saveSetting("stall_min", $("#vdStall"));
+  saveSetting("concurrency", $("#vdMax")); saveSetting("pause_after", $("#vdPauseAfter")); saveSetting("stall_min", $("#vdStall"));
   { const c = $("#videoChip"); if (c) c.addEventListener("click", () => { tab = "running"; store.set("vdTab", tab); ctx.go(); if (pageOn) render(); }); }
 
   refresh().then(schedule);

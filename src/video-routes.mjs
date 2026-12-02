@@ -10,13 +10,14 @@
 //   POST /api/videos/auto {brand, collection?, count, style, voice?}   each video gets product + brand + collection notes (scripts/video-notes.mjs)   the tool picks the products with the fewest videos and queues them (same queue as create)
 //   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
 //   POST /api/videos/retry|delete|download {id}      retry on Reelfast / delete the LOCAL copy and row / fetch the mp4 now
+//   POST /api/videos/resume {brand?}   resume paused replacements (failures in a row / stuck Muse account)
 //   POST /api/videos/to-post {id, caption?}   hand-off: ONE post (Posts page, needs caption/ready) for a done + downloaded video; a second call returns the same post
 //   POST /api/videos/settings {concurrency}
 //   GET  /api/videos/file?id=[&dl=1]   the local mp4 (Range supported) for the player / download
 // Called by: src/server.mjs. The worker (poll every 30 s while something runs or waits) is created here.
 import { createReadStream, statSync } from "node:fs";
 import { reelfast as shared } from "../scripts/reelfast.mjs";
-import { createVideoWorker, POLICY, stuckAccounts } from "./video-worker.mjs";
+import { createVideoWorker, POLICY, stuckAccounts, batchStats, pausedBrands, resumeBrand } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
@@ -28,7 +29,7 @@ import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, ne
 
 const arr = (x) => (Array.isArray(x) ? x : []);
 export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30000, scanOpts = {} }) {
-  const worker = createVideoWorker({ rf, pollMs });
+  const worker = createVideoWorker({ rf, pollMs, pick: (b) => pickFor(b) });
   const { tick, start, stop, download } = worker;
   const active = (it) => it.status === "running";
   const find = (id) => readIndex().items.find((x) => x.id === id);
@@ -59,13 +60,30 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
     const p = await fetched.get(url); if (!p) fetched.delete(url);
     return p ? { product: p, from: "site" } : { product: null, from: "none" };
   }
+  const buildItem = async (brand, x, style, voice, scan, brandNotes) => {
+    const { product } = await productFor(brand, x.url, scan);
+    const it = newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, voice: x.voice || voice, style: x.style || style }) });
+    if (x.collection) it.collection = x.collection; // the batch's collection filter: a replacement is picked from the same one
+    return it;
+  };
   const queue = async (brand, list, style, voice) => {
     const scan = readScan(brand), brandNotes = brand === "adhoc" ? null : readBrandOverride(brand).video_notes, made = [];
-    for (const x of list) { const { product } = await productFor(brand, x.url, scan); made.push(newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes({ product, collections: scan?.collections || [], brandNotes, voice: x.voice || voice, style: x.style || style }) })); }
+    for (const x of list) made.push(await buildItem(brand, x, style, voice, scan, brandNotes));
+    // one batch per call: the worker keeps done + running + queued at this count (a failed product is replaced by the next one)
+    const bid = "b-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), col = list[0]?.collection || "";
+    { const idx = readIndex(); (idx.state.batches ||= {})[bid] = { brand, collection: col, target: made.length, created: new Date().toISOString(), replaced: 0 }; saveIndex(idx); }
+    for (const it of made) it.batch = bid;
     for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
     start(); await tick();
     return { ok: true, count: made.length, ...view() };
   };
+  // The next product of a batch: same brand + collection, fewest videos, not busy, not skipped (auto style/voice/notes). null = nothing left (or no scan).
+  async function pickFor(batch) {
+    if (!batch.brand || batch.brand === "adhoc" || !readScan(batch.brand)) return null;
+    lib.at = 0; const c = await context(batch.brand), p = planFor(batch.brand, c, batch.collection || "", 1, "", "")[0]; if (!p) return null;
+    const it = await buildItem(batch.brand, { url: p.url, title: p.title, style: p.style, voice: p.voice_in, collection: batch.collection || "" }, "", "", c.scan, readBrandOverride(batch.brand).video_notes);
+    saveItem(it); return it;
+  }
   const siteOf = (brand) => brandSite(root, brand, discovered().brands.find((b) => b.id === brand)?.website || "");
   const brandId = (v) => { const b = String(v || ""); if (!/^[a-z0-9-]+$/i.test(b)) throw new Error("Choose a brand."); return b; };
   // Library rows are read at most every 20 s (one listing = a few Reelfast pages); if Reelfast is unreachable, the store alone is counted.
@@ -77,13 +95,13 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   async function context(brand) {
     const scan = readScan(brand); if (!scan) throw new Error("This brand has not been scanned yet: press Scan products.");
     const items = readIndex().items, l = await library();
-    return { scan, counts: countsByProduct({ rows: l.rows, items }), busy: busyKeys(items), library_ok: l.ok };
+    return { scan, counts: countsByProduct({ rows: l.rows, items }), busy: busyKeys(items), skip: skippedUrls(brand), library_ok: l.ok };
   }
-  const picksOf = (c, collection, count) => pickProducts({ scan: c.scan, counts: c.counts, busy: c.busy, collection, count });
+  const picksOf = (c, collection, count) => pickProducts({ scan: c.scan, counts: c.counts, busy: c.busy, skip: c.skip, collection, count });
 
   const view = () => {
     const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
-    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, max_retries: idx.settings.max_retries ?? 1, max_recreates: idx.settings.max_recreates ?? 2, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
+    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, max_retries: idx.settings.max_retries ?? 0, pause_after: idx.settings.pause_after ?? 3, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, batches: batchStats().filter((b) => !b.closed || Date.now() - Date.parse(b.closed) < 3600000), paused: Object.entries(pausedBrands()).map(([brand, v]) => ({ brand, ...v })), stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
   };
   worker.resume();
 
@@ -120,7 +138,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         const rows = c.scan.products.map((p, k) => ({ p, k, v: c.counts.get(p.key) || 0 })).filter(({ p }) => (col === "all" || p.collections.includes(col)) && (!q || p.title.toLowerCase().includes(q)));
         rows.sort((a, b) => (nextUrls.has(b.p.url) - nextUrls.has(a.p.url)) || (nextUrls.has(a.p.url) ? nextUrls.get(a.p.url) - nextUrls.get(b.p.url) : a.v - b.v || a.k - b.k));
         return { total: rows.length, offset, prefs: readPrefs(brand), collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })),
-          products: rows.slice(offset, offset + limit).map(({ p, v }) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: v })), library_ok: c.library_ok };
+          products: rows.slice(offset, offset + limit).map(({ p, v }) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), skipped: c.skip.has(p.url) ? readPrefs(brand)[p.url].skip : null, videos: v })), library_ok: c.library_ok };
       }), true;
       if (path === "/api/videos/preview" && m === "GET") return api(res, async () => {
         const brand = brandId(get("brand")), c = await context(brand), url = String(get("url") || ""), p = c.scan.products.find((x) => x.url === url); if (!p) throw new Error("Unknown product.");
@@ -131,14 +149,14 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         return { url: p.url, title: p.title, type: p.type || "", image: p.image || "", images: arr(p.images).length ? p.images : p.image ? [p.image] : [], collections: p.collections.filter((h) => h !== "uncollected").map((h) => titles.get(h) || h), videos: c.counts.get(p.key) || 0,
           style, suggested_style: sugStyle, voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style }), suggested_voice: resolveVoice({ brandNotes: bn, style }), own: pf, parts, notes: parts.map((x) => x.text).join(" ") };
       }), true;
-      if (path === "/api/videos/product-pref" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand); if (b.style) checkStyle(String(b.style)); const patch = {}; for (const k of ["style", "voice", "reset"]) if (k in b) patch[k] = b[k]; return { pref: setPref(brand, String(b.url || ""), patch) }; }), true;
+      if (path === "/api/videos/product-pref" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand); if (b.style) checkStyle(String(b.style)); const patch = {}; for (const k of ["style", "voice", "reset"]) if (k in b) patch[k] = b[k]; if ("skip" in b && !b.skip) patch.skip = null; /* the user can only clear a skip mark */ return { pref: setPref(brand, String(b.url || ""), patch) }; }), true;
       if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const brand = brandId(get("brand")), c = await context(brand); return { picks: planFor(brand, c, get("collection"), get("count") || 1, get("style") || "", get("voice") || ""), library_ok: c.library_ok }; }), true;
       if (path === "/api/videos/auto" && m === "POST") return api(res, async () => {
         const b = await body(req), brand = brandId(b.brand), style = String(b.style || ""); checkStyle(style);
         const count = Math.floor(Number(b.count)); if (!(count >= 1)) throw new Error("How many videos? Enter 1 or more.");
         lib.at = 0; const picks = planFor(brand, await context(brand), String(b.collection || ""), count, style, String(b.voice || ""));
         if (!picks.length) throw new Error("No product to make a video for (all are waiting, running or unavailable).");
-        return await queue(brand, picks.map((p) => ({ url: p.url, title: p.title, style: p.style, voice: p.voice_in })), style, b.voice);
+        return await queue(brand, picks.map((p) => ({ url: p.url, title: p.title, style: p.style, voice: p.voice_in, collection: String(b.collection || "") })), style, b.voice);
       }), true;
       if (path === "/api/videos/file" && (m === "GET" || m === "HEAD")) { const it = find(get("id")); if (!it) send(res, 404, { error: "Unknown video." }); else serve(req, res, it); return true; }
       if (path === "/api/videos/create" && m === "POST") return api(res, async () => {
@@ -164,6 +182,8 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         start(); setTimeout(() => tick(), 1500).unref?.();
         return { ok: true, ...view() };
       }), true;
+      // Resume replacements after a pause (failures in a row / stuck Muse account); brand empty = all brands.
+      if (path === "/api/videos/resume" && m === "POST") return api(res, async () => { const b = await body(req); resumeBrand(b.brand ? brandId(b.brand) : ""); start(); setTimeout(() => tick(), 500).unref?.(); return { ok: true, ...view() }; }), true;
       if (path === "/api/videos/delete" && m === "POST") return api(res, async () => { if (!removeItem(String((await body(req)).id || ""))) throw new Error("Unknown video."); return { ok: true, ...view() }; }), true;
       // Hand-off: a finished, downloaded video becomes ONE post in the normal Posts flow (draft kind "video"; Approve, hosting and Metricool as for any post). Idempotent. Nothing is hosted or sent here.
       if (path === "/api/videos/to-post" && m === "POST") return api(res, async () => { const b = await body(req); const r = videoToPost({ id: String(b.id || ""), caption: String(b.caption || "").slice(0, 5000) }); return { ...r, ...view() }; }), true;
@@ -172,12 +192,12 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         if (it.status !== "done") throw new Error("The video is not finished yet.");
         await download(it); return { ok: true, ...view() };
       }), true;
-      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, max_retries: readIndex().settings.max_retries ?? 1, max_recreates: readIndex().settings.max_recreates ?? 2, stall_min: readIndex().settings.stall_min ?? 12, policy: POLICY, reelfast: rfSettings() })), true;
+      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, max_retries: readIndex().settings.max_retries ?? 0, pause_after: readIndex().settings.pause_after ?? 3, stall_min: readIndex().settings.stall_min ?? 12, policy: POLICY, reelfast: rfSettings() })), true;
       if (path === "/api/videos/settings" && m === "POST") return api(res, async () => {
         const b = await body(req);
         if (b.reelfast_base !== undefined || b.reelfast_password !== undefined) { saveRfSettings(b); rf.reset?.(); } // next Reelfast call logs in again with the new settings
         if (b.concurrency !== undefined) { const idx = readIndex(); idx.settings.concurrency = clampN(b.concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); }
-        for (const [k, min] of [["max_retries", 0], ["max_recreates", 0], ["stall_min", 0]]) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isFinite(n) || n < min) throw new Error(k === "max_retries" ? "Auto retries must be 0 or more." : k === "max_recreates" ? "New jobs must be 0 or more." : "Stuck after (minutes) must be 0 or more (0 = never)."); const idx = readIndex(); idx.settings[k] = Math.round(n); saveIndex(idx); }
+        for (const [k, min] of [["max_retries", 0], ["pause_after", 0], ["stall_min", 0]]) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isFinite(n) || n < min) throw new Error(k === "max_retries" ? "Auto retries must be 0 or more." : k === "pause_after" ? "Pause after must be 0 or more (0 = never)." : "Stuck after (minutes) must be 0 or more (0 = never)."); const idx = readIndex(); idx.settings[k] = Math.round(n); saveIndex(idx); }
         return { ok: true, ...view(), reelfast: rfSettings() };
       }), true;
       if (path === "/api/videos/reelfast-test" && m === "POST") return api(res, async () => await rf.testLogin()), true;

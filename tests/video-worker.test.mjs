@@ -30,7 +30,7 @@ test('a finished video is downloaded', async () => {
 });
 
 test('a failed video is retried automatically, up to max_retries, then left failed', async () => {
-  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 0; saveIndex(i); }
+  { const i = readIndex(); i.settings.max_retries = 1; saveIndex(i); }
   const it = await add('https://x.test/b');
   rows.get(it.rf_id).status = 'failed'; rows.get(it.rf_id).error = 'boom';
   await worker.tick();
@@ -40,7 +40,7 @@ test('a failed video is retried automatically, up to max_retries, then left fail
 });
 
 test('a stalled video (Reelfast still running) never gets a second live job: logged, no retry, no re-create', async () => {
-  { const i = readIndex(); i.settings.max_retries = 2; i.settings.max_recreates = 2; saveIndex(i); }
+  { const i = readIndex(); i.settings.max_retries = 2; saveIndex(i); }
   const it = await add('https://x.test/c'); const old = it.rf_id, before = created;
   const x = get(it.id); x.last_progress = rows.get(old).progress; x.last_stage = rows.get(old).stage; x.progress_at = Date.now() - 5 * 60000; saveItem(x); // no change for 5 min > stallMs 1 min
   await worker.tick(); await worker.tick();
@@ -79,38 +79,84 @@ test('classify + museAccount read the Reelfast error texts', () => {
   assert.equal(classify({ error: 'weird' }), 'unknown');
 });
 
-test('muse_busy -> new job immediately (no Reelfast retry: it reuses the stuck account), SA id kept, history; the new-job cap gives up', async () => {
-  { const i = readIndex(); i.settings.max_retries = 5; i.settings.max_recreates = 1; saveIndex(i); }
-  const url = 'https://x.test/f'; const it = await add(url); const first = it.rf_id; retries = [];
-  fail(first, busy('stuck@x')); await worker.tick();
-  let a = get(it.id); assert.deepEqual(retries, []); assert.notEqual(a.rf_id, first); assert.equal(a.id, it.id); assert.equal(a.recreates, 1); assert.deepEqual(a.replaced, [first]);
-  assert.match(a.history.at(-1).text, new RegExp(`replaced by ${a.rf_id} after Muse account stuck`)); assert.match(a.note, /^Attempt 2 · new job RF-\d+ after Muse account stuck/);
-  assert.equal(liveJobs(url), 1);
-  const second = a.rf_id; fail(second, busy('other@x')); await worker.tick(); // stuck again, new-job cap (1) reached
-  a = get(it.id); assert.equal(a.status, 'failed'); assert.match(a.error, /gave up: Muse account stuck/); assert.equal(a.rf_id, second); assert.equal(liveJobs(url), 0); assert.deepEqual(retries, []);
+// a worker with the pick hook (src/video-routes.mjs gives the real picker): the next product comes from a fake pool
+let picked = [], pool = [];
+const rw = createVideoWorker({ rf: fake, pollMs: 1e9, stallMs: 60000, pauseMs: 0, pick: async (batch) => {
+  const url = pool.shift(); if (!url) return null; picked.push(batch.id);
+  const it = newItem({ brand: batch.brand, product_url: url, product_title: 'P ' + url }); saveItem(it); return it;
+} });
+const { readPrefs, skippedUrls } = await import('../scripts/video-prefs.mjs');
+const { pickProducts } = await import('../scripts/video-plan.mjs');
+const { batchStats, resumeBrand } = await import('../src/video-worker.mjs');
+// a batch of N running items (one create/auto call), defaults: no retry, pause after 3
+let bn = 0;
+const batchOf = async (urls, brand = 'b1', settings = {}) => {
+  const id = 'b-t' + ++bn;
+  { const i = readIndex(); Object.assign(i.settings, { max_retries: 0, pause_after: 3 }, settings); i.state.batches = { ...(i.state.batches || {}), [id]: { brand, collection: '', target: urls.length, created: new Date().toISOString(), replaced: 0 } }; saveIndex(i); }
+  const its = []; for (const u of urls) { const it = Object.assign(newItem({ brand, product_url: u }), { batch: id }); saveItem(it); await rw.startOne(it); its.push(get(it.id)); }
+  return { id, its };
+};
+const statOf = (id) => batchStats().find((x) => x.id === id);
+const counted = (st) => st.done + st.running + st.queued;
+
+test('any failure: no retry, the product is skipped and the next product keeps the batch count', async () => {
+  { const i = readIndex(); i.state = {}; saveIndex(i); }
+  const { id, its: [a1, a2] } = await batchOf(['https://x.test/p1', 'https://x.test/p2']); retries = []; pool = ['https://x.test/p3'];
+  fail(a1.rf_id, busy('one@x')); await rw.tick();
+  const a = get(a1.id); assert.equal(a.status, 'failed'); assert.deepEqual(retries, []); assert.ok(!a.recreates);
+  const nx = readIndex().items.find((x) => x.replaces === a1.id); assert.ok(nx); assert.equal(nx.batch, id); assert.equal(nx.product_url, 'https://x.test/p3'); assert.equal(a.replaced_by, nx.id);
+  assert.match(a.history.at(-1).text, new RegExp(`replaced by ${nx.id} for P https://x.test/p3`));
+  assert.ok(readPrefs('b1')['https://x.test/p1'].skip); assert.ok(skippedUrls('b1').has('https://x.test/p1'));
+  const st = statOf(id); assert.equal(counted(st), 2); assert.equal(st.replaced, 1); assert.equal(st.failed, 1);
+  await rw.tick(); assert.equal(statOf(id).replaced, 1); // count is kept, nothing more queued
+  void a2;
 });
 
-test('video_timeout: retry once (keeps scenes), then a new job', async () => {
-  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 2; saveIndex(i); }
-  const url = 'https://x.test/t'; const it = await add(url); const first = it.rf_id; retries = [];
-  const vt = (acc) => `Muse "${acc}": Quá thời gian chờ Muse tạo video: không thấy video mới`;
-  fail(first, vt('a@x')); await worker.tick();
-  let a = get(it.id); assert.deepEqual(retries, [first]); assert.equal(a.rf_id, first);
-  fail(first, vt('b@x')); await worker.tick(); // retries used (even on another account) -> new job
-  a = get(it.id); assert.notEqual(a.rf_id, first); assert.equal(a.recreates, 1); assert.equal(liveJobs(url), 1);
+test('bad product page and timeouts are replaced the same way (no retry)', async () => {
+  { const i = readIndex(); i.state = {}; saveIndex(i); }
+  const { id, its: [g] } = await batchOf(['https://x.test/g1']); retries = []; pool = ['https://x.test/g2'];
+  fail(g.rf_id, 'Không đọc được trang sản phẩm (trang chặn bot hoặc link sai).', { failed_task: 'photos' }); await rw.tick();
+  assert.equal(get(g.id).status, 'failed'); assert.deepEqual(retries, []); assert.equal(statOf(id).replaced, 1);
+  assert.equal(readPrefs('b1')['https://x.test/g1'].skip.reason, 'product page unreadable');
 });
 
-test('bad product page: one re-create, then give up as a bad link', async () => {
-  { const i = readIndex(); i.settings.max_retries = 2; i.settings.max_recreates = 2; saveIndex(i); }
-  const it = await add('https://x.test/g'); const bad = 'Không đọc được trang sản phẩm (trang chặn bot hoặc link sai).'; retries = [];
-  fail(it.rf_id, bad, { failed_task: 'photos' }); await worker.tick();
-  let a = get(it.id); assert.equal(a.recreates, 1); assert.deepEqual(retries, []);
-  fail(a.rf_id, bad, { failed_task: 'photos' }); await worker.tick();
-  a = get(it.id); assert.equal(a.status, 'failed'); assert.match(a.error, /bad link/); assert.equal(a.recreates, 1);
+test('N failures in a row pause the brand; a job passing Script resumes and the batch is topped up', async () => {
+  { const i = readIndex(); i.state = {}; saveIndex(i); }
+  const { id, its: [s1, s2, s3] } = await batchOf(['https://x.test/r1', 'https://x.test/r2', 'https://x.test/r3'], 'b1', { pause_after: 2 }); pool = ['https://x.test/r4', 'https://x.test/r5'];
+  fail(s1.rf_id, 'weird 1'); fail(s2.rf_id, 'weird 2'); await rw.tick();
+  let st = statOf(id); assert.ok(st.paused); assert.equal(st.replaced, 0); assert.equal(counted(st), 1);
+  assert.match(readIndex().state.paused.b1.reason, /2 in a row/);
+  rows.get(s3.rf_id).stage = 'Scenes · 1/5'; await rw.tick(); // s3 passes Script: resumed, 2 replacements
+  st = statOf(id); assert.ok(!st.paused); assert.equal(st.replaced, 2); assert.equal(counted(st), 3);
+});
+
+test('stuck Muse account early stop pauses replacements (no skip mark); Resume tops the batch up', async () => {
+  { const i = readIndex(); i.state = {}; saveIndex(i); }
+  const { id, its: [k1, k2] } = await batchOf(['https://x.test/k1', 'https://x.test/k2'], 'b1', { pause_after: 0 }); pool = ['https://x.test/k3', 'https://x.test/k4'];
+  fail(k1.rf_id, busy('dead@x')); await rw.tick(); // 1st job on dead@x: normal skip + replacement
+  assert.equal(statOf(id).replaced, 1);
+  fail(k2.rf_id, busy('dead@x')); await rw.tick(); // 2nd job on the same account: early stop, paused
+  const b = get(k2.id); assert.match(b.error, /is stuck on Reelfast/); assert.ok(!readPrefs('b1')['https://x.test/k2']?.skip);
+  let st = statOf(id); assert.ok(st.paused); assert.equal(st.replaced, 1); assert.equal(counted(st), 1);
+  resumeBrand('b1'); await rw.tick();
+  st = statOf(id); assert.ok(!st.paused); assert.equal(st.replaced, 2); assert.equal(counted(st), 2);
+});
+
+test('no product left: the batch is closed with a note', async () => {
+  { const i = readIndex(); i.state = {}; saveIndex(i); }
+  const { id, its: [n1] } = await batchOf(['https://x.test/n1']); pool = [];
+  fail(n1.rf_id, 'weird'); await rw.tick();
+  const st = statOf(id); assert.ok(st.closed); assert.match(st.note, /No other product left/);
+});
+
+test('the picker leaves skipped products out', () => {
+  const scan = { collections: [], products: [{ key: 'a', url: 'https://x.test/a1', collections: [] }, { key: 'b', url: 'https://x.test/b1', collections: [] }] };
+  const out = pickProducts({ scan, counts: new Map([['b', 5]]), skip: new Set(['https://x.test/a1']), count: 1 });
+  assert.equal(out[0].product.url, 'https://x.test/b1');
 });
 
 test('a failure waits before the next step (60 s before a retry, 15 s before a new job), the item keeps its slot', async () => {
-  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 2; saveIndex(i); }
+  { const i = readIndex(); i.settings.max_retries = 1; saveIndex(i); }
   const w = createVideoWorker({ rf: fake, pollMs: 1e9, stallMs: 60000, pauseMs: 60000 });
   const it = await add('https://x.test/h'); retries = [];
   fail(it.rf_id, 'weird error'); await w.tick();
@@ -120,6 +166,7 @@ test('a failure waits before the next step (60 s before a retry, 15 s before a n
 });
 
 test('a new job (muse_busy) waits only 15 s', async () => {
+  { const i = readIndex(); i.settings.max_retries = 1; saveIndex(i); }
   const w = createVideoWorker({ rf: fake, pollMs: 1e9, stallMs: 60000, pauseMs: 60000 });
   const it = await add('https://x.test/i'); const before = created;
   fail(it.rf_id, busy('q@x')); await w.tick();
@@ -127,7 +174,7 @@ test('a new job (muse_busy) waits only 15 s', async () => {
 });
 
 test('cross-job early stop: the same Muse account stuck on a 2nd job stops at once (no retry, no new job); a job passing Script clears the mark', async () => {
-  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 2; i.state = {}; saveIndex(i); }
+  { const i = readIndex(); i.settings.max_retries = 1; i.state = {}; saveIndex(i); }
   const { stuckAccounts } = await import('../src/video-worker.mjs');
   const a1 = await add('https://x.test/s1'); retries = [];
   fail(a1.rf_id, busy('bad@x')); await worker.tick(); // first job: marked, new job made
@@ -143,7 +190,7 @@ test('cross-job early stop: the same Muse account stuck on a 2nd job stops at on
 
 test('a stuck mark older than 60 min is ignored (normal policy again)', async () => {
   const { STUCK_MS } = await import('../src/video-worker.mjs');
-  { const i = readIndex(); i.state = { stuck_accounts: { 'old@x': { count: 1, since: Date.now() - STUCK_MS - 1, last_at: Date.now() - STUCK_MS - 1, rf_ids: ['RF-1'] } } }; saveIndex(i); }
+  { const i = readIndex(); i.settings.max_retries = 1; i.state = { stuck_accounts: { 'old@x': { count: 1, since: Date.now() - STUCK_MS - 1, last_at: Date.now() - STUCK_MS - 1, rf_ids: ['RF-1'] } } }; saveIndex(i); }
   const it = await add('https://x.test/s4'); const before = created;
   fail(it.rf_id, busy('old@x')); await worker.tick();
   const a = get(it.id); assert.equal(a.status, 'running'); assert.equal(created, before + 1);

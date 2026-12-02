@@ -17,11 +17,12 @@ export const busyKeys = (items = []) => new Set(items.filter((x) => x.status ===
 
 // [{product, videos}] fewest videos first; ties by collection order, then scan order. count has no upper limit: a product can come again
 // (after one pick it counts one more), so the lowest total always goes next.
-export function pickProducts({ scan, counts, busy = new Set(), collection = "", count = 1, skipUnavailable = true }) {
+// skip = product urls given up recently (scripts/video-prefs.mjs skippedUrls): left out like busy ones.
+export function pickProducts({ scan, counts, busy = new Set(), skip = new Set(), collection = "", count = 1, skipUnavailable = true }) {
   const order = new Map((scan?.collections || []).map((c, i) => [c.handle, i]));
   let list = (scan?.products || []).map((p, i) => ({ p, i, c: Math.min(9999, ...p.collections.map((h) => order.get(h) ?? 9999)) }));
   if (collection && collection !== "all") list = list.filter((x) => x.p.collections.includes(collection));
-  list = list.filter((x) => !(skipUnavailable && x.p.available === false) && !busy.has(x.p.key));
+  list = list.filter((x) => !(skipUnavailable && x.p.available === false) && !busy.has(x.p.key) && !skip.has(x.p.url));
   const n = Math.max(0, Math.floor(Number(count)) || 0), extra = new Map(), out = [];
   if (!list.length) return out;
   for (let k = 0; k < n; k++) {

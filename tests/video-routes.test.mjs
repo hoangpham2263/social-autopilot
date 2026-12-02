@@ -44,7 +44,7 @@ test('a finished video is downloaded and a queued one starts', async () => {
 });
 
 test('a failed video can be retried, and delete removes the local copy', async () => {
-  { const idx = readIndex(); idx.settings.max_retries = 0; idx.settings.max_recreates = 0; saveIndex(idx); } // automatic retry + new jobs off: the item stays failed for the manual retry
+  { const idx = readIndex(); idx.settings.max_retries = 0; saveIndex(idx); } // automatic retry + new jobs off: the item stays failed for the manual retry
   rows.get('RF-102').status = 'failed'; rows.get('RF-102').error = 'boom';
   await routes.tick();
   const f = readIndex().items.find((x) => x.rf_id === 'RF-102'); assert.equal(f.status, 'failed'); assert.match(f.error, /^boom \(gave up/);
