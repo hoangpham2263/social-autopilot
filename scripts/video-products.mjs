@@ -76,6 +76,12 @@ export const scanState = (brand) => states.get(brand) || { running: false, phase
 export function startScan(brand, opts) {
   if (states.get(brand)?.running) return states.get(brand);
   const st = { running: true, phase: "products", done: 0, total: 0, products: 0, error: "" }; states.set(brand, st);
-  scanBrandProducts(brand, { ...opts, progress: (p) => Object.assign(st, p) }).catch((e) => { st.error = e.message; }).finally(() => { st.running = false; });
+  scanBrandProducts(brand, { ...opts, progress: (p) => Object.assign(st, p) })
+    .then(async () => { // the scan is THE update: everything prepared per product is rebuilt with the current standard (dynamic imports: no import cycle)
+      st.phase = "notes";
+      const [{ rebuild }, { readBrandOverride }] = await Promise.all([import("./video-prepared.mjs"), import("./lib.mjs")]);
+      rebuild(brand, readScan(brand), readBrandOverride(brand).video_notes); st.phase = "done";
+    })
+    .catch((e) => { st.error = e.message; }).finally(() => { st.running = false; });
   return st;
 }

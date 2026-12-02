@@ -20,8 +20,8 @@ import { createVideoWorker, POLICY, stuckAccounts } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
-import { readPrefs, setPref } from "../scripts/video-prefs.mjs";
-import { prepared } from "../scripts/video-prepared.mjs";
+import { readPrefs, setPref, skippedUrls } from "../scripts/video-prefs.mjs";
+import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
 import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking } from "../scripts/video-plan.mjs";
 import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
@@ -45,7 +45,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         notes: composeNotes({ product: p, collections: c.scan.collections, brandNotes: bn, voice: voiceIn, style: styles[i] }) };
     });
   }
-  const scanInfo = (brand) => { const sc = readScan(brand); let ready = false; if (sc && brand !== "adhoc") { try { prepared(brand, sc, readBrandOverride(brand).video_notes); ready = true; } catch { /* shown as not ready */ } } return { scan: sc ? { updated: sc.updated, products: sc.products.length, collections: sc.collections.length, notes_ready: ready } : null, state: scanState(brand) }; };
+  const scanInfo = (brand) => { const sc = readScan(brand); let ready = false; if (sc && brand !== "adhoc") { try { prepared(brand, sc, readBrandOverride(brand).video_notes); ready = true; } catch { /* shown as not ready */ } } return { scan: sc ? { updated: sc.updated, products: sc.products.length, collections: sc.collections.length, notes_ready: ready, notes_info: ready ? preparedInfo(brand) : null } : null, state: scanState(brand) }; };
   const checkStyle = (style) => { if (!STYLE_LABELS.some(([v]) => v === style)) throw new Error("Unknown style."); };
   // notes per video: product + brand default + collection notes (scripts/video-notes.mjs)
   // A product of a link: the scan first (same url or same /products/<handle>), else the site's own /products/<handle>.js once (cached), else none.

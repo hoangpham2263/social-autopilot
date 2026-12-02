@@ -94,3 +94,6 @@ Style and Voice are chosen by the scan so you only pick Brand, Collection (optio
 
 ## Product list is paged
 `GET /api/videos/product-list?brand&collection&q&offset&limit[&next]` returns one page (default 50, max 500) plus `total`; order = next-up picks (`next` = How many), then fewest videos, then scan order. The Create tab loads page 1, then the next page when a sentinel row at the end of the box scrolls into view (IntersectionObserver); search (250 ms debounce), collection and How many reset the list. The open preview's Prev/Next keeps going into rows loaded on demand. Measured with 7355 products: first row 5.4 s / 44135 DOM nodes before, 1.5 s / 306 nodes after.
+
+## Scan products = update
+"Scan products" re-reads the shop and, as its last step, force-rebuilds everything prepared per product with the CURRENT standard (`config/video-notes-standard.json`, `config/video-auto-rules.json`, brand + collection notes), ignoring the fingerprint cache (`rebuild()` in `scripts/video-prepared.mjs`). The scan line shows "Scanning products… / Building notes with the current standard… / … · notes ready (standard updated <date time>)"; its tooltip says when the notes were built and with which standard. The fingerprint rebuild stays only as the fallback for paths that do not scan. Per-product choices (`product-prefs.json`) are never touched.

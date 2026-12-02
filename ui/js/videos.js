@@ -54,8 +54,11 @@ window.createVideosPage = function (ctx) {
   // Auto flow: the brand's website is scanned (all products, by collection); the tool picks the products with the fewest videos.
   let scanTimer = null, planTimer = null, planSeq = 0, forBrand = "";
   const brand = () => headBrand, count = () => Math.max(0, Math.floor(Number($("#vdCount").value)) || 0);
-  const scanSay = (t) => { const e = $("#vdScanMsg"); if (e) e.textContent = t || ""; };
+  const scanSay = (t, tip) => { const e = $("#vdScanMsg"); if (e) { e.textContent = t || ""; e.title = tip || ""; } };
   const dateText = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); };
+  const timeText = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+  // which standard the notes were built with (the template / rules file time) and when they were built
+  const stdText = (i, short) => (!i || !i.std_at ? "" : short ? ` (standard updated ${dateText(i.std_at)} ${timeText(i.std_at)})` : `Notes built ${dateText(i.at)} ${timeText(i.at)} with the standard updated ${dateText(i.std_at)} ${timeText(i.std_at)} (config/video-notes-standard.json + video-auto-rules.json). Scan products rebuilds them.`);
   async function scanStatus(auto) {
     const id = brand(); if (!id) return;
     const r = await getJson(`/api/videos/scan-status?brand=${encodeURIComponent(id)}`).catch(() => null);
@@ -63,11 +66,11 @@ window.createVideosPage = function (ctx) {
     const st = r.state || {};
     $("#vdScan").disabled = !!st.running;
     if (st.running) {
-      scanSay(st.phase === "collections" ? `Scanning collections ${st.done}/${st.total} · ${st.products} products` : "Scanning products…");
+      scanSay(st.phase === "notes" ? "Building notes with the current standard…" : st.phase === "collections" ? `Scanning collections ${st.done}/${st.total} · ${st.products} products` : "Scanning products…");
       clearTimeout(scanTimer); scanTimer = setTimeout(() => scanStatus(false), 1500); return;
     }
     if (st.error) scanSay("Scan failed: " + st.error);
-    else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections${r.scan.notes_ready ? " · notes ready" : ""}`); }
+    else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections${r.scan.notes_ready ? ` · notes ready${stdText(r.scan.notes_info, true)}` : ""}`, r.scan.notes_ready ? stdText(r.scan.notes_info) : ""); }
     if (r.scan) { await loadCollections(); return planNow(); }
     if (auto && !st.error) return startScan();
     prods = null; listSay("This brand has not been scanned yet. Press Scan products.");
