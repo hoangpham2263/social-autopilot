@@ -37,7 +37,7 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null }) {
       try { const r = await rf.createVideo({ url: it.product_url, style: it.style, notes: it.notes }); (it.replaced ||= []).push(it.rf_id); it.rf_id = r.rfId || ""; log(it, `re-created as ${it.rf_id || "new job"} (${why})`); }
       catch (e2) { it.status = "failed"; it.error = "Retry failed: " + e2.message; log(it, "retry failed: " + e2.message); return false; }
     }
-    it.status = "running"; it.error = ""; it.progress_at = Date.now(); it.last_progress = -1; it.finished = ""; return true;
+    it.status = "running"; it.error = ""; it.progress_at = it.retried_at = Date.now(); it.last_progress = -1; it.last_stage = ""; it.finished = ""; return true;
   }
   // One pass: refresh running items, download finished ones, start queued ones up to the concurrency.
   async function tick() {
@@ -55,10 +55,15 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null }) {
           if (row) { it.rf_id = row.rf_id; claimed.add(row.rf_id); }
         }
         if (!row) continue;
-        if (row.progress !== it.last_progress) { it.last_progress = row.progress; it.progress_at = Date.now(); } else it.progress_at ||= Date.now();
+        // The failure we already retried (Reelfast has not restarted the job yet): not a new failure, do not burn another retry. Stall healing still applies.
+        const oldFailure = row.status === "failed" && it.retried_at && row.finished_ms && row.finished_ms < it.retried_at;
+        // Stall clock (persisted in the item): reset only when the % or the Reelfast stage really changes (not on ETA text, not on an SA restart).
+        if (row.progress !== it.last_progress || (row.stage || "") !== (it.last_stage ?? row.stage ?? "")) { it.last_progress = row.progress; it.progress_at = Date.now(); } else it.progress_at ||= Date.now();
+        it.last_stage = row.stage || "";
+        if (row.task_error && !(it.events || []).some((e) => e.text === "Reelfast: " + row.task_error)) log(it, "Reelfast: " + row.task_error);
         Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: it.note ? it.note + (row.stage ? " · " + row.stage : "") : row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
         if (row.status === "done") { it.status = "done"; it.note = ""; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
-        else if (row.status === "failed") { it.status = "failed"; it.eta_min = null; it.error = row.error || "Reelfast stopped this video."; it.finished = row.finished || ""; await heal(it, "failed at " + (row.progress ?? "?") + "%"); }
+        else if (row.status === "failed" && !oldFailure) { it.status = "failed"; it.eta_min = null; it.error = row.error || "Reelfast stopped this video."; it.finished = row.finished || ""; await heal(it, "failed at " + (row.progress ?? "?") + "%"); }
         else if (it.status === "running" && stallLimit() > 0 && Date.now() - (it.progress_at || Date.now()) > stallLimit()) await heal(it, "no progress for " + Math.round((Date.now() - it.progress_at) / 60000) + " min");
         saveItem(it);
       }

@@ -220,12 +220,19 @@ export function parseLibrary(html) {
   const rows = [...jobs.values()].map((j) => {
     const p = prog.get(j.code) || {};
     const tasks = j.summary?.tasks || [];
-    const stage = tasks.find((t) => t.state === "live" || t.state === "error") || null;
+    const errTask = tasks.find((t) => t.state === "error") || null;
+    const stage = errTask || tasks.find((t) => t.state === "live") || null;
+    // A task can carry an error while the job still says "running" (Muse busy: Reelfast waits ~10 min, then fails the next step). Kept as task_error (a warning, not a failure).
+    const warnTask = tasks.find((t) => t.error && t.state !== "done" && t.state !== "skipped") || null;
+    const failed = j.status === "failed";
     return {
       rf_id: j.code, dossier_id: j.dossierId ?? j.id, title: j.title || "", host: j.host || "", url: j.url || "", status: j.status,
-      created: j.createdAt || "", finished: j.finishedAt || "", duration_s: j.seconds || 0, video_file: j.videoFile || "",
-      progress: p.progress ?? (j.status === "done" ? 100 : 0), eta_min: p.eta_min ?? null, stage: stage ? stage.listLabel || stage.name : "",
-      failed_task: j.summary?.failedTask || "", error: j.error || j.summary?.overallError || "",
+      created: j.createdAt || "", finished: j.finishedAt || "", finished_ms: j.finishedMs || 0, started_ms: j.startedMs || 0, duration_s: j.seconds || 0, video_file: j.videoFile || "",
+      progress: p.progress ?? (j.status === "done" ? 100 : 0), eta_min: failed ? null : p.eta_min ?? null, stage: stage ? stage.listLabel || stage.name : "",
+      // failed with failedTask null: the task in state "error" (or the one with an error) is the one Reelfast's "Chạy lại" restarts
+      failed_task: j.summary?.failedTask || (failed ? (errTask || warnTask)?.key || "" : ""),
+      error: j.error || j.summary?.overallError || (failed ? (errTask || warnTask)?.error || "" : ""),
+      task_error: !failed && warnTask ? `${warnTask.listLabel || warnTask.name}: ${warnTask.error}` : "",
     };
   });
   return { rows, counts, totalFiltered: num(/"totalFiltered":(\d+)/, rows.length), page: num(/"page":(\d+),"pageSize"/, 1), totalPages: num(/"totalPages":(\d+)/, 1) };

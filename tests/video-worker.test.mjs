@@ -47,3 +47,23 @@ test('a stalled video is healed (retry fails while running -> re-created)', asyn
   const h = get(it.id); assert.equal(h.status, 'running'); assert.equal(h.retries, 1); assert.equal(created, before + 1); assert.deepEqual(h.replaced, [old]); assert.notEqual(h.rf_id, old);
   assert.match(h.events.at(-1).text, /re-created/);
 });
+
+test('the already-retried failure (Reelfast not restarted yet) does not burn another retry', async () => {
+  { const i = readIndex(); i.settings.max_retries = 2; saveIndex(i); }
+  const it = await add('https://x.test/d'); const r = rows.get(it.rf_id);
+  Object.assign(r, { status: 'failed', finished_ms: Date.now() - 1000 }); retries = [];
+  await worker.tick(); assert.deepEqual(retries, [it.rf_id]);
+  r.status = 'failed'; await worker.tick(); // same old failure still shown
+  let a = get(it.id); assert.equal(a.retries, 1); assert.equal(a.status, 'running'); assert.deepEqual(retries, [it.rf_id]);
+  r.finished_ms = Date.now() + 1000; await worker.tick(); // a new failure after the retry
+  a = get(it.id); assert.equal(a.retries, 2); assert.deepEqual(retries, [it.rf_id, it.rf_id]);
+});
+
+test('stall clock is persisted: unchanged % and stage keep progress_at, a stage change resets it; task errors are logged once', async () => {
+  const it = await add('https://x.test/e'); const r = rows.get(it.rf_id);
+  await worker.tick(); const t0 = get(it.id).progress_at; assert.ok(t0);
+  Object.assign(r, { eta_min: 3, task_error: 'Analysis: Muse busy' }); await worker.tick(); await worker.tick();
+  let a = get(it.id); assert.equal(a.progress_at, t0); assert.equal(a.events.filter((e) => e.text === 'Reelfast: Analysis: Muse busy').length, 1);
+  const x = get(it.id); x.progress_at = 1; saveItem(x); r.stage = 'Scenes'; r.task_error = ''; await worker.tick();
+  a = get(it.id); assert.ok(a.progress_at > 1); assert.equal(a.last_stage, 'Scenes'); assert.equal(a.status, 'running');
+});

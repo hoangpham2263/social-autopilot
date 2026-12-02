@@ -11,7 +11,8 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 ## Standard
 - Poll every 30 s, one `listVideos({page:1})` per tick for all running jobs (rows carry status/progress/ETA); fall back to `getVideo` only for an id missing from page 1. Stop polling when nothing runs.
 - Concurrency default 3 (setting on the Videos page); never above the free accounts shown on the home page.
-- Retries: network/5xx/timeouts retried by the client (3 tries, short backoff); `failed` jobs are retried with `retryVideo` at most once automatically, then left for the user.
+- Retries: network/5xx/timeouts retried by the client (3 tries, short backoff); `failed` jobs are retried with `retryVideo` (Reelfast "Chạy lại") up to `max_retries` (default 2), then left for the user.
+- Muse busy (RF-0088, 2026-12-02): a task carries `error` ("Muse vẫn đang tạo lượt trước...") while the job still says `running`; Reelfast fails it ~10 min later (UI: "LỖI — dừng ở N%"). The parser keeps that text as `task_error` (logged once on the item), and on `failed` with `failedTask: null` uses the task in error as `failed_task`. A failure older than the last retry (`finished_ms < retried_at`) is not retried again. Stall clock `progress_at` is persisted on the item and reset only when the % or the stage changes.
 - Health check = login OK + list page 1 OK + free accounts > 0; show it before a batch.
 - Action ids change when Reelfast is rebuilt: they are discovered at runtime from the JS chunks (fallback: known ids). A 500 on create means re-discover once.
 - Titles from Reelfast can be "404 Not Found": keep our own product title.

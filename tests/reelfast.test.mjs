@@ -98,3 +98,12 @@ test('downloadVideo writes the file behind videoFile', async () => {
   const out = join(tmp(), 'sub', 'v.mp4'); const r = await make(m).downloadVideo('RF-0009', out);
   assert.equal(r.bytes, 8); assert.ok(existsSync(out)); assert.ok(!existsSync(out + '.part'));
 });
+
+test('parseLibrary: Muse-busy task error (RF-0088 shape) is a warning while running, and the failed task + error when failed', () => {
+  const busy = 'Muse "a@b": Muse vẫn đang tạo lượt trước, quá thời gian chờ lượt trước xong.';
+  const tasks = (planState) => [{ key: 'photos', name: 'Photos', state: 'done', error: null }, { key: 'look', name: 'Analysis', listLabel: 'Analysis', state: 'pending', error: busy }, { key: 'plan', name: 'Script', listLabel: 'Script', state: planState, error: null }];
+  const run = parseLibrary(page([job(88, { summary: { tasks: tasks('live'), failedTask: null, overallError: null }, error: null, startedMs: 5, finishedMs: null })])).rows[0];
+  assert.equal(run.status, 'running'); assert.equal(run.stage, 'Script'); assert.equal(run.failed_task, ''); assert.match(run.task_error, /^Analysis: Muse/); assert.equal(run.started_ms, 5);
+  const fail = parseLibrary(page([job(88, { status: 'failed', summary: { tasks: tasks('pending'), failedTask: null, overallError: null }, error: null, finishedMs: 9 })])).rows[0];
+  assert.equal(fail.status, 'failed'); assert.equal(fail.failed_task, 'look'); assert.equal(fail.error, busy); assert.equal(fail.task_error, ''); assert.equal(fail.eta_min, null); assert.equal(fail.finished_ms, 9);
+});
