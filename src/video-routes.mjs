@@ -2,6 +2,9 @@
 // the data is scripts/videos.mjs, the Reelfast client is scripts/reelfast.mjs. NOT a Run: no run lock, no agent, nothing in the post catalog, the register or Metricool.
 //   GET  /api/videos/list | status     items (newest first), queue size, running count, concurrency, styles, brands
 //   GET  /api/videos/products?brand=   the brand's products (the page searches them)
+//   POST /api/videos/scan {brand}  GET /api/videos/scan-status?brand=   read all products of the brand's website, by collection (background)
+//   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count   the next picks with their counts
+//   POST /api/videos/auto {brand, collection?, count, style, notes}   the tool picks the products with the fewest videos and queues them (same queue as create)
 //   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
 //   POST /api/videos/retry|delete|download {id}      retry on Reelfast / delete the LOCAL copy and row / fetch the mp4 now
 //   POST /api/videos/to-post {id, caption?}   hand-off: ONE post (Posts page, needs caption/ready) for a done + downloaded video; a second call returns the same post
@@ -12,14 +15,39 @@ import { createReadStream, statSync } from "node:fs";
 import { reelfast as shared } from "../scripts/reelfast.mjs";
 import { createVideoWorker } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
-import { STYLE_LABELS, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
+import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
+import { countsByProduct, busyKeys, pickProducts, collectionStats } from "../scripts/video-plan.mjs";
+import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
 
-export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30000 }) {
+export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30000, scanOpts = {} }) {
   const worker = createVideoWorker({ rf, pollMs });
   const { tick, start, stop, download } = worker;
   const active = (it) => it.status === "running";
   const find = (id) => readIndex().items.find((x) => x.id === id);
   const clampN = (n) => Math.max(1, Math.round(Number(n)) || 3); // no upper limit: the user decides
+
+  const scanInfo = (brand) => { const sc = readScan(brand); return { scan: sc ? { updated: sc.updated, products: sc.products.length, collections: sc.collections.length } : null, state: scanState(brand) }; };
+  const checkStyle = (style) => { if (!STYLE_LABELS.some(([v]) => v === style)) throw new Error("Unknown style."); };
+  const queue = async (brand, list, style, notes) => {
+    const made = list.map((x) => newItem({ brand, product_url: x.url, product_title: String(x.title || ""), style, notes: String(notes || "").slice(0, 500) }));
+    for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
+    start(); await tick();
+    return { ok: true, count: made.length, ...view() };
+  };
+  const siteOf = (brand) => brandSite(root, brand, discovered().brands.find((b) => b.id === brand)?.website || "");
+  const brandId = (v) => { const b = String(v || ""); if (!/^[a-z0-9-]+$/i.test(b)) throw new Error("Choose a brand."); return b; };
+  // Library rows are read at most every 20 s (one listing = a few Reelfast pages); if Reelfast is unreachable, the store alone is counted.
+  let lib = { at: 0, rows: [], ok: true };
+  const library = async () => {
+    if (Date.now() - lib.at > 20000) { try { lib = { at: Date.now(), rows: (await rf.listVideos({ all: true })).rows, ok: true }; } catch { lib = { at: Date.now(), rows: lib.rows, ok: false }; } }
+    return lib;
+  };
+  async function context(brand) {
+    const scan = readScan(brand); if (!scan) throw new Error("This brand has not been scanned yet: press Scan products.");
+    const items = readIndex().items, l = await library();
+    return { scan, counts: countsByProduct({ rows: l.rows, items }), busy: busyKeys(items), library_ok: l.ok };
+  }
+  const picksOf = (c, collection, count) => pickProducts({ scan: c.scan, counts: c.counts, busy: c.busy, collection, count });
 
   const view = () => {
     const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
@@ -48,6 +76,17 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       const m = req.method;
       if ((path === "/api/videos/list" || path === "/api/videos/status") && m === "GET") return api(res, () => view()), true;
       if (path === "/api/videos/products" && m === "GET") return api(res, () => ({ products: brandProducts(root, get("brand")) })), true;
+      if (path === "/api/videos/scan" && m === "POST") return api(res, async () => { const brand = brandId((await body(req)).brand); startScan(brand, { site: siteOf(brand), ...scanOpts }); return { ok: true, ...scanInfo(brand) }; }), true;
+      if (path === "/api/videos/scan-status" && m === "GET") return api(res, () => scanInfo(brandId(get("brand")))), true;
+      if (path === "/api/videos/collections" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: collectionStats(c), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { picks: picksOf(c, get("collection"), get("count") || 1).map(({ product: p, videos }) => ({ url: p.url, title: p.title, image: p.image, videos })), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/auto" && m === "POST") return api(res, async () => {
+        const b = await body(req), brand = brandId(b.brand), style = String(b.style || ""); checkStyle(style);
+        const count = Math.floor(Number(b.count)); if (!(count >= 1)) throw new Error("How many videos? Enter 1 or more.");
+        lib.at = 0; const picks = picksOf(await context(brand), String(b.collection || ""), count);
+        if (!picks.length) throw new Error("No product to make a video for (all are waiting, running or unavailable).");
+        return await queue(brand, picks.map(({ product: p }) => ({ url: p.url, title: p.title })), style, b.notes);
+      }), true;
       if (path === "/api/videos/file" && (m === "GET" || m === "HEAD")) { const it = find(get("id")); if (!it) send(res, 404, { error: "Unknown video." }); else serve(req, res, it); return true; }
       if (path === "/api/videos/create" && m === "POST") return api(res, async () => {
         const b = await body(req); const style = String(b.style || "");
@@ -58,12 +97,10 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
           const url = String(x.url || "").trim();
           if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error(`"${url.slice(0, 60)}" is not a product link (https://...).`);
           if (seen.has(url)) continue; seen.add(url);
-          made.push(newItem({ brand: b.brand, product_url: url, product_title: String(x.title || ""), style, notes: String(b.notes || "").slice(0, 500) }));
+          made.push({ url, title: x.title });
         }
         if (!made.length) throw new Error("Choose a product or paste a link.");
-        for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
-        start(); await tick();
-        return { ok: true, count: made.length, ...view() };
+        return await queue(b.brand || "adhoc", made, style, b.notes);
       }), true;
       if (path === "/api/videos/retry" && m === "POST") return api(res, async () => {
         const it = find(String((await body(req)).id || "")); if (!it) throw new Error("Unknown video.");

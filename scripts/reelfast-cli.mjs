@@ -1,12 +1,17 @@
 // Command-line front end of the Reelfast client (scripts/reelfast.mjs): test and automate Reelfast WITHOUT the app, a server or an AI agent.
 // ONE job: parse args, call the client, print short output (--json = one JSON object per line). No request code here. Exit 0 ok, 1 error.
 //   health | list [--status S] [--find T] | get RF-id | create --url U [--style S] [--notes N] | retry RF-id | download RF-id [--out F]
+//   scan --brand B | plan --brand B [--collection C] --count N | auto --brand B [--collection C] --count N [--style S] [--notes T] [--go]   (products of the website, fewest videos first; auto is a dry run unless --go)
 //   watch [RF-id...] [--every 30] [--retry] [--max-retries 2] [--stall-min 12] [--dir D]   (see docs/REELFAST.md)
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, resolve, dirname } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
 import { reelfast } from "./reelfast.mjs";
 import { workspace } from "./lib.mjs";
+import { scanBrandProducts, readScan } from "./video-products.mjs";
+import { countsByProduct, busyKeys, pickProducts } from "./video-plan.mjs";
+import { readIndex, brandSite } from "./videos.mjs";
 
+const toolRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 export function parseArgs(argv) {
   const o = { _: [] }, bool = new Set(["json", "retry"]);
   for (let i = 0; i < argv.length; i++) {
@@ -57,10 +62,30 @@ export async function run(argv, { rf = reelfast(), print = (l) => console.log(l)
       const r = await rf.downloadVideo(arg, resolve(o.out || join(workspace, "reelfast-cli", arg + ".mp4")));
       out({ ok: true, rf_id: arg, file: r.file, bytes: r.bytes }, `saved ${r.file} ${r.bytes}B`); return 0;
     }
+    if (cmd === "scan" || cmd === "plan" || cmd === "auto") return await auto(cmd, o, { rf, out, print });
     if (cmd === "watch") return await watch(o, { rf, out, sleep, now });
-    print(o.json ? JSON.stringify({ ok: false, error: "Unknown command." }) : "Usage: health | list | get | create | retry | download | watch (see docs/REELFAST.md)");
+    print(o.json ? JSON.stringify({ ok: false, error: "Unknown command." }) : "Usage: health | list | get | create | retry | download | scan | plan | auto | watch (see docs/REELFAST.md)");
     return 1;
   } catch (e) { print(o.json ? JSON.stringify({ ok: false, error: e.message }) : "error: " + e.message); return 1; }
+}
+
+// scan: read all products of the brand's website. plan: the next picks (fewest videos first) with their counts. auto: same picks; created on Reelfast only with --go.
+async function auto(cmd, o, { rf, out, print }) {
+  const brand = o.brand; if (!/^[a-z0-9-]+$/i.test(brand || "")) throw new Error("Usage: " + cmd + " --brand B");
+  if (cmd === "scan") {
+    const d = await scanBrandProducts(brand, { site: o.site || brandSite(toolRoot, brand), progress: (p) => { if (!o.json && p.phase === "collections") print(`collections ${p.done}/${p.total} products ${p.products}`); } });
+    out({ ok: true, products: d.products.length, collections: d.collections.length, source: d.source }, `scanned ${d.site}: ${d.products.length} products, ${d.collections.length} collections (${d.source})`); return 0;
+  }
+  const scan = readScan(brand); if (!scan) throw new Error("Not scanned yet: run scan --brand " + brand);
+  const count = Math.floor(Number(o.count)); if (!(count >= 1)) throw new Error("--count N (1 or more) is required.");
+  const items = readIndex().items, rows = (await rf.listVideos({ all: true })).rows;
+  const picks = pickProducts({ scan, counts: countsByProduct({ rows, items }), busy: busyKeys(items), collection: o.collection || "", count });
+  const list = picks.map(({ product: p, videos }) => ({ url: p.url, title: p.title, videos }));
+  const go = cmd === "auto" && o.go && !o.dry;
+  if (go) for (const x of list) { const r = await rf.createVideo({ url: x.url, style: o.style || "", notes: o.notes || "" }); x.rf_id = r.rfId; }
+  if (o.json) print(JSON.stringify({ ok: true, created: !!go, picks: list }));
+  else { list.forEach((x, i) => print(`${i + 1}. [${x.videos}] ${x.title} ${x.rf_id || ""}`.trim())); print(`${list.length} products${cmd === "auto" ? (go ? " created on Reelfast" : " (dry run: add --go to create)") : ""}`); }
+  return 0;
 }
 
 // Polls page 1 of the library for the watched jobs (the RF ids given, else everything running now), retries failed / stalled ones (--retry), downloads finished ones, one line per tick.

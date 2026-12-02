@@ -46,6 +46,13 @@ export function brandProducts(root, id) {
   } catch { return []; }
 }
 
+// The brand's website: from the brand list (Settings) else the site of its skill product file (read only).
+export function brandSite(root, id, listed = "") {
+  if (listed) return listed;
+  if (!/^[a-z0-9-]+$/i.test(id || "")) return "";
+  try { return String(JSON.parse(readFileSync(join(root, "skills", "brands", id, "sources", "website-products.json"), "utf8")).site || "").replace(/\/+$/, ""); } catch { return ""; }
+}
+
 // Reelfast connection (workspace/secrets/reelfast.json {base,password}); the password is never returned.
 const RF_BASE = "http://192.168.9.137:8792", RF_PASSWORD = "24682468";
 const rfFile = () => join(workspace, "secrets", "reelfast.json");
