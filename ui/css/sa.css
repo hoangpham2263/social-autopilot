@@ -362,16 +362,8 @@ html.dark :is(.shade, .scrim) { background: rgb(0 0 0 / 60%); }
 }
 
 /* Page header: title (left) + the page's own actions (right), centred on one line; sticky under the topbar when the page has actions. */
-/* top bar = 48px at every width (36px controls centred); every sticky offset and viewport calc reads --topbar-h (the kit's own variable too).
-   Phones with the run chip shown: the kit wraps the chip to a second row (hp.css max-width 26rem), so the bar is taller there. */
+/* top bar = 48px at every width (36px controls centred); every sticky offset and viewport calc reads --topbar-h (the kit's own variable too). */
 :root { --topbar-h: var(--bar-h); } /* fallback until the app script measures the bar; the compact 48px comes from <html data-bar="compact"> */
-@media (max-width: 26rem) {
-  .topbar:has(.run-chip:not([hidden])) { flex-wrap: nowrap; row-gap: 0; padding-block: 0; }
-  .topbar:has(.run-chip:not([hidden])) .controls { display: flex; min-width: 0; }
-  .topbar .controls > .run-chip { order: 0; flex: 0 1 auto; width: var(--ctl-h); min-width: var(--ctl-h); justify-content: center; padding: 0; margin-right: 0; }
-  .topbar .run-chip-t { display: none; } /* 320px: the chip is the dot only (full text stays in its tooltip), the top bar stays 48px */
-  .topbar .crumbs { flex: 1 1 0; overflow: hidden; }
-}
 .page-title { display: flex; align-items: center; gap: 0.75rem; }
 .page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
 .page-actions .meta, .page-actions .msg { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
