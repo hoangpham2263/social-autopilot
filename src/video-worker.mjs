@@ -16,12 +16,21 @@ export function classify(row) {
 }
 export const museAccount = (row) => String(row?.error || "").match(/Muse\s*:?\s*"([^"]+)"/)?.[1] || "";
 const REASON = { bad_page: "product page unreadable", muse_busy: "Muse busy", video_timeout: "Muse video timeout", stalled: "no progress", unknown: "Reelfast error" };
+// THE STANDARD per failure class (shown read-only in Settings > Videos, same table in docs/REELFAST.md). decide() below implements it.
+export const POLICY = [
+  { cls: "muse_busy", error: "Muse account stuck (\"vẫn đang tạo lượt trước\")", action: "New job now (Reelfast's retry reuses the same stuck account)" },
+  { cls: "video_timeout", error: "Muse video timeout (\"không thấy video mới\")", action: "Retry once (keeps finished scenes), then new job" },
+  { cls: "bad_page", error: "Product page unreadable (Photos)", action: "One new job, then stop: bad link" },
+  { cls: "unknown", error: "Any other Reelfast error", action: "Retry once, then new job" },
+  { cls: "stalled", error: "No progress for \"Stuck after\" minutes", action: "Wait: Reelfast fails the stuck step itself (never 2 jobs at once)" },
+];
 
-export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs = 60000 }) {
+// pauseMs: wait before a Reelfast retry (same account, give it a moment); newJobPauseMs: wait before a new job (another account, nothing to wait for).
+export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs = 60000, newJobPauseMs = Math.min(15000, pauseMs) }) {
   let timer = null, ticking = false, lastError = "";
   const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
-  // At most max_retries automatic attempts per video (setting, default 2, 0 = off); then it stays failed for the user.
-  const maxRetries = () => { const n = Number(readIndex().settings.max_retries); return Number.isFinite(n) ? Math.max(0, n) : 2; }; // no upper limit: the user sets it on the Videos page
+  // At most max_retries automatic attempts per video (setting, default 1, 0 = off); then it stays failed for the user.
+  const maxRetries = () => { const n = Number(readIndex().settings.max_retries); return Number.isFinite(n) ? Math.max(0, n) : 1; }; // no upper limit: the user sets it on the Videos page
   // Stuck after N minutes without a progress change (Videos page; 0 = never). A fixed stallMs (tests) wins.
   const stallLimit = () => { if (stallMs != null) return stallMs; const m = Number(readIndex().settings.stall_min); return (Number.isFinite(m) ? m : Number(process.env.SA_VIDEO_STALL_MIN || 12)) * 60000; };
 
@@ -41,18 +50,19 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
   // Fresh jobs for the same product after Reelfast retries stop helping (setting max_recreates, default 2, 0 = never).
   const maxRecreates = () => { const n = Number(readIndex().settings.max_recreates); return Number.isFinite(n) ? Math.max(0, n) : 2; };
 
-  // ESCALATION POLICY (one place). Input: the failed row (or "stalled") -> "retry" | "recreate" | "give_up", with a short reason.
-  //   bad_page  (Photos: product page unreadable)        -> one re-create (Reelfast may have hit a hiccup), then give up: bad link.
-  //   muse_busy (Muse account stuck on "previous turn")   -> Reelfast retry keeps the SAME account: retry once, re-create when the same account fails twice in a row.
-  //   video_timeout ("no new video seen" in Video stage)   -> retry (keeps the finished scenes); same account twice in a row -> re-create.
-  //   stalled   (no % / stage change for stall_min)        -> never a 2nd live job: wait while Reelfast says running (its own timeouts fail a stuck step), retry if it failed.
-  //   unknown                                              -> retry, then re-create.
-  // Retries left first, then re-creates (a new job = a new account: Reelfast gives new videos to the free account unused the longest), then give up.
+  // ESCALATION POLICY (one place, see POLICY). Input: the failed row's class -> "retry" | "recreate" | "give_up", with a short reason.
+  //   muse_busy     -> new job now: Reelfast's retry reuses the SAME stuck account (RF-0088 failed 4x that way); a new job gets the free account unused the longest.
+  //   video_timeout -> retry while max_retries allows (keeps finished scenes); the same account timing out again -> new job.
+  //   bad_page      -> one new job, then give up: bad link.
+  //   unknown       -> retry while max_retries allows, then new job.
+  //   stalled       -> handled in tick(): wait while Reelfast says running (no 2nd live job), its own step timeout makes it "failed".
+  // New jobs are capped by max_recreates; then the item stays failed with the reason.
   function decide(it, cls, account) {
     const retriesLeft = (it.retries || 0) < maxRetries(), recreatesLeft = (it.recreates || 0) < maxRecreates();
     const sameAccount = !!account && account === it.last_account;
     if (cls === "bad_page") return recreatesLeft && !(it.recreates_bad_page) ? ["recreate", "product page unreadable"] : ["give_up", "product page unreadable (bad link?)"];
-    if ((cls === "muse_busy" || cls === "video_timeout") && sameAccount) return recreatesLeft ? ["recreate", "Muse account stuck"] : ["give_up", "Muse account stuck"];
+    // Muse account stuck: Reelfast's retry always reuses the same account (seen 4x on RF-0088), so go straight to a new job (= another account).
+    if (cls === "muse_busy" || (cls === "video_timeout" && sameAccount)) return recreatesLeft ? ["recreate", "Muse account stuck"] : ["give_up", "Muse account stuck"];
     if (retriesLeft) return ["retry", REASON[cls]];
     return recreatesLeft ? ["recreate", REASON[cls] + ", retries used"] : ["give_up", REASON[cls]];
   }
@@ -109,9 +119,12 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
         if (row.task_error && !(it.events || []).some((e) => e.text === "Reelfast: " + row.task_error)) log(it, "Reelfast: " + row.task_error);
         Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: it.note ? it.note + (row.stage ? " · " + row.stage : "") : row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
         if (row.status === "done") { it.status = "done"; it.note = ""; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
-        else if (row.status === "failed" && !oldFailure) { // short pause first (lets a stuck Muse account free up), then one escalation step
+        else if (row.status === "failed" && !oldFailure) { // short pause (longer before a same-account retry), then one escalation step
           it.eta_min = null; it.error = row.error || "Reelfast stopped this video.";
-          if (!it.heal_at) { it.heal_at = Date.now() + pauseMs; log(it, `failed at ${row.progress ?? "?"}% (${REASON[classify(row)]}): next step in ${Math.round(pauseMs / 1000)} s`); }
+          if (!it.heal_at) {
+            const [act] = decide(it, classify(row), museAccount(row)), wait = act === "retry" ? pauseMs : act === "recreate" ? newJobPauseMs : 0;
+            it.heal_at = Date.now() + wait; log(it, `failed at ${row.progress ?? "?"}% (${REASON[classify(row)]}): ${act === "give_up" ? "stopping" : (act === "retry" ? "retry" : "new job") + " in " + Math.round(wait / 1000) + " s"}`);
+          }
           if (Date.now() >= it.heal_at) await heal(it, classify(row), museAccount(row));
         }
         else if (it.status === "running" && row.status !== "failed" && stallLimit() > 0 && Date.now() - (it.progress_at || Date.now()) > stallLimit()) {

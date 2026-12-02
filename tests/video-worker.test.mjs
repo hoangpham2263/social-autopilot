@@ -79,18 +79,25 @@ test('classify + museAccount read the Reelfast error texts', () => {
   assert.equal(classify({ error: 'weird' }), 'unknown');
 });
 
-test('same Muse account stuck twice in a row -> re-create a fresh job (SA id kept, history), then the re-create cap gives up', async () => {
+test('muse_busy -> new job immediately (no Reelfast retry: it reuses the stuck account), SA id kept, history; the new-job cap gives up', async () => {
   { const i = readIndex(); i.settings.max_retries = 5; i.settings.max_recreates = 1; saveIndex(i); }
   const url = 'https://x.test/f'; const it = await add(url); const first = it.rf_id; retries = [];
   fail(first, busy('stuck@x')); await worker.tick();
-  let a = get(it.id); assert.deepEqual(retries, [first]); assert.equal(a.rf_id, first); assert.equal(liveJobs(url), 1);
-  fail(first, busy('stuck@x')); await worker.tick(); // same account again: Reelfast retry is pointless
-  a = get(it.id); assert.notEqual(a.rf_id, first); assert.equal(a.id, it.id); assert.equal(a.recreates, 1); assert.deepEqual(a.replaced, [first]);
-  assert.match(a.history.at(-1).text, new RegExp(`replaced by ${a.rf_id} after Muse account stuck`)); assert.match(a.note, /^Attempt 3 · new job RF-\d+ after Muse account stuck/);
-  assert.equal(liveJobs(url), 1); assert.deepEqual(retries, [first]);
-  const second = a.rf_id; fail(second, busy('other@x')); await worker.tick(); // new account: retry first
-  fail(second, busy('other@x')); await worker.tick(); // stuck again, re-create cap (1) reached
-  a = get(it.id); assert.equal(a.status, 'failed'); assert.match(a.error, /gave up: Muse account stuck/); assert.equal(a.rf_id, second); assert.equal(liveJobs(url), 0);
+  let a = get(it.id); assert.deepEqual(retries, []); assert.notEqual(a.rf_id, first); assert.equal(a.id, it.id); assert.equal(a.recreates, 1); assert.deepEqual(a.replaced, [first]);
+  assert.match(a.history.at(-1).text, new RegExp(`replaced by ${a.rf_id} after Muse account stuck`)); assert.match(a.note, /^Attempt 2 · new job RF-\d+ after Muse account stuck/);
+  assert.equal(liveJobs(url), 1);
+  const second = a.rf_id; fail(second, busy('other@x')); await worker.tick(); // stuck again, new-job cap (1) reached
+  a = get(it.id); assert.equal(a.status, 'failed'); assert.match(a.error, /gave up: Muse account stuck/); assert.equal(a.rf_id, second); assert.equal(liveJobs(url), 0); assert.deepEqual(retries, []);
+});
+
+test('video_timeout: retry once (keeps scenes), then a new job', async () => {
+  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 2; saveIndex(i); }
+  const url = 'https://x.test/t'; const it = await add(url); const first = it.rf_id; retries = [];
+  const vt = (acc) => `Muse "${acc}": Quá thời gian chờ Muse tạo video: không thấy video mới`;
+  fail(first, vt('a@x')); await worker.tick();
+  let a = get(it.id); assert.deepEqual(retries, [first]); assert.equal(a.rf_id, first);
+  fail(first, vt('b@x')); await worker.tick(); // retries used (even on another account) -> new job
+  a = get(it.id); assert.notEqual(a.rf_id, first); assert.equal(a.recreates, 1); assert.equal(liveJobs(url), 1);
 });
 
 test('bad product page: one re-create, then give up as a bad link', async () => {
@@ -102,11 +109,19 @@ test('bad product page: one re-create, then give up as a bad link', async () => 
   a = get(it.id); assert.equal(a.status, 'failed'); assert.match(a.error, /bad link/); assert.equal(a.recreates, 1);
 });
 
-test('a failure waits pauseMs before the next step, the item keeps its slot (still running)', async () => {
+test('a failure waits before the next step (60 s before a retry, 15 s before a new job), the item keeps its slot', async () => {
+  { const i = readIndex(); i.settings.max_retries = 1; i.settings.max_recreates = 2; saveIndex(i); }
   const w = createVideoWorker({ rf: fake, pollMs: 1e9, stallMs: 60000, pauseMs: 60000 });
   const it = await add('https://x.test/h'); retries = [];
-  fail(it.rf_id, busy('p@x')); await w.tick();
-  let a = get(it.id); assert.equal(a.status, 'running'); assert.ok(a.heal_at > Date.now()); assert.deepEqual(retries, []);
+  fail(it.rf_id, 'weird error'); await w.tick();
+  let a = get(it.id); assert.equal(a.status, 'running'); assert.ok(a.heal_at > Date.now() + 50000); assert.deepEqual(retries, []);
   a.heal_at = Date.now() - 1; saveItem(a); await w.tick();
   assert.deepEqual(retries, [it.rf_id]); assert.equal(get(it.id).heal_at, 0);
+});
+
+test('a new job (muse_busy) waits only 15 s', async () => {
+  const w = createVideoWorker({ rf: fake, pollMs: 1e9, stallMs: 60000, pauseMs: 60000 });
+  const it = await add('https://x.test/i'); const before = created;
+  fail(it.rf_id, busy('q@x')); await w.tick();
+  const a = get(it.id); assert.ok(a.heal_at > Date.now() + 10000 && a.heal_at <= Date.now() + 15000); assert.equal(created, before); assert.match(a.events.at(-1).text, /new job in 15 s/);
 });

@@ -2,7 +2,7 @@
 // ONE job: parse args, call the client, print short output (--json = one JSON object per line). No request code here. Exit 0 ok, 1 error.
 //   health | list [--status S] [--find T] | get RF-id | create --url U [--style S] [--notes N] | retry RF-id | download RF-id [--out F]
 //   scan --brand B | plan --brand B [--collection C] --count N | auto --brand B [--collection C] --count N [--style S] [--notes T] [--go]   (products of the website, fewest videos first; auto is a dry run unless --go)
-//   watch [RF-id...] [--every 30] [--retry] [--max-retries 2] [--stall-min 12] [--dir D]   (see docs/REELFAST.md)
+//   watch [RF-id...] [--every 30] [--retry] [--max-retries 1] [--stall-min 12] [--dir D]   (see docs/REELFAST.md)
 import { join, resolve, dirname } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { reelfast } from "./reelfast.mjs";
@@ -90,7 +90,7 @@ async function auto(cmd, o, { rf, out, print }) {
 
 // Polls page 1 of the library for the watched jobs (the RF ids given, else everything running now), retries failed / stalled ones (--retry), downloads finished ones, one line per tick.
 async function watch(o, { rf, out, sleep, now }) {
-  const every = Number(o.every || 30) * 1000, maxR = Number(o["max-retries"] ?? 2), stallMs = Number(o["stall-min"] || 12) * 60000, dir = resolve(o.dir || join(workspace, "reelfast-cli"));
+  const every = Number(o.every || 30) * 1000, maxR = Number(o["max-retries"] ?? 1), stallMs = Number(o["stall-min"] || 12) * 60000, dir = resolve(o.dir || join(workspace, "reelfast-cli"));
   const st = new Map(); // rf_id -> { retries, progress, at, over }
   let watched = o._.slice(1), tickNo = 0, first = true;
   for (;;) {

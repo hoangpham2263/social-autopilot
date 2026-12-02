@@ -205,13 +205,16 @@ window.createVideosPage = function (ctx) {
     if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
     if (document.activeElement !== $("#vdRecreates") && data.max_recreates !== undefined) $("#vdRecreates").value = data.max_recreates;
     if (document.activeElement !== $("#vdStall") && data.stall_min !== undefined) $("#vdStall").value = data.stall_min;
+    paintPolicy(data.policy);
   }
+  // The read-only standard "What happens on each error" (POLICY from src/video-worker.mjs).
+  function paintPolicy(policy) { const pol = $("#vdPolicy"); if (pol && Array.isArray(policy) && !pol.dataset.done) { pol.dataset.done = "1"; pol.querySelector("tbody").innerHTML = policy.map((p) => `<tr><td>${esc(p.error)}</td><td>${esc(p.action)}</td></tr>`).join(""); } }
 
   // Reelfast connection: Save and Test login are separate; an empty password means "keep current".
   const rfSay = (t, bad) => { const e = $("#vdRfMsg"); e.textContent = t || ""; e.classList.toggle("bad-text", !!bad); };
   const rfBusy = (on) => { $("#vdRfSave").disabled = on; $("#vdRfTest").disabled = on; };
   async function loadConn() {
-    const r = await getJson("/api/videos/settings").catch(() => null); if (!r?.reelfast) return;
+    const r = await getJson("/api/videos/settings").catch(() => null); paintPolicy(r?.policy); if (!r?.reelfast) return;
     if (document.activeElement !== $("#vdRfBase")) $("#vdRfBase").value = r.reelfast.base || "";
     $("#vdRfPass").placeholder = r.reelfast.has_password ? "•••••••• (set; leave empty to keep)" : "Not set";
   }

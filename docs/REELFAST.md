@@ -11,21 +11,21 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 ## Standard
 - Poll every 30 s, one `listVideos({page:1})` per tick for all running jobs (rows carry status/progress/ETA); fall back to `getVideo` only for an id missing from page 1. Stop polling when nothing runs.
 - Concurrency default 3 (setting on the Videos page); never above the free accounts shown on the home page.
-- Retries: network/5xx/timeouts retried by the client (3 tries, short backoff); `failed` jobs are retried with `retryVideo` (Reelfast "Chạy lại") up to `max_retries` (default 2), then left for the user.
+- Retries: network/5xx/timeouts retried by the client (3 tries, short backoff); `failed` jobs are retried with `retryVideo` (Reelfast "Chạy lại") by the standard below (Auto retries default 1, New jobs default 2).
 - Muse busy (RF-0088, 2026-12-02): a task carries `error` ("Muse vẫn đang tạo lượt trước...") while the job still says `running`; Reelfast fails it ~10 min later (UI: "LỖI — dừng ở N%"). The parser keeps that text as `task_error` (logged once on the item), and on `failed` with `failedTask: null` uses the task in error as `failed_task`. A failure older than the last retry (`finished_ms < retried_at`) is not retried again. Stall clock `progress_at` is persisted on the item and reset only when the % or the stage changes.
 
-### Failure classes → action (`decide()` in `src/video-worker.mjs`)
+### Failure classes → action: the standard (`POLICY` + `decide()` in `src/video-worker.mjs`, shown read-only in Settings > Videos)
 Reelfast "Chạy lại" (`retryLinkTaskAction`) re-runs the failed task on the SAME Muse account; a new job (`startLinkVideoAction`) goes to the free account unused the longest ("Video mới đi vào tài khoản đang rảnh và lâu chưa dùng nhất", /settings). Reelfast has no user action to pick, avoid or reset an account for a job (page actions: start, retry, logout; /settings: check/login/save/delete account, not used by SA).
 
 | Class | Evidence (error text) | Action |
 |---|---|---|
-| A `muse_busy` | `Muse "acc": Muse vẫn đang tạo lượt trước, quá thời gian chờ...` (RF-0072/81/83/88) | retry once; same account failing twice in a row → new job |
-| B `video_timeout` | `Quá thời gian chờ Muse tạo video: không thấy video mới...` (Video stage, RF-0076/79/82) | retry (keeps finished scenes); same account twice → new job |
-| C `bad_page` | `Không đọc được trang sản phẩm...` / failed task `photos` (RF-0006) | one new job, then give up: bad link |
+| A `muse_busy` | `Muse "acc": Muse vẫn đang tạo lượt trước, quá thời gian chờ...` (RF-0072/81/83/88; RF-0088 failed 4x on the same account via retry) | new job now (15 s pause); a retry would reuse the stuck account |
+| B `video_timeout` | `Quá thời gian chờ Muse tạo video: không thấy video mới...` (Video stage, RF-0076/79/82) | retry once (keeps finished scenes, 60 s pause), then new job; same account again → new job |
+| C `bad_page` | `Không đọc được trang sản phẩm...` / failed task `photos` (RF-0006) | one new job (15 s), then give up: bad link |
 | D stalled | no % / stage change for `stall_min` while Reelfast says running | log only, never a 2nd live job (Reelfast has no cancel); its own step timeout turns it into A/B |
-| E `unknown` | anything else | retry, then new job |
+| E `unknown` | anything else | retry once (60 s), then new job |
 
-Caps: `max_retries` (default 2), then `max_recreates` ("New jobs", default 2, 0 = never), both in Settings > Videos; then the item stays failed with the reason. A 60 s pause comes before each step (the item keeps its slot). A new job keeps the SA item id; `rf_id` changes, the old id goes to `replaced` + `history` ("replaced by RF-xxxx after Muse account stuck"); download / auto-post follow the new `rf_id`. Note: `Attempt N · new job RF-xxxx after ...`.
+Caps: `max_retries` ("Auto retries", default 1), then `max_recreates` ("New jobs", default 2, 0 = never), both in Settings > Videos; then the item stays failed with the reason. Pause before a step: 60 s before a same-account retry, 15 s before a new job (another account: nothing to wait for); the item keeps its slot meanwhile. A new job keeps the SA item id; `rf_id` changes, the old id goes to `replaced` + `history` ("replaced by RF-xxxx after Muse account stuck"); download / auto-post follow the new `rf_id`. Note: `Attempt N · new job RF-xxxx after ...`.
 - Health check = login OK + list page 1 OK + free accounts > 0; show it before a batch.
 - Action ids change when Reelfast is rebuilt: they are discovered at runtime from the JS chunks (fallback: known ids). A 500 on create means re-discover once.
 - Titles from Reelfast can be "404 Not Found": keep our own product title.
@@ -67,7 +67,7 @@ The tile then shows the chip "Post: POST-xx · status" (links to Posts) and move
 - `health`: login + list page 1 latency + free Muse accounts + discovered action ids.
 - `list [--status failed|running|done] [--find text]`, `get RF-id`
 - `create --url U [--style S] [--notes N]`, `retry RF-id`, `download RF-id [--out file]`
-- `watch [RF-id...] [--every 30] [--retry] [--max-retries 2] [--stall-min 12] [--dir D]`: polls page 1 (watches the RF ids given, else everything running), retries failed/stalled with `--retry`, downloads finished videos into the folder (default `workspace/reelfast-cli`), one line per tick, exits when nothing runs (exit 1 if something failed).
+- `watch [RF-id...] [--every 30] [--retry] [--max-retries 1] [--stall-min 12] [--dir D]`: polls page 1 (watches the RF ids given, else everything running), retries failed/stalled with `--retry`, downloads finished videos into the folder (default `workspace/reelfast-cli`), one line per tick, exits when nothing runs (exit 1 if something failed).
 
 ## Videos page: review like Posts
 Header = the Posts toolbar: Brand select (counts, All = every brand) + Show tabs `Create videos | Running | To review | Approved | Failed` (counts) + a running/waiting text; search shows on review tabs only. Tab and brand are stored (default To review if any, else Create). The sidebar chip opens Running.
