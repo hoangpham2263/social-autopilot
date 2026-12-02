@@ -14,6 +14,7 @@
 <script src="/js/icons-sa.js"></script>
 <script src="/js/skill-scan.js"></script>
 <script src="/js/videos-review.js"></script>
+<script src="/js/video-notes.js"></script>
 <script src="/js/videos.js"></script>
 <script src="/core/assets/hub.js" defer></script>
 <script src="/vendor/basecoat-all-1.3.0.min.js" defer></script>
@@ -115,7 +116,7 @@
           <div class="field wide"><label for="vdCollection">Collection</label><select class="select" id="vdCollection"></select></div>
           <div class="field"><label for="vdCount">How many videos</label><input class="input" id="vdCount" type="number" min="1" step="1" value="5" inputmode="numeric" title="No upper limit. The products with the fewest videos come first"></div>
           <div class="field"><label for="vdStyle">Style</label><select class="select" id="vdStyle"></select></div>
-          <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="500" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
+          <div class="field wide"><label for="vdNotes">Notes (optional)</label><input class="input" id="vdNotes" type="text" maxlength="1000" placeholder="e.g. Christmas gift for mum, playful tone, outdoors"></div>
         </div>
         <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span></div>
         <details class="vd-conn" id="vdSpecific">
@@ -300,6 +301,7 @@
   const thumb = (p, w = 256) => `/thumb?path=${encodeURIComponent(p)}&w=${w}`; // small cached copy for cards and lists (server falls back to the original)
   const thumbImg = (p, cls, w = 256, alt = "") => `<img class="${cls}" loading="lazy" decoding="async" width="${w}" height="${w}" src="${thumb(p, w)}" srcset="${thumb(p, w)} ${w}w, ${thumb(p, w * 2)} ${w * 2}w" sizes="(max-width: 640px) 50vw, ${w}px" alt="${alt}">`;
   const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const VN = window.createVideoNotes({ getJson, esc }); // default video notes: Brand Edit block (ui/js/video-notes.js)
   const VD = window.createVideosPage({ esc, getJson, postJson, icon: (n, c) => icon(n, c), toast: (t, k) => toast(t, k), ask: (...a) => ask(...a), openPreviewPanel, previewOpen: () => !overlay.hidden, store, az, go: () => show("videos"), openPost: () => show("posts") }); // Videos page + header chip (ui/js/videos.js)
   const offline = { error: "Lost connection to the app." };
   const RESTART = "Restart the app to load the update (Reload, top right).";
@@ -493,6 +495,7 @@
     const rows = [...arr(skill.research?.sources).filter((x) => x && x.id).map((x) => srcRow(x, "skill")), ...editing.added.map((x) => srcRow(x, "tool"))];
     // Posting times are automatic (Metricool's best times, else the research table); channels are the Metricool brand's.
     await SK.load();
+    const vnCols = arr((await getJson(`/api/videos/product-list?brand=${encodeURIComponent(id)}`).catch(() => null))?.collections);
     $("#brandForm").innerHTML = `<div class="fields"><div class="field wide"><span class="label">Skill</span>${SK.block(id, { wrap: true })}</div></div>
       <div class="fields">
         <div class="field"><label for="fPpd" title="Posts every day; times are chosen automatically (Metricool best times). Empty = the skill's value (${esc(skillPerDay)})">Posts per day</label><input type="number" id="fPpd" min="1" max="20" step="1" placeholder="${esc(skillPerDay)}" value="${ov.posts_per_day ? esc(ov.posts_per_day) : ""}"></div>
@@ -507,6 +510,7 @@
       <div class="fields">
         <div class="field wide"><span class="label" title="New pages the agent found outside your list. Add makes one an ordinary source; Dismiss means it is never suggested again.">Suggested sources</span><div id="fSuggested">${sugs.map((x) => `<div class="slot" data-sug="${esc(x.id)}"><span class="src-url" title="${esc(x.url)}">${esc(x.name || x.id)}</span><span class="meta">${esc([x.platform, x.reason].filter(Boolean).join(" · "))}</span><button class="btn" type="button" data-sug-act="accept">Add</button><button class="btn" type="button" data-sug-act="dismiss">Dismiss</button></div>`).join("")}</div></div>
       </div>` : ""}`;
+    $("#brandForm").insertAdjacentHTML("beforeend", `<div class="fields">${VN.editor.html(ov.video_notes, vnCols)}</div>`); VN.editor.bind($("#fVideoNotes"), vnCols);
     SK.bind($("#brandForm"));
     blMarks();
     // Suggested sources: Add (POST /api/sources/accept) or Dismiss (POST /api/sources/dismiss) act at once, even before Save; unsaved edits stay as they are.
@@ -561,6 +565,7 @@
       // every connected network ticked = automatic (new connections join by themselves); otherwise the explicit list
       channels: $$(".fChan:not(:disabled)").every((c) => c.checked) ? null : $$(".fChan").filter((c) => c.checked).map((c) => c.value),
       channel_settings: Object.fromEntries([...new Set($$(".fCfg").map((e) => e.dataset.net))].map((n) => [n, Object.fromEntries($$(".fCfg").filter((e) => e.dataset.net === n).map((e) => [e.dataset.key, e.value.trim()]))])),
+      video_notes: VN.editor.read($("#fVideoNotes")),
       sources_add: editing.added,
       sources_disabled: $$("#fSources .slot[data-id]").filter((row) => { const c = $("input", row); return !c.disabled && !c.checked; }).map((row) => row.dataset.id),
     };

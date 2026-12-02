@@ -42,7 +42,7 @@ window.createVideosPage = function (ctx) {
     const none = !headBrand; $("#vdHint").hidden = !none; $("#vdForm").disabled = none; $("#vdForm").hidden = none; $("#vdRight").hidden = none; $("#vdCreatePane").classList.toggle("no-brand", none);
   }
   function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
-  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; scanStatus(true); } }
+  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; notesAF.brandChanged(); scanStatus(true); } }
   async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
   // 20 s on any page for the chip, 8 s while the page is open.
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
@@ -54,6 +54,7 @@ window.createVideosPage = function (ctx) {
   }
   // Auto flow: the brand's website is scanned (all products, by collection); the tool picks the products with the fewest videos.
   let scanTimer = null, planTimer = null, planSeq = 0, forBrand = "";
+  const notesAF = window.createVideoNotes(ctx).autofill({ input: $("#vdNotes"), brand: () => headBrand, collection: () => $("#vdCollection").value });
   const brand = () => headBrand, count = () => Math.max(0, Math.floor(Number($("#vdCount").value)) || 0);
   const scanSay = (t) => { const e = $("#vdScanMsg"); if (e) e.textContent = t || ""; };
   const dateText = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); };
@@ -85,7 +86,7 @@ window.createVideosPage = function (ctx) {
     const r = await getJson(`/api/videos/collections?brand=${encodeURIComponent(id)}`).catch(() => null);
     if (id !== brand() || !r || r.error) return;
     sel.innerHTML = arr(r.collections).map((c) => `<option value="${esc(c.handle)}">${esc(c.title)} (${c.products} products · ${c.without_video} without video)</option>`).join("");
-    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
+    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all"; notesAF.collectionChanged();
   }
   // ---- right column: every scanned product of the brand, the next picks highlighted ----
   let prods = null, picks = [];
@@ -172,7 +173,7 @@ window.createVideosPage = function (ctx) {
   $("#vdBrand").addEventListener("change", () => { headBrand = $("#vdBrand").value; store.set("vdBrand", headBrand); forBrand = ""; $("#vdCollection").innerHTML = ""; prods = null; picks = []; $("#vdProds").innerHTML = ""; $("#vdNextT").textContent = ""; scanSay(""); head(); if (tab === "create") enterCreate(); else review.render(); });
   $("#vdState").addEventListener("click", (e) => { const b = e.target.closest("button[data-state]"); if (b && b.dataset.state !== tab) setTab(b.dataset.state); });
   $("#vdFind").addEventListener("input", () => review.render());
-  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); drawProducts(); planSoon(); });
+  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); notesAF.collectionChanged(); drawProducts(); planSoon(); });
   $("#vdProdFind").addEventListener("input", drawProducts);
   $("#vdCount").addEventListener("input", planSoon);
   $("#vdScan").addEventListener("click", startScan);

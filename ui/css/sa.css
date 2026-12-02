@@ -555,6 +555,7 @@ main.page { padding-top: 0; }
 #page-videos .vd-rhead .input { flex: 1 1 10rem; min-width: 0; margin-left: auto; max-width: 16rem; }
 #page-videos .vd-plist { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 #page-videos .vd-prod { display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0.75rem; min-height: 2.75rem; border-bottom: 1px solid var(--border); }
+#page-videos .vd-prod:last-child { border-bottom: 0; }
 #page-videos .vd-prod.is-next { background: color-mix(in srgb, var(--pg, var(--primary)) 9%, transparent); }
 #page-videos .vd-prod.is-off { opacity: 0.55; }
 #page-videos .vd-prod-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
@@ -601,3 +602,7 @@ main.page { padding-top: 0; }
 #page-videos .vd-form > .fields > .field { flex: 1 1 calc(50% - 0.5rem); min-width: 0; width: auto; }
 #page-videos .vd-form > .fields > .field.wide { flex: 1 1 100%; }
 #page-videos .vd-form .field .select, #page-videos .vd-form .field > .input { width: 100%; max-width: none; }
+/* Brand Edit: default video notes (ui/js/video-notes.js). The block is a .fields grid of its own so its rows line up with the other fields. */
+#fVideoNotes { display: contents; }
+#fVideoNotes textarea { width: 100%; resize: vertical; }
+#fVideoNotes .vn-row { align-items: flex-start; margin-bottom: 0.5rem; } #fVideoNotes .vn-row .src-url { flex: 0 0 9rem; padding-top: 0.5rem; } #fVideoNotes .vn-row textarea { flex: 1 1 auto; min-width: 0; }
