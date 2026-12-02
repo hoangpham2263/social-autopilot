@@ -54,3 +54,27 @@ test('a failed video can be retried, and delete removes the local copy', async (
   await assert.rejects(() => call('POST', '/api/videos/create', { style: 'nope', url: 'https://x.test/z' }), /Unknown style/);
   routes.stop();
 });
+
+test('Reelfast connection: save, never echo the password, reset the session, test login', async () => {
+  const { createReelfast } = await import('../scripts/reelfast.mjs');
+  const { readFileSync, mkdirSync } = await import('node:fs');
+  const f = join(process.env.SA_WORKSPACE, 'secrets', 'reelfast.json');
+  let resets = 0, ok = true; fake.reset = () => { resets++; }; fake.testLogin = async () => ok ? { ok: true } : { ok: false, error: 'Wrong password: Reelfast did not accept it.' };
+  let g = await call('GET', '/api/videos/settings');
+  assert.equal(g.reelfast.base, 'http://192.168.9.137:8792'); assert.equal(g.reelfast.has_password, true);
+  let r = await call('POST', '/api/videos/settings', { reelfast_base: 'http://10.0.0.5:9000/', reelfast_password: 'S3cret!pw' });
+  assert.equal(r.reelfast.base, 'http://10.0.0.5:9000'); assert.ok(!JSON.stringify(r).includes('S3cret!pw'));
+  assert.ok(!JSON.stringify(await call('GET', '/api/videos/settings')).includes('S3cret!pw'));
+  assert.deepEqual(JSON.parse(readFileSync(f, 'utf8')), { base: 'http://10.0.0.5:9000', password: 'S3cret!pw' }); assert.equal(resets, 1);
+  r = await call('POST', '/api/videos/settings', { reelfast_base: 'http://10.0.0.6:9000', reelfast_password: '' }); // empty = keep
+  assert.equal(JSON.parse(readFileSync(f, 'utf8')).password, 'S3cret!pw');
+  await assert.rejects(() => call('POST', '/api/videos/settings', { reelfast_base: 'ftp://x' }), /http/);
+  await assert.rejects(() => call('POST', '/api/videos/settings', { reelfast_password: 'x'.repeat(201) }), /too long/);
+  assert.deepEqual(await call('POST', '/api/videos/reelfast-test', {}), { ok: true });
+  ok = false; assert.match((await call('POST', '/api/videos/reelfast-test', {})).error, /Wrong password/);
+  // the real client: reset() drops the cached session file; testLogin reports a wrong password without the secret
+  const sess = join(process.env.SA_WORKSPACE, 'secrets', 'sess-test.json'); writeFileSync(sess, '{"cookie":"a=b"}');
+  const c = createReelfast({ config: { base: 'http://x.test', password: 'pw' }, sessionFile: sess, loginImpl: async (cfg) => { if (cfg.password !== 'pw') throw 0; throw Object.assign(new Error('Reelfast login failed: the password was not accepted.'), { name: 'ReelfastError' }); } });
+  c.reset(); assert.ok(!existsSync(sess));
+  const t = await c.testLogin(); assert.equal(t.ok, false); assert.ok(!JSON.stringify(t).includes('"pw"'));
+});

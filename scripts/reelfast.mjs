@@ -176,7 +176,19 @@ export function createReelfast({ fetchImpl = (...a) => fetch(...a), loginImpl, c
     try { await pipeline(Readable.fromWeb(r.body), createWriteStream(part)); renameSync(part, outFile); } catch (e) { rmSync(part, { force: true }); throw new ReelfastError(`The video download failed (${e.message}).`); }
     return { ok: true, file: outFile, bytes: statSync(outFile).size, video: v };
   }
-  return { login, discoverActions, styles, listVideos, getVideo, createVideo, retryVideo, downloadVideo, cookieHeader: () => loadCookie() };
+  // Forget the cached login (memory + file) so the next call logs in again, e.g. after the password or base URL changed.
+  function reset() { cfg = config || null; cookie = ""; ids = null; idsAt = 0; try { rmSync(sess, { force: true }); } catch {} }
+  // Log in now with the saved settings: { ok:true } or { ok:false, error } (the password never appears in the message).
+  async function testLogin() {
+    cookie = "";
+    try { await login(); return { ok: true }; }
+    catch (e) {
+      cookie = "";
+      if (!(e instanceof ReelfastError)) return { ok: false, error: "Cannot reach Reelfast at this address." };
+      return { ok: false, error: /not accepted/.test(e.message) ? "Wrong password: Reelfast did not accept it." : e.message };
+    }
+  }
+  return { login, reset, testLogin, discoverActions, styles, listVideos, getVideo, createVideo, retryVideo, downloadVideo, cookieHeader: () => loadCookie() };
 }
 
 const decodeEntities = (s) => String(s).replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<!-- -->/g, "");

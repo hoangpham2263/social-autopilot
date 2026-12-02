@@ -6,7 +6,10 @@
 //   POST /api/videos/settings {concurrency}
 //   GET  /api/videos/file?id=[&dl=1]   the local mp4 (Range supported) for the player / download
 // A poller (every 30 s, only while something runs or waits) updates progress, downloads finished videos and starts queued ones.
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, statSync, readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { workspace } from "../scripts/lib.mjs";
+const RF_BASE = "http://192.168.9.137:8792", RF_PASSWORD = "24682468";
 import { reelfast as shared } from "../scripts/reelfast.mjs";
 import { STYLE_LABELS, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts } from "../scripts/videos.mjs";
 
@@ -16,6 +19,27 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
   const find = (id) => readIndex().items.find((x) => x.id === id);
   const clampN = (n) => Math.min(24, Math.max(1, Math.round(Number(n)) || 3));
+
+  // Reelfast connection: workspace/secrets/reelfast.json {base,password}; the password is never returned.
+  const rfFile = () => join(workspace, "secrets", "reelfast.json");
+  const rfRead = () => { try { return JSON.parse(readFileSync(rfFile(), "utf8")) || {}; } catch { return {}; } };
+  const rfSettings = () => { const c = rfRead(); return { base: String(c.base || RF_BASE).replace(/\/+$/, ""), has_password: !existsSync(rfFile()) || !!c.password }; };
+  function saveRfSettings(b) {
+    const cur = rfRead(), next = { ...cur, base: cur.base || RF_BASE, password: cur.password || RF_PASSWORD };
+    if (b.reelfast_base !== undefined && String(b.reelfast_base).trim() !== "") {
+      const u = String(b.reelfast_base).trim();
+      if (!/^https?:\/\/[^\s/]+[^\s]*$/i.test(u)) throw new Error("The Reelfast address must start with http:// or https://.");
+      next.base = u.replace(/\/+$/, "");
+    }
+    if (b.reelfast_password !== undefined && String(b.reelfast_password) !== "") {
+      const p = String(b.reelfast_password);
+      if (p.length > 200) throw new Error("The password is too long (200 characters at most).");
+      next.password = p;
+    }
+    mkdirSync(dirname(rfFile()), { recursive: true });
+    const tmp = rfFile() + ".tmp"; writeFileSync(tmp, JSON.stringify(next, null, 2)); renameSync(tmp, rfFile());
+    rf.reset?.(); // next call logs in again with the new settings
+  }
 
   async function startOne(it) {
     try {
@@ -118,7 +142,14 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         if (it.status !== "done") throw new Error("The video is not finished yet.");
         await download(it); return { ok: true, ...view() };
       }), true;
-      if (path === "/api/videos/settings" && m === "POST") return api(res, async () => { const idx = readIndex(); idx.settings.concurrency = clampN((await body(req)).concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); return { ok: true, ...view() }; }), true;
+      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, reelfast: rfSettings() })), true;
+      if (path === "/api/videos/settings" && m === "POST") return api(res, async () => {
+        const b = await body(req);
+        if (b.reelfast_base !== undefined || b.reelfast_password !== undefined) saveRfSettings(b);
+        if (b.concurrency !== undefined) { const idx = readIndex(); idx.settings.concurrency = clampN(b.concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); }
+        return { ok: true, ...view(), reelfast: rfSettings() };
+      }), true;
+      if (path === "/api/videos/reelfast-test" && m === "POST") return api(res, async () => await rf.testLogin()), true;
       return false;
     },
   };
