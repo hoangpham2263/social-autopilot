@@ -67,7 +67,8 @@ function writeBackVideo({ dir, draft, brand, by, note }) {
     captions: Object.fromEntries(brand.languages.map((l) => [l, `content-${l}.txt`])),
     caption_status: Object.fromEntries(brand.languages.map((l) => [l, 'approved'])),
     channels: draft.networks.map((n) => n.network), language_mode: draft.language_mode,
-    source: draft.source || { kind: 'reelfast' },
+    source: `social-autopilot ${draft.id}`, // the tool wrote this post (metricool-mcp record / status only handle posts with this marker)
+    video_source: draft.source && typeof draft.source === 'object' ? draft.source : { kind: 'reelfast' },
     approval: { by, date, note }, media_alt: [],
   };
   catalog.posts.push(entry);
