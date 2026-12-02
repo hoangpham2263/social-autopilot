@@ -3,7 +3,7 @@
 //   GET  /api/videos/list | status     items (newest first), queue size, running count, concurrency, styles, brands
 //   GET  /api/videos/products?brand=   the brand's products (the page searches them)
 //   POST /api/videos/scan {brand}  GET /api/videos/scan-status?brand=   read all products of the brand's website, by collection (background)
-//   GET  /api/videos/product-list?brand=   every scanned product with its collections and video count (the Create tab list)
+//   GET  /api/videos/product-list?brand&collection&q&offset&limit[&next]   one page (default 50) of the scanned products + total; next-up first, then fewest videos (the Create tab list)
 //   GET  /api/videos/preview?brand&url[&style&voice&notes]   one product's detail + the exact notes it would get (the product-list click preview)
 //   GET  /api/videos/notes?brand=   the brand's default video notes {default, collections} (saved in Brand Edit, the override file)
 //   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count[&voice&notes]   the next picks with their counts and the composed notes each gets
@@ -112,7 +112,16 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       if (path === "/api/videos/scan-status" && m === "GET") return api(res, () => scanInfo(brandId(get("brand")))), true;
       if (path === "/api/videos/notes" && m === "GET") return api(res, () => ({ notes: readBrandOverride(brandId(get("brand"))).video_notes })), true;
       if (path === "/api/videos/collections" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { collections: collectionStats(c), library_ok: c.library_ok }; }), true;
-      if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => { const c = await context(brandId(get("brand"))); return { prefs: readPrefs(brandId(get("brand"))), collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })), products: c.scan.products.map((p) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: c.counts.get(p.key) || 0 })), library_ok: c.library_ok }; }), true;
+      if (path === "/api/videos/product-list" && m === "GET") return api(res, async () => {
+        // paged: ?brand&collection&q&offset&limit[&next=<how many>]. Order: the next-up picks first (as the plan picks them), then fewest videos, then scan order.
+        const brand = brandId(get("brand")), c = await context(brand), col = get("collection") || "all", q = String(get("q") || "").trim().toLowerCase();
+        const offset = Math.max(0, Math.floor(Number(get("offset"))) || 0), limit = Math.min(500, Math.max(1, Math.floor(Number(get("limit"))) || 50));
+        const nextUrls = new Map(); if (Number(get("next")) >= 1) for (const { product: p } of picksOf(c, col, Number(get("next")))) if (!nextUrls.has(p.url)) nextUrls.set(p.url, nextUrls.size);
+        const rows = c.scan.products.map((p, k) => ({ p, k, v: c.counts.get(p.key) || 0 })).filter(({ p }) => (col === "all" || p.collections.includes(col)) && (!q || p.title.toLowerCase().includes(q)));
+        rows.sort((a, b) => (nextUrls.has(b.p.url) - nextUrls.has(a.p.url)) || (nextUrls.has(a.p.url) ? nextUrls.get(a.p.url) - nextUrls.get(b.p.url) : a.v - b.v || a.k - b.k));
+        return { total: rows.length, offset, prefs: readPrefs(brand), collections: c.scan.collections.map((x) => ({ handle: x.handle, title: x.title })),
+          products: rows.slice(offset, offset + limit).map(({ p, v }) => ({ url: p.url, title: p.title, image: p.image, collections: p.collections, available: p.available !== false, busy: c.busy.has(p.key), videos: v })), library_ok: c.library_ok };
+      }), true;
       if (path === "/api/videos/preview" && m === "GET") return api(res, async () => {
         const brand = brandId(get("brand")), c = await context(brand), url = String(get("url") || ""), p = c.scan.products.find((x) => x.url === url); if (!p) throw new Error("Unknown product.");
         const titles = new Map(c.scan.collections.map((x) => [x.handle, x.title])), bn = readBrandOverride(brand).video_notes, rank = prepared(brand, c.scan, bn).ranks[p.key] || [], pf = readPrefs(brand)[url] || {};

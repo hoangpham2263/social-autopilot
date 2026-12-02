@@ -68,7 +68,7 @@ window.createVideosPage = function (ctx) {
     }
     if (st.error) scanSay("Scan failed: " + st.error);
     else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections${r.scan.notes_ready ? " · notes ready" : ""}`); }
-    if (r.scan) { await loadCollections(); await loadProducts(); return planNow(); }
+    if (r.scan) { await loadCollections(); return planNow(); }
     if (auto && !st.error) return startScan();
     prods = null; listSay("This brand has not been scanned yet. Press Scan products.");
   }
@@ -87,36 +87,58 @@ window.createVideosPage = function (ctx) {
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
   }
   // ---- right column: every scanned product of the brand, the next picks highlighted ----
-  let prods = null, picks = [], shownProds = [];
+  let prods = null, picks = [], shownProds = [], listSeq = 0, searchTimer = null;
   const listSay = (t) => { $("#vdProds").innerHTML = `<div class="meta vd-pempty">${esc(t)}</div>`; $("#vdProdT").textContent = "Products"; };
+  // The list is paged (50 rows, more when the box is scrolled near its end); search / collection / How many reset it.
+  const PAGE = 50; let moreObs = null, loadingMore = false;
+  const pageUrl = (id, offset) => `/api/videos/product-list?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&q=${encodeURIComponent($("#vdProdFind").value.trim())}&next=${count()}&offset=${offset}&limit=${PAGE}`;
   async function loadProducts() {
-    const id = brand(); if (!id) return;
-    const r = await getJson(`/api/videos/product-list?brand=${encodeURIComponent(id)}`).catch(() => null);
-    if (id !== brand() || !r) return;
+    const id = brand(); if (!id) return; const seq = ++listSeq;
+    const r = await getJson(pageUrl(id, 0)).catch(() => null);
+    if (id !== brand() || !r || seq !== listSeq) return;
     if (r.error) { prods = null; return listSay(r.error); }
-    prods = r; drawProducts();
+    prods = { collections: r.collections, prefs: r.prefs || {}, total: r.total, products: arr(r.products) }; drawProducts();
+  }
+  async function loadMore() {
+    const id = brand(); if (!prods || loadingMore || prods.products.length >= prods.total) return false; loadingMore = true; const seq = listSeq;
+    const r = await getJson(pageUrl(id, prods.products.length)).catch(() => null);
+    loadingMore = false; if (!r || r.error || seq !== listSeq || id !== brand() || !prods) return false;
+    prods.products.push(...arr(r.products)); appendRows(); return true; // the SAME array grows, so an open preview can go on to the new rows
   }
   const VOICE_NAMES = { both: "Talking", voiceover: "Voiceover", none: "No voice" };
   const voiceName = (v) => VOICE_NAMES[v] || v;
   // a product with its own choice (set in its preview) shows it in the list, with a pencil
   const prefTag = (p) => { const f = prods?.prefs?.[p.url]; return f && (f.style || f.voice) ? `<span class="status-text" title="Your own choice for this product">${[f.style && esc(styleName(f.style)), f.voice && esc(voiceName(f.voice))].filter(Boolean).join(" · ")} ✎</span>` : ""; };
-  function drawProducts() {
+  const nextMap = () => { const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", style: p.style || "", voice: p.voice || "", own: p.own || {} }; k.n++; next.set(p.url, k); }); return next; };
+  function rowHtml(p, i, next, cname) {
+    const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean);
+    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.voice ? ` · ${esc(voiceName(nx.voice))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : prefTag(p);
+    return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}" data-i="${i}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`;
+  }
+  const moreRow = () => (prods && prods.products.length < prods.total ? `<div class="meta vd-pempty vd-pmore" id="vdProdMore">Loading…</div>` : "");
+  function watchMore() { // a sentinel at the end of the loaded rows: when it scrolls into view the next page is fetched
+    if (moreObs) moreObs.disconnect(); const el = $("#vdProdMore"); if (!el || !("IntersectionObserver" in window)) return;
+    moreObs = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) loadMore(); }, { root: $("#vdProds"), rootMargin: "200px" }); moreObs.observe(el);
+  }
+  function drawProducts() { // full re-draw of the LOADED rows only
     const box = $("#vdProds"); if (!prods) return;
-    const col = $("#vdCollection").value || "all", q = $("#vdProdFind").value.trim().toLowerCase(), cname = new Map(arr(prods.collections).map((c) => [c.handle, c.title]));
-    const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", style: p.style || "", voice: p.voice || "", own: p.own || {} }; k.n++; next.set(p.url, k); });
-    const list = arr(prods.products).filter((p) => (col === "all" || p.collections.includes(col)) && (!q || p.title.toLowerCase().includes(q)));
-    list.sort((a, b) => (next.has(b.url) - next.has(a.url)) || (next.has(a.url) ? next.get(a.url).first - next.get(b.url).first : 0));
-    shownProds = list; $("#vdProdT").textContent = `Products (${list.length})`;
-    box.innerHTML = list.map((p) => { const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean), tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.voice ? ` · ${esc(voiceName(nx.voice))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : prefTag(p); return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}" data-i="${list.indexOf(p)}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`; }).join("") || `<div class="meta vd-pempty">No products match.</div>`;
+    const next = nextMap(), cname = new Map(arr(prods.collections).map((c) => [c.handle, c.title]));
+    shownProds = prods.products; $("#vdProdT").textContent = `Products (${prods.total})`;
+    box.innerHTML = prods.products.map((p, i) => rowHtml(p, i, next, cname)).join("") + moreRow() || `<div class="meta vd-pempty">No products match.</div>`;
+    watchMore();
+  }
+  function appendRows() { // only the new page is added to the DOM
+    const box = $("#vdProds"), from = box.querySelectorAll(".vd-prod").length, next = nextMap(), cname = new Map(arr(prods.collections).map((c) => [c.handle, c.title]));
+    $("#vdProdMore")?.remove(); box.insertAdjacentHTML("beforeend", prods.products.slice(from).map((p, k) => rowHtml(p, from + k, next, cname)).join("") + moreRow()); watchMore();
   }
   // Click a product: the shared preview panel. Left the image, right Product / Plan (Style + Voice of THIS product, Auto = suggested) / the notes sent, part by part.
-  let pvCur = null, pvLast = null;
+  let pvCur = null, pvLast = null, pvHandle = null;
   function openProduct(i) {
-    return ctx.openPreviewPanel({
+    pvHandle = ctx.openPreviewPanel({
       title: (p) => esc(p.title), items: shownProds, index: i,
       renderMedia: (p) => `<div class="vd-pgal">${p.image ? `<img class="vd-pimg" id="vdPvImg" src="${esc(p.image)}" alt="${esc(p.title)}">` : `<div class="meta">No image in the scan.</div>`}<div class="vd-pthumbs" id="vdPvThumbs"></div></div>`,
       renderDetails: (p) => {
-        pvCur = p; pvLast = null; setTimeout(() => pvLoad(p), 0);
+        pvCur = p; pvLast = null; setTimeout(() => pvLoad(p), 0); if (prods && shownProds.indexOf(p) >= shownProds.length - 3) loadMore().then((added) => { if (added) pvHandle?.redraw(); });
         const cs = arr(p.collections).map((h) => (arr(prods?.collections).find((c) => c.handle === h) || {}).title).filter(Boolean);
         return `<div class="vd-pv">
           <section class="vd-pv-s"><h4 class="vd-pv-h">Product</h4><div class="vd-pv-t">${esc(p.title)}</div><div class="vd-pv-m"><a href="${esc(p.url)}" target="_blank" rel="noopener">Open on the shop</a> · ${esc(cs.join(", ") || "Uncollected")}${p.available ? "" : " · unavailable"}</div></section>
@@ -168,13 +190,13 @@ window.createVideosPage = function (ctx) {
   async function planNow() {
     const id = brand(), n = count(), seq = ++planSeq; if (!id) return;
     $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video";
-    if (!n) { picks = []; $("#vdNextT").textContent = ""; drawProducts(); return; }
+    if (!n) { picks = []; $("#vdNextT").textContent = ""; loadProducts(); return; }
     const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}`).catch(() => null);
     if (seq !== planSeq || !r) return;
-    if (r.error) { picks = []; $("#vdNextT").textContent = ""; return drawProducts(); }
+    if (r.error) { picks = []; $("#vdNextT").textContent = ""; return loadProducts(); }
     picks = arr(r.picks); const nn = picks.length;
     $("#vdNextT").textContent = nn ? `Next up: ${nn} video${nn > 1 ? "s" : ""}, fewest videos first${r.library_ok === false ? " · library not reachable" : ""}` : "";
-    drawProducts();
+    loadProducts();
   }
 
   async function create(path, payload, ok) {
@@ -183,7 +205,7 @@ window.createVideosPage = function (ctx) {
     const r = await postJson(path, payload).catch(() => ({ error: "Lost connection to the app." }));
     busy = false; $("#vdCreate").disabled = false; say("");
     if (r.error) return ctx.toast(r.error, "error");
-    ok?.(); apply(r); planNow(); loadCollections(); loadProducts();
+    ok?.(); apply(r); planNow(); loadCollections();
     ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
   }
   const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n }); };
@@ -243,8 +265,8 @@ window.createVideosPage = function (ctx) {
   $("#vdBrand").addEventListener("change", () => { headBrand = $("#vdBrand").value; store.set("vdBrand", headBrand); forBrand = ""; $("#vdCollection").innerHTML = ""; prods = null; picks = []; $("#vdProds").innerHTML = ""; $("#vdNextT").textContent = ""; scanSay(""); head(); if (tab === "create") enterCreate(); else review.render(); });
   $("#vdState").addEventListener("click", (e) => { const b = e.target.closest("button[data-state]"); if (b && b.dataset.state !== tab) setTab(b.dataset.state); });
   $("#vdFind").addEventListener("input", () => review.render());
-  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); drawProducts(); planSoon(); });
-  $("#vdProdFind").addEventListener("input", drawProducts);
+  $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); loadProducts(); planSoon(); });
+  $("#vdProdFind").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadProducts, 250); });
   $("#vdCount").addEventListener("input", planSoon);
   $("#vdScan").addEventListener("click", startScan);
   $("#vdCreate").addEventListener("click", createAuto);
