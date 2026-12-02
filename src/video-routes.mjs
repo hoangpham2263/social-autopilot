@@ -54,6 +54,22 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
     const r = await rf.downloadVideo(it.rf_id, videoFile(it));
     it.file = "video.mp4"; saveItem(it); return r;
   }
+  // Self-healing: a video that FAILS is retried (Reelfast retryLinkTaskAction), one that STALLS (no progress change for STALL_MS) is retried or re-created.
+  // At most max_retries automatic attempts per video (setting, default 2, 0 = off); then it stays failed for the user. Every attempt is logged in it.events.
+  const STALL_MS = Number(process.env.SA_VIDEO_STALL_MIN || 12) * 60000;
+  const maxRetries = () => { const n = Number(readIndex().settings.max_retries); return Number.isFinite(n) ? Math.max(0, Math.min(5, n)) : 2; };
+  const log = (it, text) => { it.events = [...(it.events || []).slice(-19), { at: new Date().toISOString(), text }]; };
+  async function heal(it, why) {
+    const n = (it.retries || 0) + 1;
+    if (n > maxRetries()) { it.status = "failed"; it.note = ""; if (maxRetries()) it.error = (it.error ? it.error + " " : "") + `(gave up after ${n - 1} automatic retries)`; log(it, "gave up: " + why); return false; }
+    it.retries = n; it.note = `Retry ${n}/${maxRetries()} (${why})`;
+    try { await rf.retryVideo(it.rf_id); log(it, `retry ${n}: ${why}`); }
+    catch (e) { // not retryable (e.g. still "running" but stalled): make a fresh job for the same product
+      try { const r = await rf.createVideo({ url: it.product_url, style: it.style, notes: it.notes }); (it.replaced ||= []).push(it.rf_id); it.rf_id = r.rfId || ""; log(it, `re-created as ${it.rf_id || "new job"} (${why})`); }
+      catch (e2) { it.status = "failed"; it.error = "Retry failed: " + e2.message; log(it, "retry failed: " + e2.message); return false; }
+    }
+    it.status = "running"; it.error = ""; it.progress_at = Date.now(); it.last_progress = -1; it.finished = ""; return true;
+  }
   // One pass: refresh running items, download finished ones, start queued ones up to the concurrency.
   async function tick() {
     if (ticking) return; ticking = true;
@@ -70,9 +86,11 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
           if (row) { it.rf_id = row.rf_id; claimed.add(row.rf_id); }
         }
         if (!row) continue;
-        Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
-        if (row.status === "done") { it.status = "done"; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
-        else if (row.status === "failed") { it.status = "failed"; it.eta_min = null; it.error = row.error || "Reelfast stopped this video."; it.finished = row.finished || ""; }
+        if (row.progress !== it.last_progress) { it.last_progress = row.progress; it.progress_at = Date.now(); } else it.progress_at ||= Date.now();
+        Object.assign(it, { progress: row.progress, eta_min: row.eta_min, stage: it.note ? it.note + (row.stage ? " · " + row.stage : "") : row.stage, duration_s: row.duration_s || it.duration_s, product_title: it.product_title || (row.title !== "404 Not Found" ? row.title : "") });
+        if (row.status === "done") { it.status = "done"; it.note = ""; it.progress = 100; it.eta_min = null; it.finished = row.finished || new Date().toISOString(); saveItem(it); await download(it).catch((e) => { it.error = "Download: " + e.message; }); }
+        else if (row.status === "failed") { it.status = "failed"; it.eta_min = null; it.error = row.error || "Reelfast stopped this video."; it.finished = row.finished || ""; await heal(it, "failed at " + (row.progress ?? "?") + "%"); }
+        else if (it.status === "running" && Date.now() - (it.progress_at || Date.now()) > STALL_MS) await heal(it, "no progress for " + Math.round((Date.now() - it.progress_at) / 60000) + " min");
         saveItem(it);
       }
       const after = readIndex();

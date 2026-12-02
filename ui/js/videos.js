@@ -76,7 +76,7 @@ window.createVideosPage = function (ctx) {
     const title = it.product_title || it.product_url.replace(/^https?:\/\/(www\.)?/, "");
     return `<div class="vd-row" data-id="${esc(it.id)}">
       <div class="vd-main"><div class="vd-title" title="${esc(it.product_url)}">${esc(title)}</div>
-        <div class="meta">${esc(it.rf_id || "not started")} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
+        <div class="meta"${it.events?.length ? ` title="${esc(it.events.map((e) => (e.at || "").slice(11, 16) + " " + e.text).join("\n"))}"` : ""}>${esc(it.rf_id || "not started")}${it.retries ? ` (retried ${it.retries}x)` : ""} · ${esc(it.brand_name || it.brand)} · ${esc(styleName(it.style))} · ${esc(when(it.created))}${it.duration_s && it.status === "done" ? " · " + Math.round(it.duration_s) + " s" : ""}</div></div>
       <div class="vd-prog">${bar}<div class="meta"><span class="dot ${dot}"></span> ${esc(label)}${it.status === "running" ? ` ${pct}%${it.stage ? " · " + esc(it.stage) : ""}${eta}` : ""}</div>${it.error ? `<div>${errText(it.error)}</div>` : ""}</div>
       <div class="vd-acts">${acts.join("")}</div>
       ${playing === it.id ? `<video class="vd-video" controls autoplay playsinline preload="metadata" src="/api/videos/file?id=${encodeURIComponent(it.id)}"></video>` : ""}
@@ -84,8 +84,17 @@ window.createVideosPage = function (ctx) {
   }
   const errText = (t) => `<span class="bad-text" title="${esc(t)}">${esc(String(t).split(/\r?\n/)[0].slice(0, 160))}</span>`;
 
+  // Find by RF code (the id Reelfast and the data folder use), product, brand or style; filter by status.
+  const matches = (it) => {
+    const f = $("#vdFilter").value, q = $("#vdFind").value.trim().toLowerCase();
+    if (f === "running" && !(it.status === "running" || it.status === "queued")) return false;
+    if (f && f !== "running" && it.status !== f) return false;
+    if (!q) return true;
+    return [it.rf_id, it.id, it.product_title, it.product_url, it.brand_name, it.brand, styleName(it.style), it.status, it.note].filter(Boolean).join(" ").toLowerCase().includes(q);
+  };
   function render() {
-    const items = arr(data.items);
+    const all = arr(data.items), items = all.filter(matches);
+    $("#vdCount").textContent = all.length ? (items.length === all.length ? `${all.length} videos` : `${items.length} of ${all.length}`) : "";
     $("#vdList").innerHTML = items.length ? items.map(row).join("") : `<div class="hp-empty"><span class="chip">${icon("clapperboard", "ico")}</span><div>No videos yet.</div><div>Choose products above and press Create: each video takes about 12 minutes.</div></div>`;
     say(data.error ? data.error : "");
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
@@ -128,6 +137,8 @@ window.createVideosPage = function (ctx) {
   $("#vdRfSave").addEventListener("click", saveConn);
   $("#vdRfTest").addEventListener("click", testConn);
   // wiring
+  $("#vdFind").addEventListener("input", render);
+  $("#vdFilter").addEventListener("change", () => { store.set("vdFilter", $("#vdFilter").value); render(); });
   $("#vdList").addEventListener("click", (e) => { const b = e.target.closest("[data-vd]"); if (b) act(b); });
   $("#vdProducts").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; c.checked ? picked.add(c.value) : picked.delete(c.value); pickText(); });
   $("#vdSearch").addEventListener("input", renderProducts);

@@ -119,6 +119,11 @@
       <div class="field wide"><label for="vdLinks">Or paste product links (one per line)</label><textarea class="textarea" id="vdLinks" rows="4" placeholder="https://..."></textarea></div>
     </div>
     <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create video</span></button><span class="meta" id="vdPick"></span></div>
+    <div class="vd-bar">
+      <input id="vdFind" class="input" type="search" placeholder="Find by RF code, product, brand or style" aria-label="Find a video">
+      <select id="vdFilter" class="select" aria-label="Status filter"><option value="">All</option><option value="running">Running (incl. waiting)</option><option value="done">Done</option><option value="failed">Failed</option></select>
+      <span class="meta" id="vdCount"></span>
+    </div>
     <div id="vdList"></div>
   </section>
 

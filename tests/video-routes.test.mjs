@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 process.env.SA_WORKSPACE = mkdtempSync(join(tmpdir(), 'sa-vid-'));
 const { createVideoRoutes } = await import('../src/video-routes.mjs');
-const { readIndex, videoFile } = await import('../scripts/videos.mjs');
+const { readIndex, saveIndex, videoFile } = await import('../scripts/videos.mjs');
 
 let n = 100; const rows = new Map();
 const fake = {
@@ -44,6 +44,7 @@ test('a finished video is downloaded and a queued one starts', async () => {
 });
 
 test('a failed video can be retried, and delete removes the local copy', async () => {
+  { const idx = readIndex(); idx.settings.max_retries = 0; saveIndex(idx); } // automatic retry off: the item stays failed for the manual retry
   rows.get('RF-102').status = 'failed'; rows.get('RF-102').error = 'boom';
   await routes.tick();
   const f = readIndex().items.find((x) => x.rf_id === 'RF-102'); assert.equal(f.status, 'failed'); assert.equal(f.error, 'boom');
@@ -52,6 +53,18 @@ test('a failed video can be retried, and delete removes the local copy', async (
   await call('POST', '/api/videos/delete', { id: d.id });
   assert.ok(!existsSync(videoFile(d))); assert.ok(!readIndex().items.some((x) => x.id === d.id));
   await assert.rejects(() => call('POST', '/api/videos/create', { style: 'nope', url: 'https://x.test/z' }), /Unknown style/);
+  routes.stop();
+});
+
+test('a failed video is retried automatically, up to max_retries, then left failed', async () => {
+  const idx = readIndex(); idx.settings.max_retries = 1; saveIndex(idx);
+  const it = readIndex().items.find((x) => x.rf_id === 'RF-102'); assert.ok(it);
+  rows.get('RF-102').status = 'failed'; rows.get('RF-102').error = 'boom';
+  const cur = readIndex(); const x = cur.items.find((y) => y.rf_id === 'RF-102'); x.status = 'running'; x.retries = 0; saveIndex(cur);
+  await routes.tick();
+  let a = readIndex().items.find((y) => y.rf_id === 'RF-102'); assert.equal(a.status, 'running'); assert.equal(a.retries, 1); assert.match(a.note, /Retry 1 of 1|Retry 1[/]1/);
+  rows.get('RF-102').status = 'failed'; await routes.tick();
+  a = readIndex().items.find((y) => y.rf_id === 'RF-102'); assert.equal(a.status, 'failed'); assert.match(a.error, /gave up after 1/);
   routes.stop();
 });
 
