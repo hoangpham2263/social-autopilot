@@ -21,7 +21,7 @@ import { createVideoWorker, POLICY, stuckAccounts, batchStats, pausedBrands, res
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
-import { readPrefs, setPref, skippedUrls } from "../scripts/video-prefs.mjs";
+import { readPrefs, setPref } from "../scripts/video-prefs.mjs";
 import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
 import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking } from "../scripts/video-plan.mjs";
