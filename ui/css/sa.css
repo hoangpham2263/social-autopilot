@@ -589,7 +589,9 @@ main.page { padding-top: 0; }
 #page-videos .vd-body { display: flex; flex-direction: column; gap: 0.375rem; flex: 1 1 auto; min-width: 0; }
 #page-videos .vd-post { min-width: 0; } #page-videos .vd-post .status-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #page-videos .vd-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; } #page-videos .vd-acts .btn { width: 100%; justify-content: center; }
-.preview-panel .vd-big { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; background: #000; border-radius: var(--radius); }
+/* the whole 9:16 video in ONE screen: topbar + panel margins + panel head + media padding (+ sticky actions on narrow screens) are taken off the viewport height */
+.preview-panel .vd-big { display: block; height: calc(100dvh - 10.5rem); max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; margin: 0 auto; background: #000; border-radius: var(--radius); }
+@media (max-width: 1024px) { .preview-panel .vd-big { height: auto; max-height: 60dvh; width: auto; } }
 .preview-panel .vd-det { display: grid; gap: 0.5rem; }
 
 #page-videos .vd-form > .fields { gap: 1rem; }
