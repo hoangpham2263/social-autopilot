@@ -70,7 +70,7 @@ window.createVideosPage = function (ctx) {
       clearTimeout(scanTimer); scanTimer = setTimeout(() => scanStatus(false), 1500); return;
     }
     if (st.error) scanSay("Scan failed: " + st.error);
-    else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections`); }
+    else if (r.scan) { scanSay(`Scanned ${dateText(r.scan.updated)} · ${r.scan.products} products · ${r.scan.collections} collections${r.scan.notes_ready ? " · notes ready" : ""}`); }
     if (r.scan) { await loadCollections(); await loadProducts(); return planNow(); }
     if (auto && !st.error) return startScan();
     prods = null; listSay("This brand has not been scanned yet. Press Scan products.");
