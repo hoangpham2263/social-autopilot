@@ -53,7 +53,7 @@ window.createVideosPage = function (ctx) {
   }
   function drawStyles() {
     $("#vdStylesSum").textContent = `Styles (${allowed.length} of ${styleList.length})`;
-    $("#vdStylesBox").innerHTML = styleList.map((s) => `<label class="vd-style-row"><input type="checkbox" value="${esc(s.id)}"${allowed.includes(s.id) ? " checked" : ""}${allowed.length === 1 && allowed.includes(s.id) ? " disabled" : ""}><span><b>${esc(s.label)}</b>: <span class="meta">${esc(s.en)}${s.vi ? ` (${esc(s.vi)})` : ""}</span></span></label>`).join("");
+    $("#vdStylesBox").innerHTML = styleList.map((s) => `<label class="vd-style-row"><input type="checkbox" value="${esc(s.id)}"${allowed.includes(s.id) ? " checked" : ""}${allowed.length === 1 && allowed.includes(s.id) ? " disabled" : ""}><span><b>${esc(s.label)}</b>: <span class="meta">${esc(s.vi || s.en)}</span></span></label>`).join("");
   }
   async function saveStyles(list) {
     if (!list.length) return; const id = headBrand; allowed = list; drawStyles();
