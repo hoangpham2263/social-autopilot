@@ -18,7 +18,8 @@ window.createVideosPage = function (ctx) {
     c.hidden = !n;
     $(".run-chip-t", c).textContent = `Videos · ${data.running} running${data.queued ? ` · ${data.queued} waiting` : ""}`;
   }
-  const apply = (r) => { if (r && !r.error) { data = { ...data, ...r }; chip(); if (pageOn) render(); } return r; };
+  // a poll that carries items is data even when it also says Reelfast is unreachable (shown as the page message): the list must not freeze
+  const apply = (r) => { if (r && (!r.error || Array.isArray(r.items))) { data = { ...data, ...r }; chip(); if (pageOn) render(); } return r; };
   // ---- header: brand + tabs ----
   const TABS = [["create", "Create videos", "Make new videos"], ["running", "Running", "Waiting and running"], ["review", "To review", "Done, no post yet"], ["approved", "Approved", "Done, with a post on the Posts page"], ["failed", "Failed", "Failed videos"]];
   const stateOf = (it) => (it.status === "queued" || it.status === "running" ? "running" : it.status === "failed" ? "failed" : it.post ? "approved" : "review");

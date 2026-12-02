@@ -151,7 +151,7 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
     if (ticking) return; ticking = true;
     try {
       const idx = readIndex();
-      const claimed = new Set(idx.items.flatMap((x) => [x.rf_id, ...(x.replaced || [])]).filter(Boolean)); // a replaced (old) job of the same link is never matched again
+      const claimed = new Set([...idx.items.flatMap((x) => [x.rf_id, ...(x.replaced || [])]), ...(idx.state.dropped || []).map((d) => d.rf_id)].filter(Boolean)); // a replaced (old) job of the same link is never matched again
       let recent = null;
       for (const it of idx.items.filter(active)) {
         let row = null;

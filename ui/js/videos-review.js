@@ -146,7 +146,7 @@ window.createVideosReview = function (ctx) {
     if (kind === "retry" && it.status !== "failed") return;
     if (kind === "fetch" && it.status !== "done") return;
     if (kind === "download") return;
-    if (kind === "drop" && !(await ask(it.status === "done" || it.status === "failed" ? "Drop this video? The local copy is deleted (Reelfast keeps its own)." : "Drop this video? Its row and local files are removed.", { ok: "Drop", danger: true }))) return;
+    if (kind === "drop" && !(await ask(it.status === "done" || it.status === "failed" ? "Drop this video? The local copy is deleted (Reelfast keeps its own)." : "Drop this video? Its row and local files are removed. Reelfast keeps running its job; it is not imported again.", { ok: "Drop", danger: true }))) return;
     const card = list().querySelector(`.vd-tile[data-id="${CSS.escape(id)}"]`);
     for (const b of card ? card.querySelectorAll("button[data-vd]") : []) b.disabled = true;
     if (large) for (const b of document.querySelectorAll(".preview-panel [data-vd]")) b.disabled = true;

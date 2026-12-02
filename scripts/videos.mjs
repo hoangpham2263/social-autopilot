@@ -20,8 +20,11 @@ export const saveIndex = (idx) => write(indexFile(), idx);
 // item: { id, brand, product_url, product_title, style, notes, rf_id, status: queued|running|done|failed, progress, eta_min, stage, created, finished, duration_s, file, error }
 export const newItem = ({ brand, product_url, product_title = "", style = "", notes = "" }) => ({ id: "q-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), brand: brand || "adhoc", product_url, product_title, style, notes, rf_id: "", status: "queued", progress: 0, eta_min: null, stage: "", created: new Date().toISOString(), finished: "", duration_s: 0, file: "", error: "" });
 // Saves the item in the index and (once it has an RF id) its meta.json.
+// A dropped item (removeItem) is remembered in state.dropped: an in-flight worker pass that still holds the item can NOT save it back (it would reappear).
+export const isDropped = (idx, id) => (idx.state.dropped || []).some((d) => d.id === id);
 export function saveItem(it) {
-  const idx = readIndex(); const i = idx.items.findIndex((x) => x.id === it.id);
+  const idx = readIndex(); if (isDropped(idx, it.id)) return it;
+  const i = idx.items.findIndex((x) => x.id === it.id);
   if (i < 0) idx.items.unshift(it); else idx.items[i] = it;
   saveIndex(idx);
   if (it.rf_id) { try { write(join(videoDir(it.brand, it.rf_id), "meta.json"), it); } catch {} }
@@ -29,7 +32,10 @@ export function saveItem(it) {
 }
 export function removeItem(id) {
   const idx = readIndex(); const it = idx.items.find((x) => x.id === id); if (!it) return false;
-  idx.items = idx.items.filter((x) => x.id !== id); saveIndex(idx);
+  idx.items = idx.items.filter((x) => x.id !== id);
+  (idx.state.dropped ||= []).push({ id, rf_id: it.rf_id || "", at: new Date().toISOString() }); idx.state.dropped = idx.state.dropped.slice(-500); // the Reelfast job stays claimed: never re-imported by its link
+  const b = it.batch && idx.state.batches?.[it.batch]; if (b && it.status !== "failed" && b.target > 0) b.target -= 1; // a USER drop shrinks the batch: no replacement is queued for it
+  saveIndex(idx);
   if (it.rf_id) rmSync(videoDir(it.brand, it.rf_id), { recursive: true, force: true });
   return true;
 }

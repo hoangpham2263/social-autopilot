@@ -80,7 +80,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
     for (const it of made) it.batch = bid;
     for (const it of made.reverse()) saveItem(it); // newest first in the list, the first chosen is created first
     start(); await tick();
-    return { ok: true, count: made.length, ...view() };
+    return { ok: true, count: made.length, ...actionView() };
   };
   // The next product of a batch: same brand + collection, fewest videos, not busy, not skipped (auto style/voice/notes). null = nothing left (or no scan).
   async function pickFor(batch) {
@@ -108,6 +108,8 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
     const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
     return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, max_retries: idx.settings.max_retries ?? 0, pause_after: idx.settings.pause_after ?? 3, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, batches: batchStats().filter((b) => !b.closed || Date.now() - Date.parse(b.closed) < 3600000), paused: Object.entries(pausedBrands()).map(([brand, v]) => ({ brand, ...v })), stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
   };
+  // Answer of an ACTION (drop, retry, create, ...): the same data, but WITHOUT the worker's polling error (Reelfast unreachable): the page treats any `error` in an action answer as "the action failed" and would ignore the result (a drop then seemed to do nothing).
+  const actionView = () => ({ ...view(), error: "" });
   worker.resume();
 
   function serve(req, res, it) {
@@ -187,17 +189,17 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         // a fresh attempt: counters reset; the stuck-account check still applies to the next failure
         Object.assign(it, { error: "", retries: 0, recreates: 0, heal_at: 0, retried_at: Date.now(), progress_at: Date.now(), last_progress: -1, note: "" }); saveItem(it);
         start(); setTimeout(() => tick(), 1500).unref?.();
-        return { ok: true, ...view() };
+        return { ok: true, ...actionView() };
       }), true;
       // Resume replacements after a pause (failures in a row / stuck Muse account); brand empty = all brands.
-      if (path === "/api/videos/resume" && m === "POST") return api(res, async () => { const b = await body(req); resumeBrand(b.brand ? brandId(b.brand) : ""); start(); setTimeout(() => tick(), 500).unref?.(); return { ok: true, ...view() }; }), true;
-      if (path === "/api/videos/delete" && m === "POST") return api(res, async () => { if (!removeItem(String((await body(req)).id || ""))) throw new Error("Unknown video."); return { ok: true, ...view() }; }), true;
+      if (path === "/api/videos/resume" && m === "POST") return api(res, async () => { const b = await body(req); resumeBrand(b.brand ? brandId(b.brand) : ""); start(); setTimeout(() => tick(), 500).unref?.(); return { ok: true, ...actionView() }; }), true;
+      if (path === "/api/videos/delete" && m === "POST") return api(res, async () => { if (!removeItem(String((await body(req)).id || ""))) throw new Error("Unknown video."); return { ok: true, ...actionView() }; }), true;
       // Hand-off: a finished, downloaded video becomes ONE post in the normal Posts flow (draft kind "video"; Approve, hosting and Metricool as for any post). Idempotent. Nothing is hosted or sent here.
-      if (path === "/api/videos/to-post" && m === "POST") return api(res, async () => { const b = await body(req); const r = videoToPost({ id: String(b.id || ""), caption: String(b.caption || "").slice(0, 5000) }); return { ...r, ...view() }; }), true;
+      if (path === "/api/videos/to-post" && m === "POST") return api(res, async () => { const b = await body(req); const r = videoToPost({ id: String(b.id || ""), caption: String(b.caption || "").slice(0, 5000) }); return { ...r, ...actionView() }; }), true;
       if (path === "/api/videos/download" && m === "POST") return api(res, async () => {
         const it = find(String((await body(req)).id || "")); if (!it) throw new Error("Unknown video.");
         if (it.status !== "done") throw new Error("The video is not finished yet.");
-        await download(it); return { ok: true, ...view() };
+        await download(it); return { ok: true, ...actionView() };
       }), true;
       if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, max_retries: readIndex().settings.max_retries ?? 0, pause_after: readIndex().settings.pause_after ?? 3, stall_min: readIndex().settings.stall_min ?? 12, policy: POLICY, reelfast: rfSettings() })), true;
       if (path === "/api/videos/settings" && m === "POST") return api(res, async () => {
@@ -205,7 +207,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         if (b.reelfast_base !== undefined || b.reelfast_password !== undefined) { saveRfSettings(b); rf.reset?.(); } // next Reelfast call logs in again with the new settings
         if (b.concurrency !== undefined) { const idx = readIndex(); idx.settings.concurrency = clampN(b.concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); }
         for (const [k, min] of [["max_retries", 0], ["pause_after", 0], ["stall_min", 0]]) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isFinite(n) || n < min) throw new Error(k === "max_retries" ? "Auto retries must be 0 or more." : k === "pause_after" ? "Pause after must be 0 or more (0 = never)." : "Stuck after (minutes) must be 0 or more (0 = never)."); const idx = readIndex(); idx.settings[k] = Math.round(n); saveIndex(idx); }
-        return { ok: true, ...view(), reelfast: rfSettings() };
+        return { ok: true, ...actionView(), reelfast: rfSettings() };
       }), true;
       if (path === "/api/videos/reelfast-test" && m === "POST") return api(res, async () => await rf.testLogin()), true;
       return false;

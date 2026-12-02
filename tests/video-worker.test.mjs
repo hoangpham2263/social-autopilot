@@ -195,3 +195,18 @@ test('a stuck mark older than 60 min is ignored (normal policy again)', async ()
   fail(it.rf_id, busy('old@x')); await worker.tick();
   const a = get(it.id); assert.equal(a.status, 'running'); assert.equal(created, before + 1);
 });
+
+test('a dropped item is not resurrected by an in-flight tick', async () => {
+  const { removeItem } = await import('../scripts/videos.mjs');
+  const it = await add('https://s.test/products/drop-me');
+  const real = fake.getVideo; let release; const gate = new Promise((r) => { release = r; });
+  fake.getVideo = async (id) => { await gate; return real(id); };
+  const ticking = worker.tick(); // the pass holds the item and waits on Reelfast
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(removeItem(it.id), true); // the user drops it meanwhile
+  release(); await ticking; fake.getVideo = real;
+  assert.equal(get(it.id), undefined, 'still gone after the pass finished');
+  await worker.tick(); assert.equal(get(it.id), undefined, 'and after the next pass');
+  const { saveItem: save, readIndex: read } = await import('../scripts/videos.mjs');
+  save(it); assert.equal(read().items.some((x) => x.id === it.id), false, 'saveItem refuses a dropped id');
+});
