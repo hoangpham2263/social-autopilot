@@ -203,6 +203,7 @@ window.createVideosPage = function (ctx) {
   function paintLimits() { // never overwrites a field while it is being edited
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
     if (document.activeElement !== $("#vdRetries") && data.max_retries !== undefined) $("#vdRetries").value = data.max_retries;
+    if (document.activeElement !== $("#vdRecreates") && data.max_recreates !== undefined) $("#vdRecreates").value = data.max_recreates;
     if (document.activeElement !== $("#vdStall") && data.stall_min !== undefined) $("#vdStall").value = data.stall_min;
   }
 
@@ -241,7 +242,7 @@ window.createVideosPage = function (ctx) {
   $("#vdStyle").addEventListener("change", () => store.set("vdStyle", $("#vdStyle").value));
   $("#vdCreate").addEventListener("click", createAuto);
   const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
-  saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("stall_min", $("#vdStall"));
+  saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("max_recreates", $("#vdRecreates")); saveSetting("stall_min", $("#vdStall"));
   { const c = $("#videoChip"); if (c) c.addEventListener("click", () => { tab = "running"; store.set("vdTab", tab); ctx.go(); if (pageOn) render(); }); }
 
   refresh().then(schedule);

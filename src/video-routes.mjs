@@ -162,12 +162,12 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         if (it.status !== "done") throw new Error("The video is not finished yet.");
         await download(it); return { ok: true, ...view() };
       }), true;
-      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, max_retries: readIndex().settings.max_retries ?? 2, stall_min: readIndex().settings.stall_min ?? 12, reelfast: rfSettings() })), true;
+      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, max_retries: readIndex().settings.max_retries ?? 2, max_recreates: readIndex().settings.max_recreates ?? 2, stall_min: readIndex().settings.stall_min ?? 12, reelfast: rfSettings() })), true;
       if (path === "/api/videos/settings" && m === "POST") return api(res, async () => {
         const b = await body(req);
         if (b.reelfast_base !== undefined || b.reelfast_password !== undefined) { saveRfSettings(b); rf.reset?.(); } // next Reelfast call logs in again with the new settings
         if (b.concurrency !== undefined) { const idx = readIndex(); idx.settings.concurrency = clampN(b.concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); }
-        for (const [k, min] of [["max_retries", 0], ["stall_min", 0]]) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isFinite(n) || n < min) throw new Error(k === "max_retries" ? "Auto retries must be 0 or more." : "Stuck after (minutes) must be 0 or more (0 = never)."); const idx = readIndex(); idx.settings[k] = Math.round(n); saveIndex(idx); }
+        for (const [k, min] of [["max_retries", 0], ["max_recreates", 0], ["stall_min", 0]]) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isFinite(n) || n < min) throw new Error(k === "max_retries" ? "Auto retries must be 0 or more." : k === "max_recreates" ? "New jobs must be 0 or more." : "Stuck after (minutes) must be 0 or more (0 = never)."); const idx = readIndex(); idx.settings[k] = Math.round(n); saveIndex(idx); }
         return { ok: true, ...view(), reelfast: rfSettings() };
       }), true;
       if (path === "/api/videos/reelfast-test" && m === "POST") return api(res, async () => await rf.testLogin()), true;

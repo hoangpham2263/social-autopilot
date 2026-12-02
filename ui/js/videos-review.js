@@ -18,7 +18,7 @@ window.createVideosReview = function (ctx) {
   const byId = (id) => arr(ctx.getData().items).find((x) => x.id === id);
 
   // ---- one tile ----
-  const tip = (it) => [it.stage && `Stage: ${it.stage}`, it.eta_min != null && it.status === "running" && `About ${it.eta_min} min left`, it.retries && `Retried ${it.retries}x`, ...arr(it.events).map((e) => `${(e.at || "").slice(11, 16)} ${e.text}`), it.error].filter(Boolean).join("\n");
+  const tip = (it) => [it.stage && `Stage: ${it.stage}`, it.eta_min != null && it.status === "running" && `About ${it.eta_min} min left`, (it.retries || it.recreates) && `Attempts ${1 + (it.retries || 0) + (it.recreates || 0)} (retries ${it.retries || 0}, new jobs ${it.recreates || 0})`, ...arr(it.history).map((h) => `${h.rf_id} ${h.text}`), ...arr(it.events).map((e) => `${(e.at || "").slice(11, 16)} ${e.text}`), it.error].filter(Boolean).join("\n");
   const mediaOf = (it) => {
     const pct = Math.max(0, Math.min(100, Math.round(it.progress || 0))), local = it.status === "done" && it.local;
     if (local) return `<video class="vd-vid" preload="metadata" muted playsinline src="/api/videos/file?id=${encodeURIComponent(it.id)}#t=0.1"></video><span class="vd-play" aria-hidden="true">${icon("play", "ico")}</span>`;
