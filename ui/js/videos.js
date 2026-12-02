@@ -43,15 +43,12 @@ window.createVideosPage = function (ctx) {
   }
   function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
   // the Voice select starts at the brand's default (Brand Edit > Voice); a change is for this run only
-  async function voiceDefault() { const id = headBrand, r = await getJson(`/api/videos/notes?brand=${encodeURIComponent(id)}`).catch(() => null); if (id === headBrand && r && r.notes) { $("#vdVoice").value = r.notes.voice && r.notes.voice !== "auto" ? r.notes.voice : ""; planSoon(); } }
-  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; voiceDefault(); scanStatus(true); } }
+  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; scanStatus(true); } }
   async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
   // 20 s on any page for the chip, 8 s while the page is open.
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
 
   function fillForm() {
-    const s = $("#vdStyle"), sc = s.value || store.get("vdStyle");
-    s.innerHTML = arr(data.styles).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); s.value = [...s.options].some((o) => o.value === sc) ? sc : "";
     if (document.activeElement !== $("#vdMax")) $("#vdMax").value = data.concurrency;
   }
   // Auto flow: the brand's website is scanned (all products, by collection); the tool picks the products with the fewest videos.
@@ -115,7 +112,6 @@ window.createVideosPage = function (ctx) {
   // Click a product: the shared preview panel. Left the image, right Product / Plan (Style + Voice of THIS product, Auto = suggested) / the notes sent, part by part.
   let pvCur = null, pvLast = null;
   function openProduct(i) {
-    const formStyle = () => $("#vdStyle").value, formVoice = () => $("#vdVoice").value;
     return ctx.openPreviewPanel({
       title: (p) => esc(p.title), items: shownProds, index: i,
       renderMedia: (p) => `<div class="vd-pgal">${p.image ? `<img class="vd-pimg" id="vdPvImg" src="${esc(p.image)}" alt="${esc(p.title)}">` : `<div class="meta">No image in the scan.</div>`}<div class="vd-pthumbs" id="vdPvThumbs"></div></div>`,
@@ -150,7 +146,8 @@ window.createVideosPage = function (ctx) {
     $("#vdPvParts").innerHTML = arr(r.parts).map((x) => `<div class="vd-pv-row"><span class="vd-pv-l">${esc(x.label)}</span><span>${esc(x.text)}</span></div>`).join("");
     const th = $("#vdPvThumbs"); th.innerHTML = arr(r.images).length > 1 ? r.images.map((u) => `<button type="button" class="vd-pth" data-src="${esc(u)}"><img src="${esc(u)}" alt=""></button>`).join("") : "";
   }
-  const formStyleVal = () => $("#vdStyle").value, formVoiceVal = () => ($("#vdVoice").value === "auto" ? "" : $("#vdVoice").value);
+  // Style and Voice are automatic (scan rules + the product's own choice in its preview): the form has no such fields any more
+  const formStyleVal = () => "", formVoiceVal = () => "";
   async function pvSave(patch) {
     const p = pvCur; if (!p) return;
     const r = await postJson("/api/videos/product-pref", { brand: brand(), url: p.url, ...patch }).catch(() => ({ error: "Lost connection to the app." }));
@@ -164,7 +161,7 @@ window.createVideosPage = function (ctx) {
     if (t.closest("#vdPvReset")) return pvSave({ reset: true });
     if (t.closest("#vdPvCopy") && pvLast) { navigator.clipboard?.writeText(pvLast.notes).then(() => ctx.toast("Notes copied.", "ok")).catch(() => {}); return; }
     const th = t.closest(".vd-pth"); if (th) { const im = $("#vdPvImg"); if (im) im.src = th.dataset.src; return; }
-    if (t.closest("[data-vdmk]") && pvCur && pvLast) create("/api/videos/create", { brand: brand(), style: "", voice: "", items: [{ url: pvCur.url, title: pvCur.title, style: pvLast.style, voice: pvLast.voice_in }] });
+    if (t.closest("[data-vdmk]") && pvCur && pvLast) create("/api/videos/create", { brand: brand(), items: [{ url: pvCur.url, title: pvCur.title, style: pvLast.style, voice: pvLast.voice_in }] });
   });
   $("#vdProds").addEventListener("click", (e) => { const r = e.target.closest(".vd-prod"); if (r && r.dataset.i !== "") openProduct(Number(r.dataset.i)); });
   const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(planNow, 400); };
@@ -172,7 +169,7 @@ window.createVideosPage = function (ctx) {
     const id = brand(), n = count(), seq = ++planSeq; if (!id) return;
     $("#vdCreateT").textContent = n > 1 ? `Create ${n} videos` : "Create video";
     if (!n) { picks = []; $("#vdNextT").textContent = ""; drawProducts(); return; }
-    const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}&voice=${encodeURIComponent($("#vdVoice").value)}&style=${encodeURIComponent($("#vdStyle").value)}`).catch(() => null);
+    const r = await getJson(`/api/videos/plan?brand=${encodeURIComponent(id)}&collection=${encodeURIComponent($("#vdCollection").value || "all")}&count=${n}`).catch(() => null);
     if (seq !== planSeq || !r) return;
     if (r.error) { picks = []; $("#vdNextT").textContent = ""; return drawProducts(); }
     picks = arr(r.picks); const nn = picks.length;
@@ -189,7 +186,7 @@ window.createVideosPage = function (ctx) {
     ok?.(); apply(r); planNow(); loadCollections(); loadProducts();
     ctx.toast(`${r.count} video${r.count > 1 ? "s" : ""} started (about 12 minutes each).`, "ok");
   }
-  const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n, style: $("#vdStyle").value, voice: $("#vdVoice").value }); };
+  const createAuto = () => { const n = count(); if (!n) return ctx.toast("Enter how many videos (1 or more).", "error"); create("/api/videos/auto", { brand: brand(), collection: $("#vdCollection").value || "all", count: n }); };
 
   const styleName = (v) => (arr(data.styles).find(([k]) => k === v) || ["", v || "Auto"])[1];
   // The review area (tiles, filters, keyboard, large preview) is ui/js/videos-review.js.
@@ -248,9 +245,8 @@ window.createVideosPage = function (ctx) {
   $("#vdFind").addEventListener("input", () => review.render());
   $("#vdCollection").addEventListener("change", () => { store.set("vdCollection:" + brand(), $("#vdCollection").value); drawProducts(); planSoon(); });
   $("#vdProdFind").addEventListener("input", drawProducts);
-  $("#vdCount").addEventListener("input", planSoon); $("#vdVoice").addEventListener("change", planSoon); $("#vdStyle").addEventListener("change", planSoon);
+  $("#vdCount").addEventListener("input", planSoon);
   $("#vdScan").addEventListener("click", startScan);
-  $("#vdStyle").addEventListener("change", () => store.set("vdStyle", $("#vdStyle").value));
   $("#vdCreate").addEventListener("click", createAuto);
   const saveSetting = (key, el) => el.addEventListener("change", async () => { const r = await postJson("/api/videos/settings", { [key]: Number(el.value) }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) ctx.toast(r.error, "error"); else apply(r); });
   saveSetting("concurrency", $("#vdMax")); saveSetting("max_retries", $("#vdRetries")); saveSetting("max_recreates", $("#vdRecreates")); saveSetting("stall_min", $("#vdStall"));
