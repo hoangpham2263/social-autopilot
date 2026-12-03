@@ -22,7 +22,7 @@ import { createVideoWorker, POLICY, stuckAccounts, batchStats, pausedBrands, res
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride, threadsOf, settings } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
-import { readPrefs, setPref, skippedUrls, readAllowedStyles, setAllowedStyles } from "../scripts/video-prefs.mjs";
+import { readPrefs, setPref, skippedUrls, readAllowedStyles, setAllowedStyles, fixedStyles } from "../scripts/video-prefs.mjs";
 import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
 import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking, STYLE_IDS } from "../scripts/video-plan.mjs";
@@ -155,7 +155,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         return { url: p.url, title: p.title, type: p.type || "", image: p.image || "", images: arr(p.images).length ? p.images : p.image ? [p.image] : [], collections: p.collections.filter((h) => h !== "uncollected").map((h) => titles.get(h) || h), videos: c.counts.get(p.key) || 0,
           style, suggested_style: sugStyle, voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style }), suggested_voice: resolveVoice({ brandNotes: bn, style }), own: pf, parts, notes: parts.map((x) => x.text).join(" ") };
       }), true;
-      if (path === "/api/videos/style-pref" && m === "GET") return api(res, () => { const brand = brandId(get("brand")); return { styles: STYLE_IDS.map((id) => ({ id, ...(rules().styles_info?.[id] || { label: id, en: "", vi: "" }) })), allowed: readAllowedStyles(brand, STYLE_IDS) }; }), true;
+      if (path === "/api/videos/style-pref" && m === "GET") return api(res, () => { const brand = brandId(get("brand")); return { styles: STYLE_IDS.map((id) => ({ id, ...(rules().styles_info?.[id] || { label: id, en: "", vi: "" }) })), allowed: readAllowedStyles(brand, STYLE_IDS), fixed: fixedStyles(STYLE_IDS).length > 0 }; }), true;
       if (path === "/api/videos/style-pref" && m === "POST") return api(res, async () => { const b = await body(req); return { allowed: setAllowedStyles(brandId(b.brand), b.allowed, STYLE_IDS) }; }), true;
       if (path === "/api/videos/product-pref" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand); if (b.style) checkStyle(String(b.style)); const patch = {}; for (const k of ["style", "voice", "reset"]) if (k in b) patch[k] = b[k]; if ("skip" in b && !b.skip) patch.skip = null; /* the user can only clear a skip mark */ return { pref: setPref(brand, String(b.url || ""), patch) }; }), true;
       if (path === "/api/videos/plan" && m === "GET") return api(res, async () => { const brand = brandId(get("brand")), c = await context(brand); return { picks: planFor(brand, c, get("collection"), get("count") || 1, get("style") || "", get("voice") || ""), library_ok: c.library_ok }; }), true;

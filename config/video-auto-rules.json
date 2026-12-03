@@ -1,5 +1,5 @@
 {
-  "_about": "What the scan chooses for each product so you only press Create. STYLE: every product is scored by keyword hits in its title, type and collection names (style_keywords); each pick then takes the style with the best score minus how often that style was already used (by the brand's videos and earlier in the same batch), never the same style twice in a row; no keyword hit = pure least-used rotation. VOICE: Auto = voice_by_style (both = Voiceover + talking to camera, voiceover = Voiceover only, none = no voice clause); a brand can force one in Brand Edit > Voice; the Create tab Voice select can force one for the run. Edit freely: the prepared data is rebuilt when this file changes. STYLE PICKER: the Create tab lets the user tick which styles may be used (saved per brand, workspace/videos/<brand>/style-pref.json); styles_info is the label (English name) + the short Vietnamese description shown there (en = the same in English, used by the docs only) (one source for the UI and the docs).",
+  "_about": "What the scan chooses for each product so you only press Create. STYLE: every product is scored by keyword hits in its title, type and collection names (style_keywords); each pick then takes the style with the best score minus how often that style was already used (by the brand's videos and earlier in the same batch), never the same style twice in a row; no keyword hit = pure least-used rotation. VOICE: Auto = voice_by_style (both = Voiceover + talking to camera, voiceover = Voiceover only, none = no voice clause); a brand can force one in Brand Edit > Voice; the Create tab Voice select can force one for the run. Edit freely: the prepared data is rebuilt when this file changes. STYLE PICKER: the Create tab lets the user tick which styles may be used (saved per brand, workspace/videos/<brand>/style-pref.json); styles_info is the label (English name) + the short Vietnamese description shown there (en = the same in English, used by the docs only) (one source for the UI and the docs). FIXED STYLES: fixed_styles (ids) locks the allowed styles for EVERY brand and disables the picker; empty or missing = the picker works per brand.",
   "style_keywords": {
     "gift": [
       "gift",
@@ -128,5 +128,9 @@
       "en": "a short story with beginning, middle, end",
       "vi": "câu chuyện ngắn có đầu, giữa, cuối"
     }
-  }
+  },
+  "fixed_styles": [
+    "detail",
+    "lifestyle"
+  ]
 }

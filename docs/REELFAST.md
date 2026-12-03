@@ -105,3 +105,6 @@ The Create tab has a collapsible "Styles (n of 7)" picker: tick which styles may
 
 ## Drop
 Causes of "Drop does nothing", all fixed: (1) an in-flight worker pass saved the dropped item back: `removeItem` now records it in `state.dropped` and `saveItem` refuses dropped ids; the dropped Reelfast job stays claimed (never re-imported by its link) and a user drop of a live item shrinks its batch target (no replacement). (2) Action answers (drop, retry, create, ...) carried the worker's polling error ("Reelfast unreachable"), and the page treats any `error` as a failed action and ignored the result: action answers now send `error: ""` (`actionView`). (3) A status poll carrying items AND an error froze the whole Videos list: it is applied as data now. The confirm for a running video says Reelfast keeps its job.
+
+## Fixed styles (all projects)
+`fixed_styles` in `config/video-auto-rules.json` (now Close-up detail + Lifestyle) locks the allowed styles for EVERY brand: `readAllowedStyles` returns exactly that list, `POST /api/videos/style-pref` is refused ("Styles are fixed in config/video-auto-rules.json."), the picker stays visible but disabled ("Styles (2 of 7, fixed)"). Empty or missing = the per-brand picker works as before. A product's own style in its preview can still be any style.

@@ -623,3 +623,4 @@ main.page { padding-top: 0; }
 #page-videos .vd-styles-links { margin: 0.25rem 0; } #page-videos .vd-styles-links .linklike { background: none; border: 0; padding: 0; color: var(--primary); cursor: pointer; font: inherit; }
 #page-videos .vd-styles-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; } /* one style per row; it may wrap on a phone */
 #page-videos .vd-style-row { display: flex; align-items: flex-start; gap: 0.5rem; line-height: 1.4; font-size: var(--fs-s, 0.875rem); cursor: pointer; } #page-videos .vd-style-row input { margin-top: 0.2rem; flex: none; } #page-videos .vd-style-row b { font-weight: 500; }
+#page-videos .vd-styles-links .linklike:disabled { color: var(--muted-foreground); cursor: not-allowed; } #page-videos .vd-style-row:has(input:disabled) { cursor: default; } #page-videos .vd-style-row:has(input:not(:checked)) { opacity: 0.55; }

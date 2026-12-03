@@ -47,14 +47,16 @@ window.createVideosPage = function (ctx) {
   function setTab(t) { tab = t; store.set("vdTab", t); head(); if (t === "create") enterCreate(); else review.render(); }
   // the Voice select starts at the brand's default (Brand Edit > Voice); a change is for this run only
   // The style picker: which styles may be used (saved per brand on the server). All ticked by default; the last tick cannot be removed.
-  let styleList = [], allowed = [];
+  let styleList = [], allowed = [], stylesFixed = false;
   async function loadStyles() {
     const id = headBrand, r = await getJson(`/api/videos/style-pref?brand=${encodeURIComponent(id)}`).catch(() => null);
-    if (id !== headBrand || !r || r.error) return; styleList = arr(r.styles); allowed = arr(r.allowed); drawStyles();
+    if (id !== headBrand || !r || r.error) return; styleList = arr(r.styles); allowed = arr(r.allowed); stylesFixed = !!r.fixed; drawStyles();
   }
   function drawStyles() {
-    $("#vdStylesSum").textContent = `Styles (${allowed.length} of ${styleList.length})`;
-    $("#vdStylesBox").innerHTML = styleList.map((s) => `<label class="vd-style-row"><input type="checkbox" value="${esc(s.id)}"${allowed.includes(s.id) ? " checked" : ""}${allowed.length === 1 && allowed.includes(s.id) ? " disabled" : ""}><span><b>${esc(s.label)}</b>: <span class="meta">${esc(s.vi || s.en)}</span></span></label>`).join("");
+    $("#vdStylesSum").textContent = `Styles (${allowed.length} of ${styleList.length}${stylesFixed ? ", fixed" : ""})`;
+    $("#vdStFixed").textContent = stylesFixed ? `Fixed for every project: ${styleList.filter((s) => allowed.includes(s.id)).map((s) => s.label).join(", ")} (change in config/video-auto-rules.json)` : "";
+    $("#vdStAll").disabled = $("#vdStNone").disabled = stylesFixed;
+    $("#vdStylesBox").innerHTML = styleList.map((s) => `<label class="vd-style-row"><input type="checkbox" value="${esc(s.id)}"${allowed.includes(s.id) ? " checked" : ""}${stylesFixed || (allowed.length === 1 && allowed.includes(s.id)) ? " disabled" : ""}><span><b>${esc(s.label)}</b>: <span class="meta">${esc(s.vi || s.en)}</span></span></label>`).join("");
   }
   async function saveStyles(list) {
     if (!list.length) return; const id = headBrand; allowed = list; drawStyles();
@@ -62,7 +64,7 @@ window.createVideosPage = function (ctx) {
     if (r.error) return ctx.toast(r.error, "error");
     planSoon(); // the Next tags and the notes follow the ticks
   }
-  $("#vdStylesBox").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; const on = new Set(allowed); c.checked ? on.add(c.value) : on.delete(c.value); saveStyles(styleList.map((s) => s.id).filter((x) => on.has(x))); });
+  $("#vdStylesBox").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c || stylesFixed) return; const on = new Set(allowed); c.checked ? on.add(c.value) : on.delete(c.value); saveStyles(styleList.map((s) => s.id).filter((x) => on.has(x))); });
   $("#vdStAll").addEventListener("click", () => saveStyles(styleList.map((s) => s.id)));
   $("#vdStNone").addEventListener("click", () => saveStyles(allowed.slice(0, 1))); // none is not allowed: one stays
   function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; loadStyles(); scanStatus(true); } }

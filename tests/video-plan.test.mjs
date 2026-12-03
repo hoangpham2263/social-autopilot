@@ -95,3 +95,13 @@ test('assignStyles: only the ticked styles are used (best fit among them, rotati
   assert.deepEqual(assignStyles(3, [], 'b', ranks, [], ['detail']), ['detail', 'detail', 'detail']);
   assert.equal(assignStyles(2, [], 'b', ranks, ['ugc', ''], ['story'])[0], 'ugc', 'the product\'s own choice wins over the picker');
 });
+
+test('fixed_styles in config/video-auto-rules.json locks the allowed styles for every brand and refuses changes', async () => {
+  const { readAllowedStyles, setAllowedStyles, fixedStyles } = await import('../scripts/video-prefs.mjs');
+  const { STYLE_IDS } = await import('../scripts/video-plan.mjs');
+  const fx = fixedStyles(STYLE_IDS);
+  if (!fx.length) return; // picker mode: nothing is fixed
+  assert.deepEqual(readAllowedStyles('any-brand', STYLE_IDS), fx);
+  assert.deepEqual(readAllowedStyles('another', STYLE_IDS), fx, 'same list for every brand');
+  assert.throws(() => setAllowedStyles('any-brand', ['ugc'], STYLE_IDS), /fixed in config\/video-auto-rules\.json/);
+});
