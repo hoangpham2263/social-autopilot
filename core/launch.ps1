@@ -1,5 +1,5 @@
 ﻿# Opens Social Autopilot on Windows: starts the Node server (src/server.mjs, fixed port 46283) if it is not already running,
-# then opens it in a normal tab of the default browser, on this computer's network address (http://<LAN IP>:46283/). The server stays running; stop it with stop-app.cmd.
+# then opens it in a normal tab of the default browser: http://social-autopilot.local/ (shared local-domains started if needed), or the IP link http://<LAN IP>:46283/ when the name does not answer. The server stays running; stop it with stop-app.cmd.
 #   start-app.cmd           internal network (0.0.0.0), opened by the machine's IP; login always required
 #   start-app.cmd --local   this computer only (127.0.0.1)
 #   (--lan is still accepted and means the default)
@@ -25,6 +25,14 @@ function Test-PortBusy([int]$P) {
     $l = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $P)
     try { $l.Start(); return $false } catch { return $true } finally { $l.Stop() }
 }
+
+# One click = domain on the shared LAN IP: make sure the .local names run (shared helper ..\local-domains, skipped silently when absent)
+# and let the server accept the name. Merged with an existing value; only applied to a server started here.
+$ensure = Join-Path (Split-Path $root -Parent) 'local-domains\ensure-local-domains.ps1'
+$domain = 'social-autopilot.local'
+if (Test-Path -LiteralPath $ensure) { try { & $ensure | Out-Null } catch { } }
+$hosts = @(([string]$env:SA_ALLOWED_HOSTS) -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($hosts -notcontains $domain) { $env:SA_ALLOWED_HOSTS = (@($hosts) + $domain) -join ',' }
 
 $node = @((Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source), (Join-Path $env:ProgramFiles 'nodejs\node.exe')) |
     Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
@@ -56,6 +64,18 @@ $ip = Get-LanIp
 $lanOn = $true
 try { $lanOn = [bool](Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/root" -TimeoutSec 2).lan } catch { }
 $url = if ($ip -and $lanOn) { "http://$($ip):$port/" } else { "http://127.0.0.1:$port/" }
+# Prefer the friendly name (through the port-80 proxy) when it answers within ~8 s; otherwise the IP link.
+function Test-Domain {
+    try {
+        $r = Invoke-RestMethod -Uri 'http://127.0.0.1/api/root' -Headers @{ Host = $domain } -TimeoutSec 2
+        return ($r.service -eq 'social-autopilot')
+    } catch { return $false }
+}
+if ($lanOn -and (Test-Path -LiteralPath $ensure)) {
+    $deadline = (Get-Date).AddSeconds(8)
+    do { $ok = Test-Domain; if (-not $ok) { Start-Sleep -Milliseconds 500 } } while (-not $ok -and (Get-Date) -lt $deadline)
+    if ($ok) { $url = "http://$domain/" }
+}
 Write-Host "Social Autopilot: $url"
 
 # Open in the default browser as a normal tab. The server keeps running in the background (stop it with stop-app.cmd).
