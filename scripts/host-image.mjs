@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { main, out, isMain, parseArgs, need, settings, toolRoot, workspace, inside, withLock, loadBrand, readJson, writeJson, today, stamp, findDraft, skillScript } from './lib.mjs';
+import { main, out, isMain, parseArgs, need, settings, toolRoot, workspace, inside, withLock, loadBrand, readJson, writeJson, today, stamp, findDraft, skillScript, threadsOf } from './lib.mjs';
 import { metadataChunks } from './image-clean.mjs';
 import { postsDir, postsCatalogFile, postFolder, checkPost as checkRegisterPost } from './posts.mjs';
 
@@ -329,7 +329,8 @@ async function checkOne(h, brand, entry) {
   }
   return problems;
 }
-export async function checkHosted({ brand: brandId, posts = [], concurrency = 3 }, s = settings()) {
+export async function checkHosted({ brand: brandId, posts = [], concurrency }, s = settings()) {
+  concurrency ||= threadsOf(s);
   const h = hostConfig(s);
   const brand = loadBrand(brandId, { allowDisabled: true });
   const list = (readJson(postsCatalogFile(brand.id), { posts: [] }).posts || []).filter((p) => ['approved', 'scheduled'].includes(p.status) && (!posts.length || posts.includes(p.id)));

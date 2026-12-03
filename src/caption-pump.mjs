@@ -57,7 +57,7 @@ export function createCaptionPump({ agentRun, toolRoot, workspace, getSettings =
       if (job?.active.size && st?.run_id === job.run && st.status === "stopped") shutdown();
       return status();
     }
-    if (!job || job.run !== st.run_id) job = { run: st.run_id, pipe: st.pipe_id, n: Math.min(4, Math.max(1, Number(st.caption_threads) || 1)), active: new Map(), launches: {}, done: new Set(), failed: new Set(), fatal: "", said: new Set() };
+    if (!job || job.run !== st.run_id) job = { run: st.run_id, pipe: st.pipe_id, n: Math.max(1, Number(st.caption_threads) || 1), active: new Map(), launches: {}, done: new Set(), failed: new Set(), fatal: "", said: new Set() };
     if (job.fatal) return status();
     const choice = captionChoice(getSettings() || {});
     const found = choice.backend === "antigravity" ? findAgy?.() : findCli?.();

@@ -19,7 +19,7 @@
 //        filled by the tool when omitted; rules in the skill's references/image-guide.md and brief.md section 10)
 //   node scripts/draft.mjs image-batch --brand <id|all> [--concurrency 3] [--force]
 //        the image step for every draft waiting for an image, several Codex processes at once (settings
-//        codex.concurrency, default 3; each draft keeps its own codex.log), each cleaned right after; captions can be
+//        Threads, default 3; each draft keeps its own codex.log), each cleaned right after; captions can be
 //        written meanwhile. A Codex rate-limit/quota error: wait codex.retry_wait_seconds, retry once, then image_failed.
 //   node scripts/draft.mjs reprompt --id <draft> [--size ..] [--compare ..] [--smaller N] [--sign-text .. | --clear-sign-text] [--description "<product description>"]
 //        rebuilds prompt.txt from the template (the old description is kept when none is given); then image --force
@@ -56,7 +56,7 @@ import { fileURLToPath } from 'node:url';
 import { checkDraft, summary, logoWarnings, REF_MODES, refModeOf, refTemplate, sameSignText, imagesRange, pickImageCount, draftImages, extraShotOf, albumHash, parseImagesOpt, parseAlbumOpt, albumChoice, pickAlbumMode, albumModeOf, albumSceneOf } from './draft-lib.mjs';
 import { cleanDraftImage, cleanExtraImage } from './image-clean.mjs';
 import { unsparkleFile } from './image/unsparkle.mjs';
-import { main, out, isMain, parseArgs, need, settings, loadBrand, workspace, toolRoot, readJson, writeJson, today, stamp, inside, sha1, projectSection, projectField, findDraft, setStatus, withLock, listDrafts, draftsRoot, hasHidden, sharedWords, readBrandOverride } from './lib.mjs';
+import { main, out, isMain, parseArgs, need, settings, loadBrand, workspace, toolRoot, readJson, writeJson, today, stamp, inside, sha1, projectSection, projectField, findDraft, setStatus, withLock, listDrafts, draftsRoot, hasHidden, sharedWords, readBrandOverride, threadsOf } from './lib.mjs';
 import { readStore, storeDir, storeIdeasFile, markUsed, reuseProblems } from './store.mjs';
 import { track } from './progress.mjs';
 import { redoDone } from './redo.mjs';
@@ -362,7 +362,7 @@ export function waitingForImage(brand, force = false, s = settings()) {
   });
 }
 // Codex slots shared by every process on this machine (workspace/tmp/codex-slots/slot-<i>, a folder made atomically):
-// at most settings codex.concurrency Codex image runs at once, also when several brands run image-batch in parallel.
+// at most the Threads setting Codex image runs at once, also when several brands run image-batch in parallel.
 // A slot whose process is gone is taken over.
 const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -378,17 +378,17 @@ function tryCodexSlot(n, dir) {
   }
   return null;
 }
-// Run tab Threads above 1 (SA_THREADS, set by the app's runner): that many Codex images at once; unset = the codex.concurrency setting.
-const threadsEnv = () => { const n = Number(process.env.SA_THREADS); return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 0; };
+// Run tab Threads above 1 (SA_THREADS, set by the app's runner): that many Codex images at once; unset = the Threads setting.
+const threadsEnv = () => { const n = Number(process.env.SA_THREADS); return Number.isInteger(n) && n >= 1 ? n : 0; };
 // Slots belong to the RUN (SA_RUN_ID, set by the app's runner): two runs / windows never take each other's slots; a standalone command shares the folder 'codex-slots'.
-const slotSetup = (s) => { const dir = path.join(workspace, 'tmp', 'codex-slots', ...(process.env.SA_RUN_ID ? [process.env.SA_RUN_ID] : [])); fs.mkdirSync(dir, { recursive: true }); return { n: threadsEnv() || Math.max(1, Number(s.codex?.concurrency) || 3), dir }; };
+const slotSetup = (s) => { const dir = path.join(workspace, 'tmp', 'codex-slots', ...(process.env.SA_RUN_ID ? [process.env.SA_RUN_ID] : [])); fs.mkdirSync(dir, { recursive: true }); return { n: threadsEnv() || threadsOf(s), dir }; };
 const slotWait = (s) => ((Number(s.codex?.timeout_minutes) || 15) * 2 + 5) * 60000;
 export function takeCodexSlot(s = settings(), { waitMs = slotWait(s) } = {}) {
   const { n, dir } = slotSetup(s), until = Date.now() + waitMs;
   for (;;) {
     const release = tryCodexSlot(n, dir);
     if (release) return release;
-    if (Date.now() > until) throw new Error(`Codex is busy: all ${n} slots (codex.concurrency) have been running too long.`);
+    if (Date.now() > until) throw new Error(`Codex is busy: all ${n} slots (Threads) have been running too long.`);
     sleepMs(300);
   }
 }
@@ -398,16 +398,16 @@ export async function takeCodexSlotAsync(s = settings(), { waitMs = slotWait(s) 
   for (;;) {
     const release = tryCodexSlot(n, dir);
     if (release) return release;
-    if (Date.now() > until) throw new Error(`Codex is busy: all ${n} slots (codex.concurrency) have been running too long.`);
+    if (Date.now() > until) throw new Error(`Codex is busy: all ${n} slots (Threads) have been running too long.`);
     await new Promise((r) => setTimeout(r, 300));
   }
 }
 
 // image-batch: one child process per draft (draft.mjs image), at most <concurrency> at once (and never more Codex runs
-// on the machine than codex.concurrency: the slots above). Each finished image moves the app's Run progress.
+// on the machine than Threads: the slots above). Each finished image moves the app's Run progress.
 export async function imageBatch(args, s = settings()) {
   const brand = need(args, 'brand');
-  const limit = Math.max(1, Number(args.concurrency && args.concurrency !== true ? args.concurrency : (threadsEnv() || s.codex.concurrency || 3)));
+  const limit = Math.max(1, Number(args.concurrency && args.concurrency !== true ? args.concurrency : (threadsEnv() || threadsOf(s))));
   const all = waitingForImage(brand, !!args.force, s);
   const todo = [], skipped = [];
   for (const d of all) {
@@ -903,7 +903,7 @@ function writeExtraPrompts(dir, draft, brand, sizeFill) {
 
 // Album extras: each extra is one more Codex run (its own global Codex slot), input = the clean main image.png
 // (+ the product photo), output image-0k.png, cleaned by the remove-watermark skill like the main image.
-// The extras of a post run IN PARALLEL (they only need image.png), limited by the shared codex.concurrency slots;
+// The extras of a post run IN PARALLEL (they only need image.png), limited by the shared Threads slots;
 // each Codex run works in its own folder (<draft>/.extra-0k) so parallel runs never see each other's files.
 // Status per image in status.json images { <file>: { state: ok|failed, sha1 (clean copy), error } } (merged under the status lock).
 const runCodexAsync = (c, codexArgs, cwd, input, timeoutMs) => new Promise((resolve) => {

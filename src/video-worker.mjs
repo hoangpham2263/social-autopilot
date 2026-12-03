@@ -2,6 +2,7 @@
 // poll progress, start queued items up to the concurrency, download finished mp4s, auto-retry failed / stalled ones (heal). No HTTP code here.
 // Called by: src/video-routes.mjs (the routes start/stop it and read its state). Data: scripts/videos.mjs. Client: scripts/reelfast.mjs.
 import { readIndex, saveIndex, saveItem, videoFile } from "../scripts/videos.mjs";
+import { threadsOf, settings } from "../scripts/lib.mjs";
 import { setPref } from "../scripts/video-prefs.mjs";
 
 const active = (it) => it.status === "running";
@@ -56,7 +57,7 @@ function clearStuck(why) { const idx = readIndex(); if (Object.keys(idx.state.st
 
 // pick(batch) -> a new queued item saved in the store (the next product of the batch's brand / collection, auto style/voice/notes) or null when none is left;
 // given by src/video-routes.mjs (it owns the picker).
-export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs = 60000, newJobPauseMs = Math.min(15000, pauseMs), pick = null }) {
+export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs = 60000, newJobPauseMs = Math.min(15000, pauseMs), pick = null, threads = () => threadsOf(settings()) }) {
   let timer = null, ticking = false, lastError = "";
   const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
   // Retries of the same product (setting max_retries, default 0 = none: a failed product is skipped and the next one made; kept for a manual setting).
@@ -210,7 +211,7 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
       }
       await topUp();
       const after = readIndex();
-      let free = after.settings.concurrency - after.items.filter(active).length;
+      let free = threads() - after.items.filter(active).length;
       for (const it of after.items.slice().reverse().filter((x) => x.status === "queued")) { if (free-- <= 0) break; await startOne(it); }
       lastError = "";
     } catch (e) { lastError = e.message; } finally { ticking = false; }

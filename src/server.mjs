@@ -15,7 +15,7 @@ import { createConfigApi } from "../core/setup/config-api.mjs";
 import { PWSH, toolEnv, psCommand, findTool, runTool } from "../core/platform.mjs";
 import { CODEX_FALLBACK, CLAUDE_GROUPS, parseCodexModels, AGY_FALLBACK, agyGroups, parseAgyModels } from "../scripts/agent-models.mjs";
 import { homedir } from "node:os";
-import { withReadSnapshot, workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
+import { migrateThreads, threadsOf, withReadSnapshot, workspace, discoverBrands, listDrafts, brandAvatar, readJson, rawSettings, saveSettings, settings, imageEngine, brandOverview, metricoolBrands, saveMetricoolBrands, readBrandOverride, acceptSuggestions, dismissSuggestions } from "../scripts/lib.mjs";
 import { summary } from "../scripts/draft-lib.mjs";
 import { sendBody, sendStatic, thumbOf, sendThumb, thumbWidth, fingerprint } from "./perf.mjs";
 import { previewOf } from "../scripts/preview.mjs";
@@ -74,6 +74,7 @@ const skillRoutes = createSkillRoutes({ agentRun, discovered: () => discovered()
 // Videos page (Reelfast product videos by script): own data under workspace/videos, no Run, no posts (src/video-routes.mjs).
 const videoRoutes = createVideoRoutes({ root, discovered: () => discovered() });
 // Captions in parallel with the images (src/caption-pump.mjs): light caption workers start as soon as a post's cover image is registered.
+migrateThreads();
 const captionPump = createCaptionPump({ agentRun, toolRoot: root, workspace, getSettings: () => settings(), findCli: () => findClaude({ settings: rawSettings() }), findAgy });
 setInterval(() => { try { captionPump.tick(); } catch {} }, 3000).unref();
 for (const sig of ["exit", "SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { agentRun.shutdown(); captionPump.shutdown(); if (sig !== "exit") process.exit(0); });
@@ -422,7 +423,7 @@ async function handle(req, res) {
     const short = (n) => { const t = String(n || "").split(/[.;]| \(/)[0].trim(); return t.length > 110 ? `${t.slice(0, 107)}...` : t; };
     return { platforms: Object.entries(PLATFORM_REGISTRY).map(([id, e]) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1), status: e.status, checked: e.checked || "", note: short(e.note), enabled_for: brands.filter((b) => (b.discovery_platforms || []).includes(id)).map((b) => b.id) })), brands: brands.map((b) => ({ id: b.id, name: b.brand })) };
   });
-  if (path === "/api/run-options" && req.method === "GET") return api(res, () => ({ image_engine: imageEngine(settings()), images_per_post: settings().posts?.images_per_post, album_mode: settings().posts?.album_mode || "random", ahead_days: settings().planning?.ahead_days || 7, brands: runBrandsOf(discovered().brands).map(({ skill_line, dir, skill_root, shared, ...b }) => b) }));
+  if (path === "/api/run-options" && req.method === "GET") return api(res, () => ({ threads: threadsOf(settings()), image_engine: imageEngine(settings()), images_per_post: settings().posts?.images_per_post, album_mode: settings().posts?.album_mode || "random", ahead_days: settings().planning?.ahead_days || 7, brands: runBrandsOf(discovered().brands).map(({ skill_line, dir, skill_root, shared, ...b }) => b) }));
   // Log tab: the agent runs (scripts/runlog.mjs), newest first; one in full.
   // lite=1: the rows only (id, mode, times, headline, result, per brand name + headline); the full run comes from /api/runlog?id=. limit/offset page through the newest first; total = all matching runs.
   if (path === "/api/runlogs" && req.method === "GET") return api(res, () => memo(`runlogs:${get("brand")}:${get("mode")}:${get("limit")}:${get("offset")}:${get("lite")}`, dataFp, () => {
@@ -570,12 +571,12 @@ async function handle(req, res) {
     const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].filter((d) => fb.days?.[d]);
     const table = days.map((d) => { const t = dayTimes(d, { best: null, research: researchTimes(), network: "facebook" }); return { day: d, primary: t.times.map((x) => x.slice(0, 5)), backup: t.backup.map((x) => x.time.slice(0, 5)), acceptable: t.acceptable.map((x) => x.time.slice(0, 5)) }; });
     const sp = (k) => { const n = table.map((r) => r[k].length); return n.length ? [Math.min(...n), Math.max(...n)] : [0, 0]; };
-    return { settings: rawSettings(), times: { primary: sp("primary"), backup: sp("backup"), acceptable: sp("acceptable"), table } };
+    return { settings: { ...rawSettings(), threads: threadsOf(rawSettings()) }, times: { primary: sp("primary"), backup: sp("backup"), acceptable: sp("acceptable"), table } };
   });
   if (path === "/api/settings" && req.method === "POST") return api(res, async () => {
     const b = await body(req);
     if (!isObject(b.settings)) throw new Error("Missing settings (settings must be a JSON object).");
-    return { settings: saveSettings(b.settings) };
+    { const saved = saveSettings(b.settings); return { settings: { ...saved, threads: threadsOf(saved) } }; }
   });
   // Own browser (core/setup/own-browser.mjs): status, the visible login window (fixed site URLs only, refused while a headless run holds the profile),
   // and the login state per site from cookie METADATA (names/expiry of allow-listed cookies; never values, never logged). Same guards as every /api route.

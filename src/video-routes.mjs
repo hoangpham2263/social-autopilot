@@ -9,18 +9,18 @@
 //   GET  /api/videos/notes?brand=   the brand's default video notes {default, collections} (saved in Brand Edit, the override file)
 //   GET  /api/videos/collections?brand=   collections with product counts and how many have no video   GET /api/videos/plan?brand&collection&count[&voice&notes]   the next picks with their counts and the composed notes each gets
 //   POST /api/videos/auto {brand, collection?, count, style, voice?}   each video gets product + brand + collection notes (scripts/video-notes.mjs)   the tool picks the products with the fewest videos and queues them (same queue as create)
-//   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `concurrency` run at once
+//   POST /api/videos/create {brand, items:[{url,title}] | url, style, notes}   queued; at most `Threads` (Settings) run at once
 //   POST /api/videos/retry|delete|download {id}      retry on Reelfast / delete the LOCAL copy and row / fetch the mp4 now
 //   POST /api/videos/resume {brand?}   resume paused replacements (failures in a row / stuck Muse account)
 //   POST /api/videos/to-post {id, caption?}   hand-off: ONE post (Posts page, needs caption/ready) for a done + downloaded video; a second call returns the same post
-//   POST /api/videos/settings {concurrency}
+//   POST /api/videos/settings {max_retries, pause_after, stall_min, reelfast_*}  (videos at once = the app-wide Threads setting, Settings > Tool settings)
 //   GET  /api/videos/file?id=[&dl=1]   the local mp4 (Range supported) for the player / download
 // Called by: src/server.mjs. The worker (poll every 30 s while something runs or waits) is created here.
 import { createReadStream, statSync } from "node:fs";
 import { reelfast as shared } from "../scripts/reelfast.mjs";
 import { createVideoWorker, POLICY, stuckAccounts, batchStats, pausedBrands, resumeBrand } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
-import { readBrandOverride } from "../scripts/lib.mjs";
+import { readBrandOverride, threadsOf, settings } from "../scripts/lib.mjs";
 import { composeNotes, composeParts, resolveVoice, rules } from "../scripts/video-notes.mjs";
 import { readPrefs, setPref, skippedUrls, readAllowedStyles, setAllowedStyles } from "../scripts/video-prefs.mjs";
 import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
@@ -34,7 +34,6 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   const { tick, start, stop, download } = worker;
   const active = (it) => it.status === "running";
   const find = (id) => readIndex().items.find((x) => x.id === id);
-  const clampN = (n) => Math.max(1, Math.round(Number(n)) || 3); // no upper limit: the user decides
 
   // the notes of every product are prepared with the scan (scripts/video-prepared.mjs): rebuilt here when the scan, the template or the brand notes changed
   // What the next videos get: per pick the style (form choice > the product's own choice > scan suggestion + rotation) and the voice (form > own > brand > by style).
@@ -106,7 +105,7 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
 
   const view = () => {
     const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
-    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: idx.settings.concurrency, max_retries: idx.settings.max_retries ?? 0, pause_after: idx.settings.pause_after ?? 3, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, batches: batchStats().filter((b) => !b.closed || Date.now() - Date.parse(b.closed) < 3600000), paused: Object.entries(pausedBrands()).map(([brand, v]) => ({ brand, ...v })), stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
+    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: threadsOf(settings()), max_retries: idx.settings.max_retries ?? 0, pause_after: idx.settings.pause_after ?? 3, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, batches: batchStats().filter((b) => !b.closed || Date.now() - Date.parse(b.closed) < 3600000), paused: Object.entries(pausedBrands()).map(([brand, v]) => ({ brand, ...v })), stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
   };
   // Answer of an ACTION (drop, retry, create, ...): the same data, but WITHOUT the worker's polling error (Reelfast unreachable): the page treats any `error` in an action answer as "the action failed" and would ignore the result (a drop then seemed to do nothing).
   const actionView = () => ({ ...view(), error: "" });
@@ -201,11 +200,10 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         if (it.status !== "done") throw new Error("The video is not finished yet.");
         await download(it); return { ok: true, ...actionView() };
       }), true;
-      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: readIndex().settings.concurrency, max_retries: readIndex().settings.max_retries ?? 0, pause_after: readIndex().settings.pause_after ?? 3, stall_min: readIndex().settings.stall_min ?? 12, policy: POLICY, reelfast: rfSettings() })), true;
+      if (path === "/api/videos/settings" && m === "GET") return api(res, () => ({ concurrency: threadsOf(settings()), max_retries: readIndex().settings.max_retries ?? 0, pause_after: readIndex().settings.pause_after ?? 3, stall_min: readIndex().settings.stall_min ?? 12, policy: POLICY, reelfast: rfSettings() })), true;
       if (path === "/api/videos/settings" && m === "POST") return api(res, async () => {
         const b = await body(req);
         if (b.reelfast_base !== undefined || b.reelfast_password !== undefined) { saveRfSettings(b); rf.reset?.(); } // next Reelfast call logs in again with the new settings
-        if (b.concurrency !== undefined) { const idx = readIndex(); idx.settings.concurrency = clampN(b.concurrency); saveIndex(idx); start(); setTimeout(() => tick(), 500).unref?.(); }
         for (const [k, min] of [["max_retries", 0], ["pause_after", 0], ["stall_min", 0]]) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isFinite(n) || n < min) throw new Error(k === "max_retries" ? "Auto retries must be 0 or more." : k === "pause_after" ? "Pause after must be 0 or more (0 = never)." : "Stuck after (minutes) must be 0 or more (0 = never)."); const idx = readIndex(); idx.settings[k] = Math.round(n); saveIndex(idx); }
         return { ok: true, ...actionView(), reelfast: rfSettings() };
       }), true;

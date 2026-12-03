@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { platform as osPlatform, homedir, tmpdir } from "node:os";
 import { CLAUDE_DEFAULT, CLAUDE_EFFORTS, validClaudeModel, claudeName, agentFor, agyChoice, agyName, AGY_FAST_DEFAULT } from "../../scripts/agent-models.mjs";
+import { threadsOf } from "../../scripts/lib.mjs";
 import { classifyProblem } from "./agent-problems.mjs";
 import { browserSettings, WINDOW_SIZE } from "./own-browser.mjs";
 import { extensionProfileProblem, extensionToken } from "./chrome.mjs";
@@ -189,11 +190,11 @@ If a site shows a login wall, a checkpoint / security check or a captcha: STOP, 
 
 `;
 
-// ----- Threads (Run tab "Threads" 1-4, Create only): what may run in parallel -----
+// ----- Threads (Settings > Tool settings "Threads", one value for the whole app; Create and Research only): what may run in parallel -----
 // Parallel (safe): Antigravity images (a group of up to N image-generator subagents in ONE turn), Codex images (image-batch slots = max(codex.concurrency, N) via SA_THREADS),
 // Claude drafting text for several posts (N sub-agents, disjoint drafts, one writer per draft). Never parallel: Google Flow (pacing gate per profile), Research (one
 // source at a time in one tab: the state machine, tokens and blocked-platform skipping), Publish and Sync (Metricool).
-export const threadsFor = (mode, threads) => (mode === "create" || mode === "research" ? Math.min(4, Math.max(1, Math.trunc(Number(threads)) || 1)) : 1);
+export const threadsFor = (mode, threads) => (mode === "create" || mode === "research" ? Math.max(1, Math.trunc(Number(threads)) || 1) : 1);
 export function threadsNote(mode, n, { agy = false, engine = "codex", captions = false } = {}) {
   // THREADS drives the steps that use NO browser, nothing else. n may be the placeholder "{N}" (the copy prompt of the Run tab fills it in).
   // Nothing is added for N = 1, Publish, Sync, a Flow run (any agent: pacing, the pages are Playwright) or an Antigravity Research run (it may call no subagent).
@@ -275,7 +276,6 @@ export function agyToolCall(name, p = {}, own = "", subagents = null, allowImage
 }
 
 export function validate({ mode, prompt, model, threads }) {
-  if (threads !== undefined && threads !== null && threads !== "" && !(Number.isInteger(Number(threads)) && Number(threads) >= 1 && Number(threads) <= 4)) return "threads must be a whole number from 1 to 4.";
   if (!MODES.includes(mode)) return "mode must be research, create, publish, sync or skill.";
   if (model !== undefined && model !== null && model !== "" && !MODELS.includes(model) && !(typeof model === "string" && /^[A-Za-z0-9._\-\[\]]{1,80}$/.test(model))) return "model must be default, a Claude alias / id or an Antigravity model id."; // a resume sends the key the run stored (a Claude or agy model id)
   if (typeof prompt !== "string") return "prompt must be a string.";
@@ -549,6 +549,7 @@ export function createAgentRunner({ toolRoot, workspace, unfinished = () => fals
     if (bad) return { ok: false, status: 400, error: bad };
     if (cur) return { ok: false, status: 409, error: `A ${cur.state.mode} run is already active (started ${cur.state.started}). Only one run at a time: wait for it or press Stop.` };
     const s = getSettings() || {};
+    threads = threadsOf(s); // ONE Threads setting (Settings), never a per-run value
     const backend = agentFor(s, mode), agy = backend === "antigravity", label = agy ? "Antigravity" : "Claude"; // one agent per task (Run tab Agent); publish and sync are always Claude
     if (mode === "create" && runEngine(s, imageEngine) === "antigravity" && !agy) return { ok: false, status: 400, error: "Images = Antigravity needs Agent = Antigravity (Run tab: Agent and Images)." };
 

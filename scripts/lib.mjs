@@ -151,6 +151,15 @@ export function settings() {
   return s;
 }
 
+// THE Threads setting (Settings > Tool settings): how many things SA runs at the same time everywhere (AI text / image runs, caption workers, Codex
+// images, Videos in progress, host checks). Google Flow and browser-driven engines stay one at a time (their callers never use it).
+// Chain: settings.threads -> legacy Videos "At once" (workspace/videos/index.json settings.concurrency) -> 3.
+export const DEFAULT_THREADS = 3;
+const legacyVideoThreads = () => { try { const n = Number(readJson(path.join(workspace, 'videos', 'index.json'), {}).settings?.concurrency); return Number.isInteger(n) && n >= 1 ? n : 0; } catch { return 0; } };
+// One-time migration (app start): no stored Threads yet -> keep the legacy Videos "At once" value (e.g. 5) as THE Threads value.
+export function migrateThreads() { try { if (rawSettings().threads === undefined) { const n = legacyVideoThreads(); if (n) saveSettings({ threads: n }); } } catch {} }
+export const threadsOf = (s) => { const n = Number(s?.threads); return Number.isInteger(n) && n >= 1 ? n : legacyVideoThreads() || DEFAULT_THREADS; };
+
 // Image engine for new draft images: codex (Codex CLI, default) or flow (the agent drives Google Flow through the Playwright MCP).
 export const IMAGE_ENGINES = ['codex', 'flow', 'antigravity']; // antigravity = the agent makes the images itself (never Flow); needs agent.create = antigravity
 export const imageEngine = (s = settings()) => (IMAGE_ENGINES.includes(s?.image_engine) ? s.image_engine : 'codex');
@@ -184,6 +193,7 @@ export function saveSettings(input = {}) {
     // Metricool: always real scheduling (no draft mode any more); an old metricool.default_mode is dropped.
     void mc;
     const changes = {
+      ...(input.threads !== undefined ? { threads: int(input.threads, 'threads', 1) } : {}),
       image_engine: (() => { const v = input.image_engine ?? cur.image_engine ?? 'codex'; if (!IMAGE_ENGINES.includes(v)) throw new Error('image_engine must be codex, flow or antigravity.'); return v; })(),
       // Plan ahead (days): Create & publish makes enough posts to cover this many days at posts_per_day.
       planning: { ahead_days: int(pl.ahead_days ?? cur.planning?.ahead_days ?? 7, 'planning.ahead_days', 1) },
@@ -191,7 +201,7 @@ export function saveSettings(input = {}) {
       research: { ...Object.fromEntries(Object.entries(cr).filter(([k]) => !RESEARCH_DROPPED.includes(k))), delay_seconds: delay, source_minutes: int(r.source_minutes ?? cr.source_minutes ?? 0, 'research.source_minutes', 0),
         ...(r.chrome_path !== undefined ? { chrome_path: String(r.chrome_path).trim().slice(0, 300) } : {}), ...(r.chrome_user_data_dir !== undefined ? { chrome_user_data_dir: String(r.chrome_user_data_dir).trim().slice(0, 300) } : {}), ...(r.chrome_profile !== undefined ? { chrome_profile: String(r.chrome_profile).trim().slice(0, 60) } : {}), ...(r.chrome_check_required !== undefined ? { chrome_check_required: bool(r.chrome_check_required, 'research.chrome_check_required') } : {}), ...(r.chrome_check_minutes !== undefined ? { chrome_check_minutes: int(r.chrome_check_minutes, 'research.chrome_check_minutes', 0) } : {}) },
       metricool: Object.fromEntries(Object.entries(cur.metricool || {}).filter(([k]) => k !== 'default_mode')),
-      codex: { command: str(cx.command ?? cur.codex?.command, 'codex.command'), timeout_minutes: int(cx.timeout_minutes ?? cur.codex?.timeout_minutes, 'codex.timeout_minutes', 1), concurrency: int(cx.concurrency ?? cur.codex?.concurrency ?? 3, 'codex.concurrency', 1), retry_wait_seconds: int(cx.retry_wait_seconds ?? cur.codex?.retry_wait_seconds ?? 60, 'codex.retry_wait_seconds', 0) },
+      codex: { command: str(cx.command ?? cur.codex?.command, 'codex.command'), timeout_minutes: int(cx.timeout_minutes ?? cur.codex?.timeout_minutes, 'codex.timeout_minutes', 1), retry_wait_seconds: int(cx.retry_wait_seconds ?? cur.codex?.retry_wait_seconds ?? 60, 'codex.retry_wait_seconds', 0) },
       ffmpeg: { command: str(ff.command ?? cur.ffmpeg?.command, 'ffmpeg.command') },
       remove_watermark: { script: str(rw.script ?? cur.remove_watermark?.script, 'remove_watermark.script') },
     };

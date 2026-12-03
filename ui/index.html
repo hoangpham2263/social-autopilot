@@ -167,7 +167,7 @@
       <div class="field" data-opt="research" hidden><label for="prMax" title="The target of new posts for each brand in this run (empty = 100)">Max posts per brand</label><input type="number" id="prMax" autocomplete="off" min="1" step="1" placeholder="100"></div>
       <div class="field" data-opt="make" hidden><label for="prCount">Posts</label><input type="number" id="prCount" min="1" step="1"></div>
       <div class="field" data-opt="create" hidden><label for="prImages" title="Codex; Flow driven by Claude; Antigravity makes the images itself (no Flow); Antigravity (Flow) = Antigravity drives Flow. Saved as the default.">Images</label><select class="select" id="prImages"><option value="codex">Codex</option><option value="flow">Flow (Claude)</option><option value="antigravity">Antigravity</option><option value="antigravity-flow">Antigravity (Flow)</option></select></div>
-      <div class="field" data-opt="threads" hidden><label for="prThreads" title="Pictures and drafts made at the same time (1-4). Not for Flow, Research, Publish">Threads</label><input type="number" id="prThreads" min="1" max="4" step="1" value="1" autocomplete="off"></div>
+      <div class="field" data-opt="threads" hidden><span class="meta" id="prThreads"></span></div>
       <div class="field" data-opt="create" hidden><span class="label" title="Images per post of this run: random between min and max (1 to 4). Default: Settings, Images per post. min = max gives exactly that many.">Images per post</span><span class="imgrow"><span class="pair"><span class="meta">min</span><input type="number" id="prImgMin" min="1" max="4" step="1" value="1" aria-label="Images per post, min" autocomplete="off"><span class="meta">max</span><input type="number" id="prImgMax" min="1" max="4" step="1" value="4" aria-label="Images per post, max" autocomplete="off"></span></span></div>
       <div class="field" data-opt="create" id="prAlbField" hidden><span class="label" title="Which kinds of album posts with 2 or more images can be (random between the ticked ones, per post). Posts with a single image ignore it. Default: Settings, Album.">Image types</span><details id="prAlbBox"><summary id="prAlbSum">All 2</summary><div id="prAlb"></div></details></div>
       <div class="field auto" id="prItemField" hidden><span class="label">Library item</span><span class="inline-control"><span id="prItemName"></span> <button class="btn" type="button" id="prItemClear" title="Back to the automatic pick">Clear</button> <label id="prSwapLabel" title="Keep the reference's product/sign, only change the scene (the brand's skill allows reference_redraw)"><input type="checkbox" id="prSwap"> Scene-swap</label></span></div>
@@ -208,7 +208,7 @@
       <div class="fgrid"><div class="fld"><label for="aiAgModel">Model</label><select class="select" id="aiAgModel"></select></div><div class="fld"><label for="aiAgEffort">Reasoning effort</label><select class="select" id="aiAgEffort"></select></div></div>
     </section></section>
     <section class="card" id="setVideos"><header><h2>Videos</h2></header><section>
-      <div class="vd-limits"><div class="fld vd-lim"><label for="vdMax">At once</label><input class="input" id="vdMax" type="number" min="1" step="1" inputmode="numeric" title="Videos Reelfast makes at the same time; the rest wait. No upper limit: you decide"><span class="meta">Videos made at the same time</span></div><div class="fld vd-lim"><label for="vdPauseAfter">Pause after</label><input class="input" id="vdPauseAfter" type="number" min="0" step="1" inputmode="numeric" placeholder="3" title="Standard 3: a failed product is skipped and the next one made (the batch keeps its count). After this many failures in a row on different products, replacements pause for the brand until a job passes Script or you press Resume (0 = never)"><span class="meta">Failures in a row before replacements pause (0 = never)</span></div><div class="fld vd-lim"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" placeholder="12" title="Standard 12: a running video with no progress for this many minutes is flagged in its log; Reelfast stops the stuck step itself, then the error rule applies (0 = never)"><span class="meta">No progress for this long = stuck (0 = never)</span></div></div>
+      <div class="vd-limits"><div class="fld vd-lim"><span class="meta" id="vdThreads"></span></div><div class="fld vd-lim"><label for="vdPauseAfter">Pause after</label><input class="input" id="vdPauseAfter" type="number" min="0" step="1" inputmode="numeric" placeholder="3" title="Standard 3: a failed product is skipped and the next one made (the batch keeps its count). After this many failures in a row on different products, replacements pause for the brand until a job passes Script or you press Resume (0 = never)"><span class="meta">Failures in a row before replacements pause (0 = never)</span></div><div class="fld vd-lim"><label for="vdStall">Stuck after (min)</label><input class="input" id="vdStall" type="number" min="0" step="1" inputmode="numeric" placeholder="12" title="Standard 12: a running video with no progress for this many minutes is flagged in its log; Reelfast stops the stuck step itself, then the error rule applies (0 = never)"><span class="meta">No progress for this long = stuck (0 = never)</span></div></div>
       <h3 class="meta" style="margin:1rem 0 0.25rem">Error handling (automatic)</h3>
       <p class="meta" style="margin:0 0 0.5rem">This is what the tool does by itself when Reelfast reports an error. These are not current errors.</p>
       <div class="tablewrap box"><table class="table" id="vdPolicy"><thead><tr><th>Error</th><th>Action</th></tr></thead><tbody></tbody></table></div>
@@ -1064,7 +1064,7 @@
     const r = await getJson("/api/run-options").catch(() => offline);
     if (r.error) { flash(r.error); return; }
     if (!Array.isArray(r.brands)) throw new Error("brands missing");
-    runData = { ...r, ready: true };
+    runData = { ...r, ready: true }; if (Number.isInteger(r.threads) && r.threads >= 1) threadsCfg = r.threads;
     drawRun();
   });
   // Run tab: read-only line with what the next run uses (chosen in Settings > Claude).
@@ -1089,7 +1089,7 @@
   // effort only when set and not already in the model id / name
   const aiLvl = (m, e) => (e && e !== "max" && !/-(low|medium|high|xhigh)$/.test(m || "") && !String(agName(m)).toLowerCase().includes("(" + e + ")") ? e : "");
   const aiImages = (eng) => (eng === "flow" ? "Flow" : eng === "antigravity" ? "Antigravity" : "Codex");
-  const aiThreadsNow = () => { const th = $("#prThreads"), mk = modeKey(prMode); return th && !th.disabled && (mk === "create" || mk === "research") ? String(threadsVal()) : ""; };
+  const aiThreadsNow = () => { const mk = modeKey(prMode), off = !runAllowed() || (mk === "create" && chosenEngine() === "flow") || (mk === "research" && agyPicked()); return !off && (mk === "create" || mk === "research") ? String(threadsVal()) : ""; };
   const aiFlowAcc = (on) => (on ? String(browserState?.flow_account || "").toLowerCase() : "");
   function aiNext() {
     if (!agentModels || !agentCfg) return null; // neutral until the settings and model lists are loaded
@@ -1128,7 +1128,7 @@
     if (ag && (ag.value === "Claude Code" || ag.value === "Antigravity")) { const want = agentOfMode(modeKey(prMode)) === "antigravity" && [...ag.options].some((o) => o.value === "Antigravity") ? "Antigravity" : "Claude Code"; if (ag.value !== want) { ag.value = want; store.set("prAgent", want); } }
     // Flow needs Claude: Antigravity is not offered for Create while Images = Flow (Research keeps its own agent); Threads is for Claude Code / Antigravity only.
     if (ag) { const o = [...ag.options].find((x) => x.value === "Antigravity"); if (o) { o.disabled = false; o.title = ""; } }
-    const th = $("#prThreads"); if (th) { const mk = modeKey(prMode), off = !runAllowed() || (mk === "create" && chosenEngine() === "flow") || (mk === "research" && agyPicked()); th.disabled = off; th.title = !runAllowed() ? "Claude Code or Antigravity only" : off ? (mk === "research" ? "Claude Code only" : "Not for Flow") : "Steps without a browser run N at a time (1-4); browsing and Flow stay one at a time"; }
+    const th = $("#prThreads"); if (th) { const mk = modeKey(prMode), off = !runAllowed() || (mk === "create" && chosenEngine() === "flow") || (mk === "research" && agyPicked()); th.textContent = off ? "Threads: 1 (Flow and browser steps run one at a time)" : `Threads: ${threadsCfg} (change in Settings)`; }
   };
   const saveRunAI = async (changed) => {
     const im = $("#prImages"), mk = modeKey(prMode);
@@ -1148,9 +1148,8 @@
     drawRun();
   };
   // Threads (Create only): remembered in this browser, sent with the run request.
-  const threadsVal = () => Math.min(4, Math.max(1, Math.trunc(Number($("#prThreads").value)) || 1));
-  { const t = Number(store.get("prThreads")); if (Number.isInteger(t) && t >= 1 && t <= 4) $("#prThreads").value = t; }
-  $("#prThreads").onchange = () => { $("#prThreads").value = threadsVal(); store.set("prThreads", threadsVal()); refreshRun(); };
+  let threadsCfg = 3; // the ONE Threads setting (Settings > Tool settings); read-only on the Run tab
+  const threadsVal = () => threadsCfg;
   const loadAgentCfg = async () => { const [r] = await Promise.all([getJson("/api/settings").catch(() => null), loadAgentModels()]); if (r?.settings) { agentCfg = r.settings.agent || {}; cfgImage = r.settings.image_engine || ""; } showRunModel(); try { syncRunPickers(); refreshRun(); } catch {} };
   loadAgentCfg();
   $("#prAgent").onchange = async () => {
@@ -2444,6 +2443,7 @@ function draftTags(d) {
     $("#settingsView").innerHTML = `<dl class="kv">
       ${row("Metricool", "Best times", "The tool always schedules real posts (no drafts)")}
       ${r.times ? row("Times", `${esc(range(r.times.primary))} primary + ${esc(range(r.times.backup))} backup + ${esc(range(r.times.acceptable || [0, 0]))} acceptable per day`, "Backup, then acceptable hours are used only when the primary hours cannot hold posts per day 3 hours apart") : ""}
+      ${row("Threads", esc(s.threads ?? 3), "Runs at the same time everywhere in the app")}
       ${row("Plan ahead", `${esc(s.planning?.ahead_days ?? 7)} days`, "Create & publish makes enough posts to fill this many days")}
       ${row("Images per post", `${esc((s.posts?.images_per_post || [1, 4]).join(" to "))}`, "Every post is an album of this many images (random between min and max, 1 to 4) of the same scene")}
       ${row("Album", `${esc({ angle: "Same scene, other angles", scene: "Other scenes" }[s.posts?.album_mode] || "Random")}`, "Albums are either the same scene with other camera angles or the same product in other scenes; Random picks one per post")}
@@ -2454,7 +2454,9 @@ function draftTags(d) {
     agentCfg = s.agent || {}; cfgImage = s.image_engine || ""; showRunModel(); try { refreshRun(); } catch {}
     await loadAgentModels();
     renderAI(s);
+    if (Number.isInteger(s.threads) && s.threads >= 1) threadsCfg = s.threads;
     $("#settingsForm").innerHTML = `<div class="fields">
+      <div class="field"><label for="setThreads" title="Runs at the same time everywhere in the app (1 or more). Google Flow and browser-driven engines always run one at a time.">Threads</label><input type="number" min="1" step="1" id="setThreads" data-s="threads" value="${esc(s.threads ?? 3)}"><span class="meta">Runs at the same time everywhere in the app (1 or more). Google Flow and browser-driven engines always run one at a time.</span></div>
       <div class="field"><label title="Create &amp; publish makes enough posts to fill this many days ahead">Plan ahead (days)</label><input type="number" min="1" step="1" data-s="planning.ahead_days" value="${esc(s.planning?.ahead_days ?? 7)}"></div>
       <div class="field"><span class="label" title="Every post gets a random number of images (an album of the same scene) between min and max, 1 to 4. Default 1 to 4. A brand can override it in workspace/brands/&lt;id&gt;.json posts.images_per_post; one run can fix it in the Run tab.">Images per post</span><div class="inline-control"><input type="number" min="1" max="4" step="1" id="setIppMin" aria-label="Minimum images per post" value="${esc(s.posts?.images_per_post?.[0] ?? 1)}"> <span class="meta">to</span> <input type="number" min="1" max="4" step="1" id="setIppMax" aria-label="Maximum images per post" value="${esc(s.posts?.images_per_post?.[1] ?? 4)}"></div></div>
       <div class="field"><label for="setAlbum" title="Posts with 2 or more images: Random picks per post between the same scene with other camera angles and the same product in other scenes (per the brand's table). One run can change it in the Run tab.">Album</label><select class="select" id="setAlbum"><option value="random"${["angle", "scene"].includes(s.posts?.album_mode) ? "" : " selected"}>Random</option><option value="angle"${s.posts?.album_mode === "angle" ? " selected" : ""}>Same scene, other angles</option><option value="scene"${s.posts?.album_mode === "scene" ? " selected" : ""}>Other scenes</option></select></div>

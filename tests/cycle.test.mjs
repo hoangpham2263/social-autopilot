@@ -648,10 +648,10 @@ test('image-batch: concurrent Codex runs, prompt not filled is skipped, rate lim
 
 // Brands in parallel (Mode 2/3): two image-batch processes at once never run more Codex than codex.concurrency on the
 // machine (shared slots), never take the same draft, and the Run progress counts the images.
-test('image-batch: parallel batches share the codex.concurrency slots; Run progress counts the images', { skip: !haveReal && 'no brand skills to copy' }, async () => {
+test('image-batch: parallel batches share the Threads slots; Run progress counts the images', { skip: !haveReal && 'no brand skills to copy' }, async () => {
   const settingsFile = path.join(ws, 'settings.json');
   const saved = fs.readFileSync(settingsFile, 'utf8');
-  fs.writeFileSync(settingsFile, JSON.stringify({ ...JSON.parse(saved), codex: { concurrency: 2 } }));
+  fs.writeFileSync(settingsFile, JSON.stringify({ ...JSON.parse(saved), threads: 2 }));
   const find = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory() && !/^(\.git|node_modules|workspace)$/.test(e.name)) { const f = find(p); if (f) return f; } else if (/\.(png|jpe?g)$/i.test(e.name)) return p; } return ''; };
   const products = { dreamyvows: path.join(brandDir, 'sources', 'inputs', 'test-product', 'product.png'), grenheim: find(path.join(skills, 'brands', 'grenheim')) };
   assert.ok(products.grenheim, 'a grenheim image');
@@ -679,7 +679,7 @@ test('image-batch: parallel batches share the codex.concurrency slots; Run progr
   for (const d of drafts) assert.ok(fs.existsSync(path.join(d.dir, 'image.png')), d.id);
   let busy = 0, peak = 0;
   for (const [kind] of fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.split(' ')).sort((x, y) => Number(x[1]) - Number(y[1]) || (x[0] === 'end' ? -1 : 1))) { busy += kind === 'start' ? 1 : -1; peak = Math.max(peak, busy); }
-  assert.ok(peak >= 1 && peak <= 2, `peak ${peak} > codex.concurrency 2`);
+  assert.ok(peak >= 1 && peak <= 2, `peak ${peak} > Threads 2`);
   assert.equal(fs.readdirSync(path.join(ws, 'tmp', 'codex-slots')).length, 0, 'every slot given back');
   // Run progress: step 5 (Make posts) running, Images 6/6 summed over the two brands.
   const pr = JSON.parse(fs.readFileSync(path.join(ws, 'runs', 'current-create.json'), 'utf8'));

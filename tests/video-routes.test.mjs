@@ -27,7 +27,7 @@ const call = async (method, path, data) => {
 };
 
 test('create queues, starts up to the concurrency, the rest wait', async () => {
-  await call('POST', '/api/videos/settings', { concurrency: 2 });
+  writeFileSync(join(process.env.SA_WORKSPACE, 'settings.json'), JSON.stringify({ threads: 2 })); // the ONE Threads setting
   const r = await call('POST', '/api/videos/create', { brand: 'b1', style: 'gift', items: [{ url: 'https://x.test/a' }, { url: 'https://x.test/b' }, { url: 'https://x.test/c' }] });
   assert.equal(r.count, 3); assert.equal(r.running, 2); assert.equal(r.queued, 1);
   assert.ok(existsSync(join(process.env.SA_WORKSPACE, 'videos', 'b1', 'RF-101', 'meta.json')));

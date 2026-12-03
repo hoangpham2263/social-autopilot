@@ -10,7 +10,7 @@ Script: `scripts/reelfast.mjs` (HTTP + session cookie; a headless Chrome is used
 
 ## Standard
 - Poll every 30 s, one `listVideos({page:1})` per tick for all running jobs (rows carry status/progress/ETA); fall back to `getVideo` only for an id missing from page 1. Stop polling when nothing runs.
-- Concurrency default 3 (setting on the Videos page); never above the free accounts shown on the home page.
+- Videos in progress at once = the app-wide `threads` setting (Settings > Tool settings > Threads, default 3; the old Videos "At once" value is migrated into it once); never above the free accounts shown on the home page.
 - Retries: network/5xx/timeouts retried by the client (3 tries, short backoff). A `failed` video is NOT retried by default (user decision 2026-12-02: "cứ lỗi là bỏ luôn cho lẹ", keep the count): the product is skipped and the next one made (standard below).
 - Muse busy (RF-0088, 2026-12-02): a task carries `error` ("Muse vẫn đang tạo lượt trước...") while the job still says `running`; Reelfast fails it ~10 min later (UI: "LỖI — dừng ở N%"). The parser keeps that text as `task_error` (logged once on the item), and on `failed` with `failedTask: null` uses the task in error as `failed_task`. Stall clock `progress_at` is persisted on the item and reset only when the % or the stage changes.
 
@@ -70,7 +70,7 @@ The tile then shows the chip "Post: POST-xx · status" (links to Posts) and move
 
 ## Videos page: review like Posts
 Header = the Posts toolbar: Brand select (counts, All = every brand) + Show tabs `Create videos | Running | To review | Approved | Failed` (counts) + a running/waiting text; search shows on review tabs only. Tab and brand are stored (default To review if any, else Create). The sidebar chip opens Running.
-Create tab: two columns (one column under 900px). Left: Collection, Collection | How many, Create / Scan. The Videos limits (At once, Auto retries, Stuck after) and the Reelfast connection live in the app Settings page, card Videos. Right: every scanned product of the chosen brand (`GET /api/videos/product-list`), filtered by the Collection select and a search box, scrolling inside its own box, with video counts and the next picks marked `Next`. With Brand = All the tab only says to choose a brand. Review tabs: tile grid (tinted by status), key hints.
+Create tab: two columns (one column under 900px). Left: Collection, Collection | How many, Create / Scan. The Videos limits (Threads read-only, Auto retries, Stuck after) and the Reelfast connection live in the app Settings page, card Videos. Right: every scanned product of the chosen brand (`GET /api/videos/product-list`), filtered by the Collection select and a search box, scrolling inside its own box, with video counts and the next picks marked `Next`. With Brand = All the tab only says to choose a brand. Review tabs: tile grid (tinted by status), key hints.
 Keys (focus not in an input): arrows move, A approve, D drop, Space play/pause, Enter open large, Esc close (the panel also takes A/D/Space and Prev/Next). The 8 s refresh patches tiles in place (keyed by id; media and text parts replaced only when their HTML changed), so scroll, focus and a playing video stay.
 
 ## Default video notes

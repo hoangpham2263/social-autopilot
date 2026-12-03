@@ -78,7 +78,7 @@ test('routes: plan and auto create through the fake client only', async () => {
   assert.deepEqual(plan.picks.map((x) => [x.title, x.videos]), [['B', 0], ['E', 0], ['B', 1]]);
   const cols = await call('GET', '/api/videos/collections?brand=tb'); assert.equal(cols.collections[0].without_video, 2);
   const bad = await call('POST', '/api/videos/auto', { brand: 'tb', count: 0, style: '' }); assert.match(bad.error, /How many/);
-  await call('POST', '/api/videos/settings', { concurrency: 1 });
+  (await import('node:fs')).writeFileSync((await import('node:path')).join(process.env.SA_WORKSPACE, 'settings.json'), JSON.stringify({ threads: 1 })); // the ONE Threads setting
   const r = await call('POST', '/api/videos/auto', { brand: 'tb', collection: 'all', count: 3, style: 'gift' });
   assert.equal(r.count, 3); assert.equal(created.length, 1); // concurrency 1: one started, two queued
   assert.deepEqual(readIndex().items.map((x) => x.product_title).sort(), ['B', 'B', 'E']);
