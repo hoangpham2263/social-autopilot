@@ -71,7 +71,6 @@ window.createVideosPage = function (ctx) {
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
 
   function fillForm() {
-    $("#vdThreads").textContent = `Threads: ${data.concurrency} (change in Settings)`;
   }
   // Auto flow: the brand's website is scanned (all products, by collection); the tool picks the products with the fewest videos.
   let scanTimer = null, planTimer = null, planSeq = 0, forBrand = "";
@@ -257,7 +256,6 @@ window.createVideosPage = function (ctx) {
     const bt = $("#vdBatch"); if (bt) { const open = arr(data.batches).filter((b) => !b.closed || b.done < b.target); const t = open.map((b) => `Batch ${b.brand}: ${b.done}/${b.target} done${b.running ? ` · ${b.running} running` : ""}${b.queued ? ` · ${b.queued} queued` : ""}${b.replaced ? ` · ${b.replaced} replaced` : ""}${b.note ? ` · ${b.note}` : ""}`).join("  |  "); bt.textContent = t; bt.hidden = !t || !(tab === "create" || tab === "running"); }
   }
   function paintLimits() { // never overwrites a field while it is being edited
-    $("#vdThreads").textContent = `Threads: ${data.concurrency} (change in Settings)`;
     if (document.activeElement !== $("#vdPauseAfter") && data.pause_after !== undefined) $("#vdPauseAfter").value = data.pause_after;
     if (document.activeElement !== $("#vdStall") && data.stall_min !== undefined) $("#vdStall").value = data.stall_min;
     paintPolicy(data.policy);
