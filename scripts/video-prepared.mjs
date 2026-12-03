@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync } from "no
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { workspace } from "./lib.mjs";
-import { composeNotes, rules } from "./video-notes.mjs";
+import { rules } from "./video-notes.mjs";
 import { styleRanking } from "./video-plan.mjs";
 const CFG = join(dirname(fileURLToPath(import.meta.url)), "..", "config"), STD = join(CFG, "video-notes-standard.json"), RULES = join(CFG, "video-auto-rules.json");
 const file = (brand) => join(workspace, "videos", String(brand).replace(/[^a-zA-Z0-9._-]/g, "_"), "prepared.json");
@@ -23,16 +23,15 @@ const stdAt = () => new Date(Math.max(...[STD, RULES].map((f) => { try { return 
 // Per-product choices (product-prefs.json) live elsewhere and are not touched.
 export const rebuild = (brand, scan, brandNotes) => prepared(brand, scan, brandNotes, true);
 export function preparedInfo(brand) { const c = read(file(brand)); return c ? { at: c.at, std_at: c.std_at || "" } : null; }
-// -> { notes: { key: text }, ranks: { key: [[style, score]] }, rebuilt: bool }. The fingerprint check is only the fallback for the paths that do not scan.
+// -> { ranks: { key: [[style, score]] }, rebuilt: bool }. Only the style suggestion per product is stored (+ the fingerprint): the notes are the project CORE + the product, composed on demand (composeNotes), so this file stays small. The fingerprint check is only the fallback for the paths that do not scan.
 export function prepared(brand, scan, brandNotes, force = false) {
   const fp = fingerprint(scan, brandNotes), f = file(brand), cur = read(f);
-  if (!force && cur && cur.fp === fp) return { notes: cur.notes, ranks: cur.ranks || {}, at: cur.at, rebuilt: false };
-  const notes = {}, ranks = {}, titles = new Map((scan?.collections || []).map((c) => [c.handle, c.title])), rl = rules();
+  if (!force && cur && cur.fp === fp) return { ranks: cur.ranks || {}, at: cur.at, rebuilt: false };
+  const ranks = {}, titles = new Map((scan?.collections || []).map((c) => [c.handle, c.title])), rl = rules();
   for (const p of scan?.products || []) {
-    notes[p.key] = composeNotes({ product: p, collections: scan.collections || [], brandNotes, voice: "", style: "" });
     const r = styleRanking(p, (p.collections || []).map((h) => titles.get(h) || h), rl); if (r.length) ranks[p.key] = r; // style suggestion chosen at scan time (sparse)
   }
-  const out = { fp, at: new Date().toISOString(), std_at: stdAt(), notes, ranks };
+  const out = { fp, at: new Date().toISOString(), std_at: stdAt(), ranks };
   mkdirSync(dirname(f), { recursive: true }); const tmp = f + ".tmp"; writeFileSync(tmp, JSON.stringify(out)); renameSync(tmp, f);
-  return { notes, ranks, at: out.at, rebuilt: true };
+  return { ranks, at: out.at, rebuilt: true };
 }

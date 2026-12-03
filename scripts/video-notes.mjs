@@ -40,3 +40,12 @@ export function composeParts({ product = null, collections = [], brandNotes = nu
   return build();
 }
 export function composeNotes(args = {}) { const parts = composeParts(args), max = standard().max; return parts.map((p) => p.text).join(" ").slice(0, max + 100); }
+
+// The project CORE: what every product of a brand shares (the Create tab shows it once). The same composer with a placeholder product, so there is no second copy of the text.
+// -> { parts: [{label, text}] (without the style tone), tones: { style: text } for the given styles, brand: text ("" = none), chars }
+export function composeCore({ brandNotes = null, styles = [] } = {}) {
+  const std = standard(), product = { title: "[product]", type: "[type]", collections: ["[collection]"] };
+  const parts = composeParts({ product, collections: [], brandNotes, voice: "", style: "" }).filter((p) => p.id !== "collection");
+  const tones = Object.fromEntries(styles.map((s) => [s, t(std.styles?.[s])]).filter(([, v]) => v));
+  return { parts, tones, brand: t(brandNotes?.default), chars: parts.map((p) => p.text).join(" ").length };
+}

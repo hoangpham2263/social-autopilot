@@ -108,3 +108,6 @@ Causes of "Drop does nothing", all fixed: (1) an in-flight worker pass saved the
 
 ## Fixed styles (all projects)
 `fixed_styles` in `config/video-auto-rules.json` (now Close-up detail + Lifestyle) locks the allowed styles for EVERY brand: `readAllowedStyles` returns exactly that list, `POST /api/videos/style-pref` is refused ("Styles are fixed in config/video-auto-rules.json."), the picker stays visible but disabled ("Styles (2 of 7, fixed)"). Empty or missing = the per-brand picker works as before. A product's own style in its preview can still be any style.
+
+## Notes core
+The notes are the project CORE (voice, product facts, fidelity, wardrobe, avoid, scene, style tone, brand notes, `config/video-notes-standard.json`) plus the product. The Create tab shows the core once, open by default (remembered), with `[product]` placeholders and the allowed styles' tones (`GET /api/videos/core`, same composer, `composeCore`). `prepared.json` keeps only the fingerprint and the style ranks (Grenheim: 5.9 MB before, 0.9 MB after); the full notes are composed on demand for the 5 Next tags, the preview and when queuing. Scan = the update. List rows show only "Next · style".

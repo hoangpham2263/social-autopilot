@@ -15,7 +15,7 @@ const bn = { default: "Warm.", collections: { desks: "Show the drawers." }, voic
 
 test("fingerprint cache is the fallback; rebuild() ignores it and stamps the standard time", async () => {
   const a = prepared("b1", scan, bn);
-  assert.equal(a.rebuilt, true); assert.match(a.notes.k1, /Oak Desk/); assert.match(a.notes.k1, /Show the drawers\./);
+  assert.equal(a.rebuilt, true); assert.ok(a.ranks && !('notes' in a), 'only the style ranks are stored: the notes are composed on demand');
   assert.equal(prepared("b1", scan, bn).rebuilt, false, "same inputs: cached");
   await new Promise((r) => setTimeout(r, 15));
   const b = rebuild("b1", scan, bn);

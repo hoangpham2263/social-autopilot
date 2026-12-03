@@ -67,7 +67,17 @@ window.createVideosPage = function (ctx) {
   $("#vdStylesBox").addEventListener("change", (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c || stylesFixed) return; const on = new Set(allowed); c.checked ? on.add(c.value) : on.delete(c.value); saveStyles(styleList.map((s) => s.id).filter((x) => on.has(x))); });
   $("#vdStAll").addEventListener("click", () => saveStyles(styleList.map((s) => s.id)));
   $("#vdStNone").addEventListener("click", () => saveStyles(allowed.slice(0, 1))); // none is not allowed: one stays
-  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; loadStyles(); scanStatus(true); } }
+  // The notes core of the brand, shown once (read-only): the same composer with [product] placeholders.
+  { const d = $("#vdCoreBox"); d.open = store.get("vdCore") !== "0"; d.addEventListener("toggle", () => store.set("vdCore", d.open ? "1" : "0")); } // open by default, remembered
+  async function loadCore() {
+    const id = headBrand, r = await getJson(`/api/videos/core?brand=${encodeURIComponent(id)}`).catch(() => null); if (id !== headBrand || !r || r.error) return;
+    const name = ($("#vdBrand").selectedOptions[0]?.textContent || id).replace(/\s*\(\d+\)$/, "");
+    $("#vdCoreSum").textContent = `Notes core (shared by every product of ${name})`;
+    const rows = arr(r.parts).concat(arr(r.tones).map((t) => ({ label: `Style tone: ${t.label}`, text: t.text })), [{ label: "Brand notes", text: r.brand || "none" }]);
+    $("#vdCoreParts").innerHTML = window.vdNotesRows(esc, rows);
+    $("#vdCoreMeta").textContent = `${r.chars} characters of core. Per product only the name, type, collection and style change.`;
+  }
+  function enterCreate() { if (headBrand && forBrand !== headBrand) { forBrand = headBrand; loadStyles(); loadCore(); scanStatus(true); } }
   async function refresh() { try { apply(await getJson("/api/videos/status")); } catch {} }
   // 20 s on any page for the chip, 8 s while the page is open.
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { await refresh(); schedule(); }, pageOn ? 8000 : 20000); }
@@ -138,7 +148,7 @@ window.createVideosPage = function (ctx) {
   const nextMap = () => { const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", style: p.style || "", voice: p.voice || "", own: p.own || {} }; k.n++; next.set(p.url, k); }); return next; };
   function rowHtml(p, i, next, cname) {
     const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean);
-    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.voice ? ` · ${esc(voiceName(nx.voice))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : p.skipped ? `<span class="status-text" data-state="waiting" title="Given up ${esc((p.skipped.at || "").slice(0, 10))}: not picked for 7 days. Clear it in the preview">Skipped: ${esc(p.skipped.reason || "failed")}</span>` : prefTag(p);
+    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : p.skipped ? `<span class="status-text" data-state="waiting" title="Given up ${esc((p.skipped.at || "").slice(0, 10))}: not picked for 7 days. Clear it in the preview">Skipped: ${esc(p.skipped.reason || "failed")}</span>` : prefTag(p);
     return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}" data-i="${i}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`;
   }
   const moreRow = () => (prods && prods.products.length < prods.total ? `<div class="meta vd-pempty vd-pmore" id="vdProdMore">Loading…</div>` : "");
