@@ -120,12 +120,12 @@
           <div class="field vd-coll"><label for="vdCollection">Collection</label><select class="select" id="vdCollection"></select></div>
           <div class="field vd-howmany"><label for="vdCount">How many</label><input class="input" id="vdCount" type="number" min="1" step="1" value="5" inputmode="numeric" title="No upper limit. The products with the fewest videos come first"></div>
         </div>
-        <details class="vd-styles" id="vdStyles" open><summary id="vdStylesSum">Styles</summary>
+        <details class="vd-styles" id="vdStyles" open hidden><summary id="vdStylesSum">Styles</summary>
           <div class="meta" id="vdStFixed"></div>
           <div class="vd-styles-links meta"><button class="linklike" type="button" id="vdStAll">All</button> · <button class="linklike" type="button" id="vdStNone" title="At least one style stays ticked">None</button></div>
           <div class="vd-styles-grid" id="vdStylesBox"></div></details>
         <div class="actions"><button class="btn primary" type="button" id="vdCreate"><svg data-icon="clapperboard" class="ico" aria-hidden="true"></svg><span id="vdCreateT">Create videos</span></button><button class="btn" type="button" id="vdScan"><svg data-icon="refresh" class="ico" aria-hidden="true"></svg>Scan products</button><span class="meta" id="vdScanMsg" role="status"></span></div>
-        <details class="vd-core" id="vdCoreBox" open><summary id="vdCoreSum">Notes core</summary><div class="vd-pv-parts" id="vdCoreParts"></div><div class="meta" id="vdCoreMeta"></div></details>
+        <details class="vd-core" id="vdCoreBox" open><summary id="vdCoreSum">Notes core</summary><div class="meta" id="vdCoreStyles"></div><div class="vd-pv-parts" id="vdCoreParts"></div><div class="meta" id="vdCoreMeta"></div></details>
       </fieldset>
       </div>
       <section class="vd-right" id="vdRight" aria-label="Products">

@@ -53,6 +53,7 @@ window.createVideosPage = function (ctx) {
     if (id !== headBrand || !r || r.error) return; styleList = arr(r.styles); allowed = arr(r.allowed); stylesFixed = !!r.fixed; drawStyles();
   }
   function drawStyles() {
+    $("#vdStyles").hidden = stylesFixed; // fixed for every project: nothing of the picker is shown (the core card names the styles)
     $("#vdStylesSum").textContent = `Styles (${allowed.length} of ${styleList.length}${stylesFixed ? ", fixed" : ""})`;
     $("#vdStFixed").textContent = stylesFixed ? `Fixed for every project: ${styleList.filter((s) => allowed.includes(s.id)).map((s) => s.label).join(", ")} (change in config/video-auto-rules.json)` : "";
     $("#vdStAll").disabled = $("#vdStNone").disabled = stylesFixed;
@@ -73,6 +74,7 @@ window.createVideosPage = function (ctx) {
     const id = headBrand, r = await getJson(`/api/videos/core?brand=${encodeURIComponent(id)}`).catch(() => null); if (id !== headBrand || !r || r.error) return;
     const name = ($("#vdBrand").selectedOptions[0]?.textContent || id).replace(/\s*\(\d+\)$/, "");
     $("#vdCoreSum").textContent = `Notes core (shared by every product of ${name})`;
+    $("#vdCoreStyles").textContent = `Styles${r.fixed ? " (fixed for every project)" : ""}: ${arr(r.tones).map((t) => t.label).join(", ")}`;
     const rows = arr(r.parts).concat(arr(r.tones).map((t) => ({ label: `Style tone: ${t.label}`, text: t.text })), [{ label: "Brand notes", text: r.brand || "none" }]);
     $("#vdCoreParts").innerHTML = window.vdNotesRows(esc, rows);
     $("#vdCoreMeta").textContent = `${r.chars} characters of core. Per product only the name, type, collection and style change.`;
