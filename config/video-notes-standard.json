@@ -1,6 +1,6 @@
 {
   "_about": "THE standard brief every video gets. Reelfast has no voice / wardrobe fields: only Notes steers Muse. Edit the texts here; scripts/video-notes.mjs fills {product}. Output order = 'order'. Longer than 'max' (hard cap = max + 100)? The 'trim_first' sections are dropped one by one; brand / collection / extra notes are never dropped. EVIDENCE (community info, thin): clips are ~10 s, 720p 9:16; sound and audio/video sync are not guaranteed; fast motion distorts hands and bodies, slow smooth motion is reliable; real public figures and copyrighted logos are blocked; faces drift unless told to stay the same; the reference image may be ignored; English full sentences work best (about 800 characters good). LOCAL failures were NOT moderation (Muse busy with the previous turn, video not seen in chat), so keep the notes short and do not over-restrict. PRECAUTION only (no evidence found): the clothing / minors rules in 'wardrobe'. SPEECH: 'voice' asks for voiceover over slow footage, not strict lip-sync; whether speech comes out is checked on the test video.",
-  "max": 1000,
+  "max": 650,
   "order": [
     "voice",
     "facts",
@@ -15,20 +15,20 @@
     "scene"
   ],
   "voice": {
-    "both": "Clear English voiceover about the {product}, short simple sentences, calm pace; speech clearly audible.",
-    "voiceover": "Clear English voiceover about the {product}, short simple sentences, calm pace; speech clearly audible."
+    "both": "Clear English voiceover about the {product}: short sentences, calm pace, clearly audible.",
+    "voiceover": "Clear English voiceover about the {product}: short sentences, calm pace, clearly audible."
   },
-  "wardrobe": "No people and no faces in the video: at most one hand gently touches the product.",
-  "fidelity": "Keep the {product} identical to the listing photos (shape, colour, material, size), in focus, no added logo; fixed in place, same shape in every scene, nothing extra or missing.",
-  "scene": "Realistic home, natural light, stable camera. The camera glides slowly across the product: gentle pan and slow push-in to close-ups of its details.",
-  "avoid": "Objects stay still unless a person touches them: nothing moves, slides, floats, spins or changes shape on its own. Simple hands, no fast action, no price tags, watermarks or text overlays.",
+  "wardrobe": "No people or faces; at most a hand touching the product.",
+  "fidelity": "Show the {product} exactly as in the listing photos (shape, colour, material, size), in focus, unaltered, no added logo.",
+  "scene": "Everything stays still except the camera: slow gentle pan and push-in to details; nothing moves on its own.",
+  "avoid": "No text overlays, prices or watermarks.",
   "styles": {
-    "ugc": "Casual handheld feel, close and personal.",
+    "ugc": "Close, casual handheld feel.",
     "unbox": "Reveal the product step by step.",
-    "lifestyle": "The product in a real room, as part of daily life.",
-    "problem": "Show the everyday problem in the room, then the product as the solution.",
-    "gift": "A warm, gift-ready feel: the product shown with care.",
+    "lifestyle": "The product in a real room, part of daily life.",
+    "problem": "The everyday problem, then the product as the solution.",
+    "gift": "A warm, gift-ready feel.",
     "detail": "Slow close-ups of materials and craft.",
-    "story": "A short story told through the product details: beginning, middle, end."
+    "story": "A short story told through the product details."
   }
 }
