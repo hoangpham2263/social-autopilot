@@ -111,3 +111,6 @@ Causes of "Drop does nothing", all fixed: (1) an in-flight worker pass saved the
 
 ## Notes core
 The notes are the project CORE (voice, product facts, fidelity, wardrobe, avoid, scene, style tone, brand notes, `config/video-notes-standard.json`) plus the product. The Create tab shows the core once, open by default (remembered), with `[product]` placeholders and the allowed styles' tones (`GET /api/videos/core`, same composer, `composeCore`). `prepared.json` keeps only the fingerprint and the style ranks (Grenheim: 5.9 MB before, 0.9 MB after); the full notes are composed on demand for the 5 Next tags, the preview and when queuing. Scan = the update. List rows show only "Next · style".
+
+## Brand mode: Reelfast defaults
+`video_notes.mode` in the brand override (`workspace/brands/<id>.json`, Brand Edit > Video notes) is `core` (the SA standard, default) or `reelfast_default`: only the brand / collection notes are sent (empty by default) and the style is "" (Reelfast Auto) for every video, replacements included; the product list says "Next · Reelfast auto" and the Notes core card says "<Brand>: Reelfast defaults, no notes sent (like RF-0087)". Signlurex is set to this mode (RF-0087, the video the user liked, had empty notes and Auto style); Grenheim and DreamyVows stay on the core.

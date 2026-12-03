@@ -73,6 +73,10 @@ window.createVideosPage = function (ctx) {
   async function loadCore() {
     const id = headBrand, r = await getJson(`/api/videos/core?brand=${encodeURIComponent(id)}`).catch(() => null); if (id !== headBrand || !r || r.error) return;
     const name = ($("#vdBrand").selectedOptions[0]?.textContent || id).replace(/\s*\(\d+\)$/, "");
+    if (r.mode === "reelfast_default") { // this brand keeps Reelfast's own output
+      $("#vdCoreSum").textContent = "Notes core"; $("#vdCoreStyles").textContent = `${name}: Reelfast defaults, no notes sent (like RF-0087)`;
+      $("#vdCoreParts").innerHTML = r.brand ? window.vdNotesRows(esc, [{ label: "Brand notes", text: r.brand }]) : ""; $("#vdCoreMeta").textContent = ""; return;
+    }
     $("#vdCoreSum").textContent = `Notes core (shared by every product of ${name})`;
     $("#vdCoreStyles").textContent = `Styles${r.fixed ? " (fixed for every project)" : ""}: ${arr(r.tones).map((t) => t.label).join(", ")}`;
     const rows = arr(r.parts).concat(arr(r.tones).map((t) => ({ label: `Style tone: ${t.label}`, text: t.text })), [{ label: "Brand notes", text: r.brand || "none" }]);
@@ -147,10 +151,10 @@ window.createVideosPage = function (ctx) {
   const voiceName = (v) => VOICE_NAMES[v] || v;
   // a product with its own choice (set in its preview) shows it in the list, with a pencil
   const prefTag = (p) => { const f = prods?.prefs?.[p.url]; return f && (f.style || f.voice) ? `<span class="status-text" title="Your own choice for this product">${[f.style && esc(styleName(f.style)), f.voice && esc(voiceName(f.voice))].filter(Boolean).join(" · ")} ✎</span>` : ""; };
-  const nextMap = () => { const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", style: p.style || "", voice: p.voice || "", own: p.own || {} }; k.n++; next.set(p.url, k); }); return next; };
+  const nextMap = () => { const next = new Map(); picks.forEach((p, i) => { const k = next.get(p.url) || { first: i, n: 0, notes: p.notes || "", rfAuto: !!p.rf_auto, style: p.style || "", voice: p.voice || "", own: p.own || {} }; k.n++; next.set(p.url, k); }); return next; };
   function rowHtml(p, i, next, cname) {
     const nx = next.get(p.url), cs = p.collections.map((h) => cname.get(h)).filter(Boolean);
-    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : p.skipped ? `<span class="status-text" data-state="waiting" title="Given up ${esc((p.skipped.at || "").slice(0, 10))}: not picked for 7 days. Clear it in the preview">Skipped: ${esc(p.skipped.reason || "failed")}</span>` : prefTag(p);
+    const tag = nx ? `<span class="status-text" data-state="info">Next${nx.n > 1 ? ` ×${nx.n}` : ""}${nx.rfAuto ? " · Reelfast auto" : nx.style ? ` · ${esc(styleName(nx.style))}` : ""}${nx.own.style || nx.own.voice ? " ✎" : ""}</span>` : p.busy ? `<span class="status-text" data-state="waiting">Making now</span>` : !p.available ? `<span class="status-text">Unavailable</span>` : p.skipped ? `<span class="status-text" data-state="waiting" title="Given up ${esc((p.skipped.at || "").slice(0, 10))}: not picked for 7 days. Clear it in the preview">Skipped: ${esc(p.skipped.reason || "failed")}</span>` : prefTag(p);
     return `<div class="vd-prod${nx ? " is-next" : ""}${p.available ? "" : " is-off"}" data-i="${i}"${nx && nx.notes ? ` title="${esc("Notes that will be sent: " + nx.notes)}"` : ""}><div class="vd-prod-t"><span title="${esc(p.title)}">${esc(p.title)}</span><span class="meta">${esc(cs[0] || "Uncollected")}${cs.length > 1 ? ` +${cs.length - 1}` : ""}</span></div><div class="vd-prod-n"><div class="meta">${p.videos} video${p.videos === 1 ? "" : "s"} so far</div>${tag}</div></div>`;
   }
   const moreRow = () => (prods && prods.products.length < prods.total ? `<div class="meta vd-pempty vd-pmore" id="vdProdMore">Loading…</div>` : "");

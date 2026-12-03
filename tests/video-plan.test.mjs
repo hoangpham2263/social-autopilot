@@ -105,3 +105,12 @@ test('fixed_styles in config/video-auto-rules.json locks the allowed styles for 
   assert.deepEqual(readAllowedStyles('another', STYLE_IDS), fx, 'same list for every brand');
   assert.throws(() => setAllowedStyles('any-brand', ['ugc'], STYLE_IDS), /fixed in config\/video-auto-rules\.json/);
 });
+
+test('brand mode reelfast_default: only the brand / collection notes are composed (empty by default), no core, no style', async () => {
+  const { composeNotes, composeParts } = await import('../scripts/video-notes.mjs');
+  const p = { title: 'Unicorn Neon Sign', type: 'Neon', collections: ['kids'] };
+  assert.equal(composeNotes({ product: p, brandNotes: { mode: 'reelfast_default', default: '', collections: {} }, style: 'lifestyle' }), '');
+  const t = composeNotes({ product: p, collections: [], brandNotes: { mode: 'reelfast_default', default: 'Warm.', collections: { kids: 'Kids room.' } } });
+  assert.equal(t, 'Warm. Kids room.');
+  assert.ok(composeParts({ product: p, brandNotes: { mode: 'core', default: '' }, style: '' }).length > 3, 'core mode is unchanged');
+});

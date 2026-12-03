@@ -22,7 +22,7 @@ import { reelfast as shared } from "../scripts/reelfast.mjs";
 import { createVideoWorker, POLICY, stuckAccounts, batchStats, pausedBrands, resumeBrand } from "./video-worker.mjs";
 import { videoToPost, postOf } from "../scripts/video-post.mjs";
 import { readBrandOverride, threadsOf, settings } from "../scripts/lib.mjs";
-import { composeNotes, composeParts, composeCore, resolveVoice, rules } from "../scripts/video-notes.mjs";
+import { composeNotes, composeParts, composeCore, resolveVoice, rules, isReelfastDefault } from "../scripts/video-notes.mjs";
 import { readPrefs, setPref, skippedUrls, readAllowedStyles, setAllowedStyles, fixedStyles } from "../scripts/video-prefs.mjs";
 import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
@@ -40,10 +40,11 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   // What the next videos get: per pick the style (form choice > the product's own choice > scan suggestion + rotation) and the voice (form > own > brand > by style).
   function planFor(brand, c, collection, count, formStyle, formVoice) {
     const ps = picksOf(c, collection, count), bn = readBrandOverride(brand).video_notes, prefs = readPrefs(brand), ranks = prepared(brand, c.scan, bn).ranks;
-    const fixed = ps.map(({ product: p }) => formStyle || prefs[p.url]?.style || ""), styles = assignStyles(ps.length, readIndex().items, brand, ps.map(({ product: p }) => ranks[p.key] || []), fixed, readAllowedStyles(brand, STYLE_IDS));
+    const rfAuto = isReelfastDefault(bn); // Reelfast defaults: style "" (Reelfast Auto) for every video, no core notes
+    const fixed = ps.map(({ product: p }) => formStyle || prefs[p.url]?.style || ""), styles = rfAuto ? ps.map(() => "") : assignStyles(ps.length, readIndex().items, brand, ps.map(({ product: p }) => ranks[p.key] || []), fixed, readAllowedStyles(brand, STYLE_IDS));
     return ps.map(({ product: p, videos }, i) => {
       const pf = prefs[p.url] || {}, voiceIn = formVoice && formVoice !== "auto" ? formVoice : pf.voice || "";
-      return { url: p.url, title: p.title, image: p.image, videos, style: styles[i], voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style: styles[i] }), voice_in: voiceIn, own: { style: !formStyle && !!pf.style, voice: !(formVoice && formVoice !== "auto") && !!pf.voice },
+      return { url: p.url, title: p.title, image: p.image, videos, rf_auto: rfAuto, style: styles[i], voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style: styles[i] }), voice_in: voiceIn, own: { style: !formStyle && !!pf.style, voice: !(formVoice && formVoice !== "auto") && !!pf.voice },
         notes: composeNotes({ product: p, collections: c.scan.collections, brandNotes: bn, voice: voiceIn, style: styles[i] }) };
     });
   }
@@ -63,8 +64,9 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   }
   const buildItem = async (brand, x, style, voice, scan, brandNotes) => {
     const { product } = await productFor(brand, x.url, scan);
-    const args = { product, collections: scan?.collections || [], brandNotes, voice: x.voice || voice, style: x.style || style };
-    const it = newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: x.style || style, notes: composeNotes(args) });
+    const rfAuto = isReelfastDefault(brandNotes);
+    const args = { product, collections: scan?.collections || [], brandNotes, voice: rfAuto ? "" : x.voice || voice, style: rfAuto ? "" : x.style || style };
+    const it = newItem({ brand, product_url: x.url, product_title: String(x.title || product?.title || ""), style: rfAuto ? "" : x.style || style, notes: composeNotes(args) });
     // kept on the item so the review preview can show how the video was made (same parts as the product preview)
     const titles = new Map(args.collections.map((c) => [c.handle, c.title]));
     Object.assign(it, { voice: resolveVoice({ voice: args.voice, brandNotes, style: args.style }), notes_parts: composeParts(args).map(({ label, text }) => ({ label, text })), collection_titles: (product?.collections || []).filter((h) => h !== "uncollected").map((h) => titles.get(h) || h) });
@@ -151,12 +153,12 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
         const brand = brandId(get("brand")), c = await context(brand), url = String(get("url") || ""), p = c.scan.products.find((x) => x.url === url); if (!p) throw new Error("Unknown product.");
         const titles = new Map(c.scan.collections.map((x) => [x.handle, x.title])), bn = readBrandOverride(brand).video_notes, rank = prepared(brand, c.scan, bn).ranks[p.key] || [], pf = readPrefs(brand)[url] || {};
         // style = what the page asks for (form / own choice / the pick's style); empty = the scan's suggestion, else none
-        const asked = get("style") || "", sugStyle = (rank.find(([s]) => readAllowedStyles(brand, STYLE_IDS).includes(s)) || [])[0] || "", style = asked || sugStyle, voiceIn = get("voice") || "";
+        const asked = get("style") || "", sugStyle = (rank.find(([s]) => readAllowedStyles(brand, STYLE_IDS).includes(s)) || [])[0] || "", style = isReelfastDefault(bn) ? "" : asked || sugStyle, voiceIn = get("voice") || "";
         const parts = composeParts({ product: p, collections: c.scan.collections, brandNotes: bn, voice: voiceIn, style });
         return { url: p.url, title: p.title, type: p.type || "", image: p.image || "", images: arr(p.images).length ? p.images : p.image ? [p.image] : [], collections: p.collections.filter((h) => h !== "uncollected").map((h) => titles.get(h) || h), videos: c.counts.get(p.key) || 0,
           style, suggested_style: sugStyle, voice: resolveVoice({ voice: voiceIn, brandNotes: bn, style }), suggested_voice: resolveVoice({ brandNotes: bn, style }), own: pf, parts, notes: parts.map((x) => x.text).join(" ") };
       }), true;
-      if (path === "/api/videos/core" && m === "GET") return api(res, () => { const brand = brandId(get("brand")), al = readAllowedStyles(brand, STYLE_IDS); const core = composeCore({ brandNotes: readBrandOverride(brand).video_notes, styles: al }); return { ...core, fixed: fixedStyles(STYLE_IDS).length > 0, tones: al.map((s) => ({ style: s, label: rules().styles_info?.[s]?.label || s, text: core.tones[s] || "" })) }; }), true;
+      if (path === "/api/videos/core" && m === "GET") return api(res, () => { const brand = brandId(get("brand")), al = readAllowedStyles(brand, STYLE_IDS); if (isReelfastDefault(readBrandOverride(brand).video_notes)) return { mode: "reelfast_default", parts: [], tones: [], brand: readBrandOverride(brand).video_notes.default || "", chars: 0 }; const core = composeCore({ brandNotes: readBrandOverride(brand).video_notes, styles: al }); return { ...core, fixed: fixedStyles(STYLE_IDS).length > 0, tones: al.map((s) => ({ style: s, label: rules().styles_info?.[s]?.label || s, text: core.tones[s] || "" })) }; }), true;
       if (path === "/api/videos/style-pref" && m === "GET") return api(res, () => { const brand = brandId(get("brand")); return { styles: STYLE_IDS.map((id) => ({ id, ...(rules().styles_info?.[id] || { label: id, en: "", vi: "" }) })), allowed: readAllowedStyles(brand, STYLE_IDS), fixed: fixedStyles(STYLE_IDS).length > 0 }; }), true;
       if (path === "/api/videos/style-pref" && m === "POST") return api(res, async () => { const b = await body(req); return { allowed: setAllowedStyles(brandId(b.brand), b.allowed, STYLE_IDS) }; }), true;
       if (path === "/api/videos/product-pref" && m === "POST") return api(res, async () => { const b = await body(req), brand = brandId(b.brand); if (b.style) checkStyle(String(b.style)); const patch = {}; for (const k of ["style", "voice", "reset"]) if (k in b) patch[k] = b[k]; if ("skip" in b && !b.skip) patch.skip = null; /* the user can only clear a skip mark */ return { pref: setPref(brand, String(b.url || ""), patch) }; }), true;

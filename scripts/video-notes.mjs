@@ -22,7 +22,12 @@ export function resolveVoice({ voice = "", brandNotes = null, style = "" } = {})
   return pick || rules().voice_by_style?.[style] || "both";
 }
 const LABELS = { voice: "Voice", goal: "Goal", facts: "Product", fidelity: "Fidelity", wardrobe: "Wardrobe", avoid: "Avoid", scene: "Scene", style: "Style tone", brand: "Brand", collection: "Collection" };
+export const isReelfastDefault = (brandNotes) => brandNotes?.mode === "reelfast_default";
 export function composeParts({ product = null, collections = [], brandNotes = null, voice = "", style = "" } = {}) {
+  if (isReelfastDefault(brandNotes)) { // this brand keeps Reelfast's own output: only the brand / collection notes (empty by default)
+    const cn0 = brandNotes?.collections || {}, mine0 = product ? (product.collections || []).filter((h) => h !== "uncollected") : [];
+    return [{ id: "brand", text: t(brandNotes?.default) }, { id: "collection", text: mine0.map((h) => t(cn0[h])).filter(Boolean).join(" ") }].filter((p) => p.text).map((p) => ({ ...p, label: LABELS[p.id] }));
+  }
   const std = standard(), titles = new Map(collections.map((c) => [c.handle, c.title]));
   const mine = product ? (product.collections || []).filter((h) => h !== "uncollected") : [];
   const names = mine.map((h) => titles.get(h) || h), name = product && t(product.title) ? t(product.title) : "";
