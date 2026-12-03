@@ -84,10 +84,10 @@
     ]
   },
   "voice_by_style": {
-    "ugc": "both",
-    "problem": "both",
-    "story": "both",
-    "gift": "both",
+    "ugc": "voiceover",
+    "problem": "voiceover",
+    "story": "voiceover",
+    "gift": "voiceover",
     "lifestyle": "voiceover",
     "detail": "voiceover",
     "unbox": "voiceover"

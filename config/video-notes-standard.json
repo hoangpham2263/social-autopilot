@@ -15,20 +15,20 @@
     "scene"
   ],
   "voice": {
-    "both": "A person talks to camera about the {product} with a clear English voiceover, short simple sentences; speech clearly audible.",
-    "voiceover": "Clear English voiceover about the {product}, short simple sentences; speech clearly audible."
+    "both": "Clear English voiceover about the {product}, short simple sentences, calm pace; speech clearly audible.",
+    "voiceover": "Clear English voiceover about the {product}, short simple sentences, calm pace; speech clearly audible."
   },
-  "wardrobe": "One adult in modest everyday clothing; no children, named real people or characters; no logos or text on clothes.",
+  "wardrobe": "No people and no faces in the video: at most one hand gently touches the product.",
   "fidelity": "Keep the {product} identical to the listing photos (shape, colour, material, size), in focus, no added logo; fixed in place, same shape in every scene, nothing extra or missing.",
-  "scene": "Realistic home, natural light, stable camera.",
+  "scene": "Realistic home, natural light, stable camera. The camera glides slowly across the product: gentle pan and slow push-in to close-ups of its details.",
   "avoid": "Objects stay still unless a person touches them: nothing moves, slides, floats, spins or changes shape on its own. Simple hands, no fast action, no price tags, watermarks or text overlays.",
   "styles": {
-    "ugc": "Casual handheld review feel.",
-    "unbox": "Unboxing, reveal step by step.",
-    "lifestyle": "Used naturally in daily life.",
-    "problem": "A small problem, then the product as the solution.",
-    "gift": "A warm gift-giving moment.",
+    "ugc": "Casual handheld feel, close and personal.",
+    "unbox": "Reveal the product step by step.",
+    "lifestyle": "The product in a real room, as part of daily life.",
+    "problem": "Show the everyday problem in the room, then the product as the solution.",
+    "gift": "A warm, gift-ready feel: the product shown with care.",
     "detail": "Slow close-ups of materials and craft.",
-    "story": "A short story: beginning, middle, end."
+    "story": "A short story told through the product details: beginning, middle, end."
   }
 }
