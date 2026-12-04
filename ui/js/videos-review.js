@@ -146,16 +146,18 @@ window.createVideosReview = function (ctx) {
     if (kind === "retry" && it.status !== "failed") return;
     if (kind === "fetch" && it.status !== "done") return;
     if (kind === "download") return;
-    if (kind === "drop" && !(await ask(it.status === "done" || it.status === "failed" ? "Drop this video? The local copy is deleted (Reelfast keeps its own)." : "Drop this video? Its row and local files are removed. Reelfast keeps running its job; it is not imported again.", { ok: "Drop", danger: true }))) return;
+    // Drop is instant like Approve: no confirm. In the large preview it moves on to the next video of the current order (the previous one if it was the last), closing only when none is left.
+    const order = kind === "drop" && large ? largeIds.slice() : [], at = order.indexOf(id), nextId = order[at + 1] || order[at - 1] || "";
     const card = list().querySelector(`.vd-tile[data-id="${CSS.escape(id)}"]`);
     for (const b of card ? card.querySelectorAll("button[data-vd]") : []) b.disabled = true;
     if (large) for (const b of document.querySelectorAll(".preview-panel [data-vd]")) b.disabled = true;
     const path = { retry: "/api/videos/retry", drop: "/api/videos/delete", fetch: "/api/videos/download", approve: "/api/videos/to-post" }[kind];
     const r = await postJson(path, { id }).catch(() => ({ error: "Lost connection to the app." }));
     if (r.error) { const rec = cache.get(id); if (rec) rec.body = null; render(); refreshLarge(); return toast(r.error, "error"); }
+    if (kind === "drop") toast(`Dropped ${it.rf_id || "video"}${it.status === "running" || it.status === "queued" ? " (Reelfast keeps running its job)" : ""}`, "ok");
     if (kind === "approve") toast(r.created === false ? `Already a post: ${r.id}` : `Post ${r.id} created: write the caption and approve it on the Posts page.`, "ok");
     ctx.apply(r);
-    if (kind === "drop" && large) large.close(); else refreshLarge();
+    if (kind === "drop" && large) { if (nextId && byId(nextId)) { largeIds.splice(0, largeIds.length, ...largeLive(nextId)); large.go(Math.max(0, largeIds.indexOf(nextId))); } else large.close(); } else refreshLarge();
   }
 
   // ---- large preview (the shared panel, like Posts) ----
@@ -182,9 +184,11 @@ window.createVideosReview = function (ctx) {
   let largeParts = null;
   // After an action only the details and buttons of the open panel are redrawn: the playing video is left alone.
   function refreshLarge() { if (!large || !largeParts) return; const p = $(".preview-panel"); if (!p) return; const b = $(".pp-details-body", p), a = $(".pp-actions", p); if (b) b.innerHTML = largeParts.details(largeId); if (a) a.innerHTML = largeParts.actions(largeId); }
+  let largeIds = [], largeLive = () => [];
   function openLarge(id) {
     const liveIds = (keep) => visible().filter((x) => x.status === "done" && x.local || x.id === keep).map((x) => x.id), ids = liveIds(id), i = Math.max(0, ids.indexOf(id));
     const get = (x) => byId(x) || {};
+    largeIds = ids; largeLive = liveIds;
     const o = {
       title: (x) => { const it = get(x); return `${esc(it.rf_id || "Video")} · ${esc(it.product_title || "")}`; },
       items: ids, index: i,
