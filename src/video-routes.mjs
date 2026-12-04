@@ -27,7 +27,7 @@ import { readPrefs, setPref, skippedUrls, readAllowedStyles, setAllowedStyles, f
 import { prepared, preparedInfo } from "../scripts/video-prepared.mjs";
 import { readScan, startScan, scanState } from "../scripts/video-products.mjs";
 import { countsByProduct, busyKeys, pickProducts, collectionStats, assignStyles, styleRanking, STYLE_IDS } from "../scripts/video-plan.mjs";
-import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
+import { STYLE_LABELS, brandSite, readIndex, saveIndex, saveItem, removeItem, softDrop, restoreItems, newItem, videoFile, hasFile, brandProducts, rfSettings, saveRfSettings } from "../scripts/videos.mjs";
 
 const arr = (x) => (Array.isArray(x) ? x : []);
 export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30000, scanOpts = {} }) {
@@ -101,14 +101,14 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
   };
   async function context(brand) {
     const scan = readScan(brand); if (!scan) throw new Error("This brand has not been scanned yet: press Scan products.");
-    const items = readIndex().items, l = await library();
+    const items = readIndex().items.filter((x) => !x.dropped), l = await library();
     return { scan, counts: countsByProduct({ rows: l.rows, items }), busy: busyKeys(items), skip: skippedUrls(brand), library_ok: l.ok };
   }
   const picksOf = (c, collection, count) => pickProducts({ scan: c.scan, counts: c.counts, busy: c.busy, skip: c.skip, collection, count });
 
   const view = () => {
     const idx = readIndex(); const brands = discovered().brands; const names = Object.fromEntries(brands.map((b) => [b.id, b.brand || b.id]));
-    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter(active).length, queued: idx.items.filter((x) => x.status === "queued").length, concurrency: threadsOf(settings()), max_retries: idx.settings.max_retries ?? 0, pause_after: idx.settings.pause_after ?? 3, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, batches: batchStats().filter((b) => !b.closed || Date.now() - Date.parse(b.closed) < 3600000), paused: Object.entries(pausedBrands()).map(([brand, v]) => ({ brand, ...v })), stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
+    return { items: idx.items.map((it) => ({ ...it, brand_name: names[it.brand] || (it.brand === "adhoc" ? "Ad hoc" : it.brand), local: hasFile(it), post: postOf(it) })), running: idx.items.filter((x) => active(x) && !x.dropped).length, queued: idx.items.filter((x) => x.status === "queued" && !x.dropped).length, concurrency: threadsOf(settings()), max_retries: idx.settings.max_retries ?? 0, pause_after: idx.settings.pause_after ?? 3, stall_min: idx.settings.stall_min ?? 12, policy: POLICY, batches: batchStats().filter((b) => !b.closed || Date.now() - Date.parse(b.closed) < 3600000), paused: Object.entries(pausedBrands()).map(([brand, v]) => ({ brand, ...v })), stuck: Object.entries(stuckAccounts()).map(([account, v]) => ({ account, since: new Date(v.since).toISOString(), rf_ids: v.rf_ids })), accounts_url: rfSettings().base + "/settings", styles: STYLE_LABELS, brands: brands.map((b) => ({ id: b.id, name: b.brand || b.id })), polling: worker.polling(), error: worker.error() };
   };
   // Answer of an ACTION (drop, retry, create, ...): the same data, but WITHOUT the worker's polling error (Reelfast unreachable): the page treats any `error` in an action answer as "the action failed" and would ignore the result (a drop then seemed to do nothing).
   const actionView = () => ({ ...view(), error: "" });
@@ -196,7 +196,9 @@ export function createVideoRoutes({ root, discovered, rf = shared(), pollMs = 30
       }), true;
       // Resume replacements after a pause (failures in a row / stuck Muse account); brand empty = all brands.
       if (path === "/api/videos/resume" && m === "POST") return api(res, async () => { const b = await body(req); resumeBrand(b.brand ? brandId(b.brand) : ""); start(); setTimeout(() => tick(), 500).unref?.(); return { ok: true, ...actionView() }; }), true;
-      if (path === "/api/videos/delete" && m === "POST") return api(res, async () => { if (!removeItem(String((await body(req)).id || ""))) throw new Error("Unknown video."); return { ok: true, ...actionView() }; }), true;
+      if (path === "/api/videos/delete" && m === "POST") return api(res, async () => { const b = await body(req), ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String).filter(Boolean); let n = 0; for (const id of ids) if (removeItem(id)) n++; if (!n) throw new Error("Unknown video."); return { ok: true, deleted: n, ...actionView() }; }), true; // permanent (one or many)
+      if (path === "/api/videos/drop" && m === "POST") return api(res, async () => { if (!softDrop(String((await body(req)).id || ""))) throw new Error("Unknown video."); return { ok: true, ...actionView() }; }), true; // soft: leaves the review tabs, nothing is deleted
+      if (path === "/api/videos/restore" && m === "POST") return api(res, async () => { const b = await body(req), n = restoreItems((Array.isArray(b.ids) ? b.ids : []).map(String)); return { ok: true, restored: n, ...actionView() }; }), true;
       // Hand-off: a finished, downloaded video becomes ONE post in the normal Posts flow (draft kind "video"; Approve, hosting and Metricool as for any post). Idempotent. Nothing is hosted or sent here.
       if (path === "/api/videos/to-post" && m === "POST") return api(res, async () => { const b = await body(req); const r = videoToPost({ id: String(b.id || ""), caption: String(b.caption || "").slice(0, 5000) }); return { ...r, ...actionView() }; }), true;
       if (path === "/api/videos/download" && m === "POST") return api(res, async () => {

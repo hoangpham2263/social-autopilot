@@ -210,3 +210,16 @@ test('a dropped item is not resurrected by an in-flight tick', async () => {
   const { saveItem: save, readIndex: read } = await import('../scripts/videos.mjs');
   save(it); assert.equal(read().items.some((x) => x.id === it.id), false, 'saveItem refuses a dropped id');
 });
+
+test('soft drop: the worker ignores the dropped item and a stale save never un-drops it; restore brings it back; bulk delete removes for good', async () => {
+  const { softDrop, restoreItems, removeItem, saveItem: save } = await import('../scripts/videos.mjs');
+  const a = await add('https://s.test/products/soft-a'), b = await add('https://s.test/products/soft-b');
+  const stale = { ...a };                       // a worker pass holding the old copy
+  assert.equal(softDrop(a.id), true);
+  save({ ...stale, progress: 55 });             // its late save must not clear the flag
+  assert.equal(get(a.id).dropped, true, 'still dropped after a stale save');
+  await worker.tick(); assert.equal(get(a.id).dropped, true, 'and after a worker pass'); assert.notEqual(get(a.id).status, 'failed');
+  assert.equal(restoreItems([a.id]), 1); assert.equal(get(a.id).dropped, undefined, 'restored');
+  softDrop(a.id); softDrop(b.id);
+  assert.equal(removeItem(a.id) && removeItem(b.id), true); assert.equal(get(a.id), undefined); assert.equal(get(b.id), undefined, 'bulk delete');
+});

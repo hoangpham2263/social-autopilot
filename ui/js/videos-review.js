@@ -13,6 +13,7 @@ window.createVideosReview = function (ctx) {
   const withCount = (t, n) => `${t} (${n})`;
   const SHOW = 48;
   let sel = "", shown = SHOW, largeId = "", large = null, lastKey = "";
+  const chosen = new Set(); // ids ticked in the Dropped tab (bulk delete / restore)
   const cache = new Map(); // id -> { el, media, body }
   const list = () => $("#vdList");
   const byId = (id) => arr(ctx.getData().items).find((x) => x.id === id);
@@ -31,7 +32,7 @@ window.createVideosReview = function (ctx) {
     const [st, label] = STATUS[it.status] || ["", it.status], id = esc(it.id), local = it.status === "done" && it.local;
     const title = it.product_title || String(it.product_url || "").replace(/^https?:\/\/(www\.)?/, "");
     const btn = (kind, text, on, why, extra = "") => `<button class="btn" type="button" data-vd="${kind}" data-id="${id}"${on ? "" : " disabled"} title="${esc(on ? extra : why)}">${text}</button>`;
-    const acts = [
+    const acts = it.dropped ? [btn("restore", "Restore", true, "", "Put it back where it was"), btn("purge", "Delete", true, "", "Delete for good (local file removed)")].join("") : [
       btn("approve", "Approve", local && !it.post, it.post ? "Already approved: " + (it.post.post || it.post.id) : it.status !== "done" ? "Available when the video is done" : "Download the video first", "Create the post on the Posts page (A)"),
       btn("drop", "Drop", true, "", "Delete the local copy and hide it (D). Reelfast keeps its own"),
       local ? `<a class="btn" data-vd="download" data-id="${id}" href="/api/videos/file?id=${encodeURIComponent(it.id)}&dl=1" download="${esc(it.rf_id || "video")}.mp4" title="Save the video">Download</a>` : btn("fetch", "Download", it.status === "done", "Available when the video is done", "Download the finished video to this computer"),
@@ -48,12 +49,13 @@ window.createVideosReview = function (ctx) {
   function make(it) {
     const el = document.createElement("div");
     el.className = "media-tile vd-tile"; el.dataset.id = it.id; el.tabIndex = 0;
-    el.innerHTML = `<div class="vd-media"></div><div class="vd-body"></div>`;
+    el.innerHTML = `<label class="vd-chk" hidden title="Select (shift-click for a range)"><input type="checkbox" aria-label="Select this video"></label><div class="vd-media"></div><div class="vd-body"></div>`;
     return { el, media: null, body: null };
   }
   function patch(rec, it) {
     const p = parts(it);
     rec.el.dataset.st = it.status; rec.el.classList.toggle("is-sel", it.id === sel);
+    { const c = $(".vd-chk", rec.el); c.hidden = !it.dropped; $("input", c).checked = chosen.has(it.id); }
     if (rec.media !== p.media) { $(".vd-media", rec.el).innerHTML = p.media; rec.media = p.media; }
     if (rec.body !== p.body) {
       const a = document.activeElement, key = a && a !== rec.el && rec.el.contains(a) ? a.dataset.vd : "";
@@ -65,7 +67,7 @@ window.createVideosReview = function (ctx) {
   // ---- list ----
   // Order of the tiles: by COMPLETION (finished time, else created), newest first or oldest first; Running = closest to done first, ties by start time.
   const ts = (it) => Date.parse(String(it.finished || it.downloaded_at || it.created || "").replace(" ", "T")) || 0;
-  const order = (state, dir) => (state === "running"
+  const order = (state, dir) => (state === "dropped" ? (a, b) => String(b.dropped_at || "").localeCompare(String(a.dropped_at || "")) : state === "running"
     ? (a, b) => (b.progress || 0) - (a.progress || 0) || (Date.parse(a.created) || 0) - (Date.parse(b.created) || 0)
     : (a, b) => (dir === "old" ? ts(a) - ts(b) : ts(b) - ts(a)) || String(a.id).localeCompare(String(b.id)));
   const visible = () => {
@@ -74,6 +76,7 @@ window.createVideosReview = function (ctx) {
       .sort(order(state, ctx.view().sort));
   };
   function render() {
+    queueMicrotask(syncBar);
     const all = arr(ctx.getData().items), box = list(), q = $("#vdFind").value.trim();
     const items = visible(), { state, brand } = ctx.view(), key = `${state}|${brand}|${q}`;
     if (key !== lastKey) { lastKey = key; shown = SHOW; }
@@ -128,8 +131,9 @@ window.createVideosReview = function (ctx) {
     if (!open && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); return move(k === "ArrowRight" ? 1 : -1); }
     if (!open && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); return moveRow(k === "ArrowDown" ? 1 : -1); }
     if (!open && k === "Enter" && !onCtl) { if (sel) { e.preventDefault(); openLarge(sel); } return; }
-    if ((k === "a" || k === "A") && id) { e.preventDefault(); return act("approve", id); }
-    if ((k === "d" || k === "D") && id) { e.preventDefault(); return act("drop", id); }
+    const dropTab = ctx.view().state === "dropped";
+    if ((k === "a" || k === "A") && id && !dropTab) { e.preventDefault(); return act("approve", id); }
+    if ((k === "d" || k === "D") && id && !dropTab) { e.preventDefault(); return act("drop", id); }
     if (k === " " && !onCtl && open && id) { e.preventDefault(); return togglePlay($(".preview-panel video")); }
   });
 
@@ -146,18 +150,21 @@ window.createVideosReview = function (ctx) {
     if (kind === "retry" && it.status !== "failed") return;
     if (kind === "fetch" && it.status !== "done") return;
     if (kind === "download") return;
+    if (kind === "purge" && !(await ask("Delete this video permanently? The local file is removed (Reelfast keeps its own).", { ok: "Delete", danger: true }))) return;
     // Drop is instant like Approve: no confirm. In the large preview it moves on to the next video of the current order (the previous one if it was the last), closing only when none is left.
     const order = kind === "drop" && large ? largeIds.slice() : [], at = order.indexOf(id), nextId = order[at + 1] || order[at - 1] || "";
     const card = list().querySelector(`.vd-tile[data-id="${CSS.escape(id)}"]`);
     for (const b of card ? card.querySelectorAll("button[data-vd]") : []) b.disabled = true;
     if (large) for (const b of document.querySelectorAll(".preview-panel [data-vd]")) b.disabled = true;
-    const path = { retry: "/api/videos/retry", drop: "/api/videos/delete", fetch: "/api/videos/download", approve: "/api/videos/to-post" }[kind];
-    const r = await postJson(path, { id }).catch(() => ({ error: "Lost connection to the app." }));
+    const path = { retry: "/api/videos/retry", drop: "/api/videos/drop", purge: "/api/videos/delete", restore: "/api/videos/restore", fetch: "/api/videos/download", approve: "/api/videos/to-post" }[kind];
+    const r = await postJson(path, kind === "restore" ? { ids: [id] } : { id }).catch(() => ({ error: "Lost connection to the app." }));
     if (r.error) { const rec = cache.get(id); if (rec) rec.body = null; render(); refreshLarge(); return toast(r.error, "error"); }
     if (kind === "drop") toast(`Dropped ${it.rf_id || "video"}${it.status === "running" || it.status === "queued" ? " (Reelfast keeps running its job)" : ""}`, "ok");
+    if (kind === "restore") toast(`Restored ${it.rf_id || "video"}`, "ok");
+    if (kind === "purge") toast(`Deleted ${it.rf_id || "video"}`, "ok");
     if (kind === "approve") toast(r.created === false ? `Already a post: ${r.id}` : `Post ${r.id} created: write the caption and approve it on the Posts page.`, "ok");
     ctx.apply(r);
-    if (kind === "drop" && large) { if (nextId && byId(nextId)) { largeIds.splice(0, largeIds.length, ...largeLive(nextId)); large.go(Math.max(0, largeIds.indexOf(nextId))); } else large.close(); } else refreshLarge();
+    if ((kind === "drop" || kind === "purge" || kind === "restore") && large) { if (nextId && byId(nextId)) { largeIds.splice(0, largeIds.length, ...largeLive(nextId)); large.go(Math.max(0, largeIds.indexOf(nextId))); } else large.close(); } else refreshLarge();
   }
 
   // ---- large preview (the shared panel, like Posts) ----
@@ -195,7 +202,7 @@ window.createVideosReview = function (ctx) {
       onNavigate: (j) => { const live = liveIds(largeId), at = live.indexOf(largeId), target = live[at + (j - large.index)]; if (target) { ids.splice(0, ids.length, ...live); large.go(ids.indexOf(target)); } }, // follows the CURRENT order
       renderMedia: (x) => { largeId = x; select(x); const it = get(x); return it.local ? `<video class="vd-big" controls autoplay playsinline src="/api/videos/file?id=${encodeURIComponent(x)}"></video>` : `<div class="meta">${it.id ? "This video is not downloaded." : "This video was dropped."}</div>`; },
       renderDetails: (x) => details(get(x)),
-      actions: (x) => { const it = get(x), local = it.status === "done" && it.local, b = (k, t, on) => `<button class="btn" type="button" data-vd="${k}" data-vdp="${x}"${on ? "" : " disabled"}>${t}</button>`; return b("approve", "Approve (A)", local && !it.post) + b("drop", "Drop (D)", !!it.id) + (local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(x)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">Download</a>` : ""); },
+      actions: (x) => { const it = get(x), local = it.status === "done" && it.local, b = (k, t, on) => `<button class="btn" type="button" data-vd="${k}" data-vdp="${x}"${on ? "" : " disabled"}>${t}</button>`; if (it.dropped) return b("restore", "Restore", true) + b("purge", "Delete", true); return b("approve", "Approve (A)", local && !it.post) + b("drop", "Drop (D)", !!it.id) + (local ? `<a class="btn" href="/api/videos/file?id=${encodeURIComponent(x)}&dl=1" download="${esc(it.rf_id || "video")}.mp4">Download</a>` : ""); },
       onClose: () => { large = null; largeParts = null; const c = list().querySelector(`.vd-tile[data-id="${CSS.escape(sel)}"]`); if (c) c.focus({ preventScroll: true }); },
     };
     largeParts = { details: o.renderDetails, actions: o.actions };
@@ -203,9 +210,30 @@ window.createVideosReview = function (ctx) {
   }
   document.addEventListener("click", (e) => { const b = e.target.closest(".preview-panel [data-vdp]"); if (b && !b.disabled) { e.preventDefault(); act(b.dataset.vd, b.dataset.vdp); } });
 
+  // ---- Dropped tab: tick tiles (shift = range), bulk Restore / Delete ----
+  let lastTick = "";
+  const visIds = () => visible().map((x) => x.id);
+  function choose(id, range, on) {
+    const ids = visIds(), a = ids.indexOf(lastTick), b = ids.indexOf(id);
+    for (const x of range && a >= 0 && b >= 0 ? ids.slice(Math.min(a, b), Math.max(a, b) + 1) : [id]) on ? chosen.add(x) : chosen.delete(x);
+    lastTick = id; syncBar();
+  }
+  function syncBar() {
+    const bar = $("#vdDropBar"), dropTab = ctx.view().state === "dropped"; bar.hidden = !dropTab; if (!dropTab) return;
+    const ids = new Set(visIds()); for (const x of [...chosen]) if (!ids.has(x)) chosen.delete(x);
+    for (const [id, rec] of cache) { const i = $(".vd-chk input", rec.el); if (i) i.checked = chosen.has(id); }
+    const n = chosen.size; $("#vdSelCount").textContent = `${n} selected`; $("#vdDeleteSel").textContent = `Delete selected (${n})`; $("#vdDeleteSel").disabled = $("#vdRestoreSel").disabled = !n;
+  }
+  const bulk = async (path, ids, doneText) => { const r = await postJson(path, { ids }).catch(() => ({ error: "Lost connection to the app." })); if (r.error) return toast(r.error, "error"); chosen.clear(); ctx.apply(r); syncBar(); toast(doneText, "ok"); };
+  $("#vdSelAll").addEventListener("click", () => { visIds().forEach((x) => chosen.add(x)); syncBar(); });
+  $("#vdSelNone").addEventListener("click", () => { chosen.clear(); syncBar(); });
+  $("#vdRestoreSel").addEventListener("click", () => { const ids = [...chosen]; if (ids.length) bulk("/api/videos/restore", ids, `Restored ${ids.length} video${ids.length > 1 ? "s" : ""}`); });
+  $("#vdDeleteSel").addEventListener("click", async () => { const ids = [...chosen]; if (!ids.length) return; if (await ask(`Delete ${ids.length} video${ids.length > 1 ? "s" : ""} permanently? Local files are removed (Reelfast keeps its own).`, { ok: "Delete", danger: true })) bulk("/api/videos/delete", ids, `Deleted ${ids.length} video${ids.length > 1 ? "s" : ""}`); });
+
   // ---- wiring ----
   list().addEventListener("click", (e) => {
     const card = e.target.closest(".vd-tile"); if (!card) { if (e.target.closest("[data-vd=more]")) { shown += SHOW; render(); } return; }
+    if (e.target.closest(".vd-chk")) { if (e.target.matches("input")) choose(card.dataset.id, e.shiftKey, e.target.checked); return; }
     const b = e.target.closest("[data-vd]");
     if (b) { if (b.dataset.vd === "download") { select(card.dataset.id); return; } e.preventDefault(); select(card.dataset.id); act(b.dataset.vd, b.dataset.id || card.dataset.id); return; }
     select(card.dataset.id, true);

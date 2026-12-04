@@ -25,6 +25,7 @@ export const isDropped = (idx, id) => (idx.state.dropped || []).some((d) => d.id
 export function saveItem(it) {
   const idx = readIndex(); if (isDropped(idx, it.id)) return it;
   const i = idx.items.findIndex((x) => x.id === it.id);
+  if (i >= 0 && idx.items[i].dropped && !it.dropped) { it.dropped = true; it.dropped_at = idx.items[i].dropped_at; } // a stale copy held by a worker pass never un-drops (restoreItems does that)
   if (i < 0) idx.items.unshift(it); else idx.items[i] = it;
   saveIndex(idx);
   if (it.rf_id) { try { write(join(videoDir(it.brand, it.rf_id), "meta.json"), it); } catch {} }
@@ -38,6 +39,18 @@ export function removeItem(id) {
   saveIndex(idx);
   if (it.rf_id) rmSync(videoDir(it.brand, it.rf_id), { recursive: true, force: true });
   return true;
+}
+// SOFT drop: the item leaves the review tabs (flag `dropped`), the local file stays; the worker ignores it. Restore brings it back, removeItem deletes it for good.
+export function softDrop(id) {
+  const idx = readIndex(), it = idx.items.find((x) => x.id === id); if (!it) return false; if (it.dropped) return true;
+  it.dropped = true; it.dropped_at = new Date().toISOString();
+  const b = it.batch && idx.state.batches?.[it.batch]; if (b && it.status !== "failed" && b.target > 0) b.target -= 1; // a USER drop shrinks the batch: no replacement
+  saveIndex(idx); return true;
+}
+export function restoreItems(ids = []) {
+  const idx = readIndex(); let n = 0;
+  for (const it of idx.items) if (ids.includes(it.id) && it.dropped) { delete it.dropped; delete it.dropped_at; n++; const b = it.batch && idx.state.batches?.[it.batch]; if (b && it.status !== "failed") b.target += 1; }
+  if (n) saveIndex(idx); return n;
 }
 export const videoFile = (it) => (it.rf_id ? join(videoDir(it.brand, it.rf_id), "video.mp4") : "");
 export const hasFile = (it) => { const f = videoFile(it); return !!f && existsSync(f); };

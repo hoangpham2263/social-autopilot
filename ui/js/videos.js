@@ -21,8 +21,8 @@ window.createVideosPage = function (ctx) {
   // a poll that carries items is data even when it also says Reelfast is unreachable (shown as the page message): the list must not freeze
   const apply = (r) => { if (r && (!r.error || Array.isArray(r.items))) { data = { ...data, ...r }; chip(); if (pageOn) render(); } return r; };
   // ---- header: brand + tabs ----
-  const TABS = [["create", "Create videos", "Make new videos"], ["running", "Running", "Waiting and running"], ["review", "To review", "Done, no post yet"], ["approved", "Approved", "Done, with a post on the Posts page"], ["failed", "Failed", "Failed videos"]];
-  const stateOf = (it) => (it.status === "queued" || it.status === "running" ? "running" : it.status === "failed" ? "failed" : it.post ? "approved" : "review");
+  const TABS = [["create", "Create videos", "Make new videos"], ["running", "Running", "Waiting and running"], ["review", "To review", "Done, no post yet"], ["approved", "Approved", "Done, with a post on the Posts page"], ["failed", "Failed", "Failed videos"], ["dropped", "Dropped", "Dropped, waiting to be restored or deleted"]];
+  const stateOf = (it) => (it.dropped ? "dropped" : it.status === "queued" || it.status === "running" ? "running" : it.status === "failed" ? "failed" : it.post ? "approved" : "review");
   let tab = store.get("vdTab"), headBrand = store.get("vdBrand");
   const items = () => arr(data.items);
   const inState = (id, st) => items().filter((it) => (!id || it.brand === id) && stateOf(it) === st).length;
@@ -39,7 +39,7 @@ window.createVideosPage = function (ctx) {
     if (seg.dataset.sig !== sig) { seg.dataset.sig = sig; seg.innerHTML = TABS.map(([k, t, tp]) => `<button type="button" data-state="${k}" aria-pressed="${k === tab}" title="${esc(tp)}">${esc(t + cnt(k))}</button>`).join(""); }
     const run = data.running + data.queued;
     $("#vdTotal").textContent = run ? `${data.running} running${data.queued ? ` · ${data.queued} waiting` : ""}` : "";
-    $("#vdCreatePane").hidden = tab !== "create"; $("#vdReview").hidden = tab === "create"; $("#vdFindBox").hidden = tab === "create"; $("#vdSortBox").hidden = tab === "create" || tab === "running";
+    $("#vdCreatePane").hidden = tab !== "create"; $("#vdReview").hidden = tab === "create"; $("#vdFindBox").hidden = tab === "create"; $("#vdSortBox").hidden = tab === "create" || tab === "running" || tab === "dropped";
     const none = !headBrand; $("#vdHint").hidden = !none; $("#vdForm").disabled = none; $("#vdForm").hidden = none; $("#vdRight").hidden = none; $("#vdCreatePane").classList.toggle("no-brand", none);
   }
   let sortDir = store.get("vdSort") === "old" ? "old" : "new"; $("#vdSort").value = sortDir;

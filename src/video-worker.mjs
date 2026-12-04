@@ -48,7 +48,7 @@ export const resumeBrand = (brand) => mutate((st) => { if (brand) { delete (st.p
 export function batchStats() {
   const idx = readIndex(), out = [];
   for (const [id, b] of Object.entries(idx.state.batches || {})) {
-    const its = idx.items.filter((x) => x.batch === id), n = (s) => its.filter((x) => x.status === s).length;
+    const its = idx.items.filter((x) => x.batch === id && !x.dropped), n = (s) => its.filter((x) => x.status === s).length;
     out.push({ id, brand: b.brand, collection: b.collection || "", target: b.target, done: n("done"), running: n("running"), queued: n("queued"), failed: n("failed"), replaced: b.replaced || 0, closed: b.closed || "", note: b.note || "", paused: !!(idx.state.paused || {})[b.brand] });
   }
   return out;
@@ -59,7 +59,7 @@ function clearStuck(why) { const idx = readIndex(); if (Object.keys(idx.state.st
 // given by src/video-routes.mjs (it owns the picker).
 export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs = 60000, newJobPauseMs = Math.min(15000, pauseMs), pick = null, threads = () => threadsOf(settings()) }) {
   let timer = null, ticking = false, lastError = "";
-  const pending = (idx = readIndex()) => idx.items.some((it) => active(it) || it.status === "queued");
+  const pending = (idx = readIndex()) => idx.items.some((it) => !it.dropped && (active(it) || it.status === "queued"));
   // Retries of the same product (setting max_retries, default 0 = none: a failed product is skipped and the next one made; kept for a manual setting).
   const maxRetries = () => { const n = Number(readIndex().settings.max_retries); return Number.isFinite(n) ? Math.max(0, n) : 0; };
   // Pause replacements for a brand after N failures in a row (setting pause_after, default 3, 0 = never).
@@ -124,13 +124,13 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
     const idx = readIndex(), batches = idx.state.batches || {}, paused = idx.state.paused || {};
     for (const [id, b] of Object.entries(batches)) {
       if (b.closed) { if (Date.now() - Date.parse(b.closed) > 86400000) mutate((st) => { delete st.batches[id]; }); continue; }
-      const cur = readIndex().items.filter((x) => x.batch === id), have = cur.filter((x) => ["done", "running", "queued"].includes(x.status)).length;
+      const cur = readIndex().items.filter((x) => x.batch === id && !x.dropped), have = cur.filter((x) => ["done", "running", "queued"].includes(x.status)).length;
       if (cur.filter((x) => x.status === "done").length >= b.target) { mutate((st) => { st.batches[id].closed = new Date().toISOString(); }); continue; }
       if (paused[b.brand]) continue;
       for (let need = b.target - have; need > 0; need--) {
         let nx = null; try { nx = await pick({ id, ...b }); } catch (e) { mutate((st) => { st.batches[id].note = "Replacement failed: " + e.message; }); break; }
         if (!nx) { mutate((st) => { st.batches[id].note = "No other product left to pick"; st.batches[id].closed = new Date().toISOString(); }); break; }
-        const old = readIndex().items.find((x) => x.batch === id && x.status === "failed" && !x.replaced_by);
+        const old = readIndex().items.find((x) => x.batch === id && !x.dropped && x.status === "failed" && !x.replaced_by);
         if (old) { old.replaced_by = nx.id; (old.history ||= []).push({ at: new Date().toISOString(), rf_id: old.rf_id, text: `replaced by ${nx.id} for ${nx.product_title || nx.product_url}` }); log(old, `replaced by ${nx.id} (${nx.product_title || nx.product_url})`); saveItem(old); nx.replaces = old.id; }
         nx.batch = id; saveItem(nx); mutate((st) => { st.batches[id].replaced = (st.batches[id].replaced || 0) + 1; st.batches[id].note = ""; });
       }
@@ -154,7 +154,7 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
       const idx = readIndex();
       const claimed = new Set([...idx.items.flatMap((x) => [x.rf_id, ...(x.replaced || [])]), ...(idx.state.dropped || []).map((d) => d.rf_id)].filter(Boolean)); // a replaced (old) job of the same link is never matched again
       let recent = null;
-      for (const it of idx.items.filter(active)) {
+      for (const it of idx.items.filter((x) => active(x) && !x.dropped)) {
         let row = null;
         if (it.rf_id) row = await rf.getVideo(it.rf_id);
         else { // created, row not seen yet: match by link among rows nobody claimed
@@ -201,7 +201,7 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
         saveItem(it);
       }
       // A failed video whose Reelfast job runs again (someone pressed "Chạy lại" in Reelfast, or an older SA gave up) is followed again; no attempt is counted.
-      const revived = idx.items.filter((x) => x.status === "failed" && x.rf_id);
+      const revived = idx.items.filter((x) => !x.dropped && x.status === "failed" && x.rf_id);
       if (revived.length) {
         recent ||= (await rf.listVideos()).rows;
         for (const it of revived) {
@@ -211,8 +211,8 @@ export function createVideoWorker({ rf, pollMs = 30000, stallMs = null, pauseMs 
       }
       await topUp();
       const after = readIndex();
-      let free = threads() - after.items.filter(active).length;
-      for (const it of after.items.slice().reverse().filter((x) => x.status === "queued")) { if (free-- <= 0) break; await startOne(it); }
+      let free = threads() - after.items.filter((x) => active(x) && !x.dropped).length;
+      for (const it of after.items.slice().reverse().filter((x) => x.status === "queued" && !x.dropped)) { if (free-- <= 0) break; await startOne(it); }
       lastError = "";
     } catch (e) { lastError = e.message; } finally { ticking = false; }
     if (!pending()) stop();
